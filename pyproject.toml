@@ -1,0 +1,32 @@
+[project]
+name = "deadpan"
+version = "0.1.0"
+description = "A hidden-role game played by LLM agents on a CrewAI Flow"
+authors = [{ name = "Vishal", email = "vishalkhan251@gmail.com" }]
+requires-python = ">=3.10,<3.14"
+dependencies = [
+    "crewai==1.15.37"
+]
+
+[project.scripts]
+kickoff = "deadpan.main:kickoff"
+plot = "deadpan.main:plot"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.crewai]
+type = "flow"
+project_id = "ca1ac733-36c5-471c-865c-803befd74f54"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-socket>=0.8.1",
+    "ruff>=0.17.6",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --disable-socket --allow-unix-socket"
