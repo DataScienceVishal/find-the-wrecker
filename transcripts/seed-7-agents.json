@@ -1,0 +1,1106 @@
+{
+  "players": "agents",
+  "crewai": "1.15.37",
+  "commit": "5de384c",
+  "model": "gpt-5-mini",
+  "finished": true,
+  "spend": {
+    "calls": 10,
+    "prompt_tokens": 7372,
+    "completion_tokens": 4152,
+    "usd": 0.010147
+  },
+  "state": {
+    "seed": 7,
+    "config": {
+      "names": [
+        "Ada",
+        "Bram",
+        "Cleo",
+        "Dev",
+        "Esme",
+        "Finn"
+      ],
+      "jobs_per_keeper": 4,
+      "first_strike": 2,
+      "cooldown": 2,
+      "dawn": 40,
+      "discussion_rounds": 1,
+      "map_path": "data/maps/island.json"
+    },
+    "seats": [
+      {
+        "name": "Ada",
+        "role": "keeper",
+        "kind": "scripted"
+      },
+      {
+        "name": "Bram",
+        "role": "keeper",
+        "kind": "scripted"
+      },
+      {
+        "name": "Cleo",
+        "role": "wrecker",
+        "kind": "scripted"
+      },
+      {
+        "name": "Dev",
+        "role": "keeper",
+        "kind": "scripted"
+      },
+      {
+        "name": "Esme",
+        "role": "keeper",
+        "kind": "scripted"
+      },
+      {
+        "name": "Finn",
+        "role": "keeper",
+        "kind": "scripted"
+      }
+    ],
+    "wrecker": "Cleo",
+    "jobs": {
+      "Ada": [
+        {
+          "job": "oil",
+          "room": "Oil Store",
+          "needed": 1,
+          "done": 0
+        },
+        {
+          "job": "firewood",
+          "room": "Yard",
+          "needed": 1,
+          "done": 1
+        },
+        {
+          "job": "logbook",
+          "room": "Cottage",
+          "needed": 1,
+          "done": 1
+        },
+        {
+          "job": "shutter",
+          "room": "Workshop",
+          "needed": 2,
+          "done": 0
+        }
+      ],
+      "Bram": [
+        {
+          "job": "net",
+          "room": "Boathouse",
+          "needed": 2,
+          "done": 0
+        },
+        {
+          "job": "stove",
+          "room": "Kitchen",
+          "needed": 1,
+          "done": 1
+        },
+        {
+          "job": "lens",
+          "room": "Lamp Room",
+          "needed": 1,
+          "done": 0
+        },
+        {
+          "job": "wick",
+          "room": "Lamp Room",
+          "needed": 2,
+          "done": 0
+        }
+      ],
+      "Dev": [
+        {
+          "job": "logbook",
+          "room": "Cottage",
+          "needed": 1,
+          "done": 1
+        },
+        {
+          "job": "net",
+          "room": "Boathouse",
+          "needed": 2,
+          "done": 2
+        },
+        {
+          "job": "clock",
+          "room": "Stairwell",
+          "needed": 1,
+          "done": 1
+        },
+        {
+          "job": "moorings",
+          "room": "Jetty",
+          "needed": 1,
+          "done": 1
+        }
+      ],
+      "Esme": [
+        {
+          "job": "stove",
+          "room": "Kitchen",
+          "needed": 1,
+          "done": 1
+        },
+        {
+          "job": "firewood",
+          "room": "Yard",
+          "needed": 1,
+          "done": 1
+        },
+        {
+          "job": "net",
+          "room": "Boathouse",
+          "needed": 2,
+          "done": 2
+        },
+        {
+          "job": "logbook",
+          "room": "Cottage",
+          "needed": 1,
+          "done": 1
+        }
+      ],
+      "Finn": [
+        {
+          "job": "clock",
+          "room": "Stairwell",
+          "needed": 1,
+          "done": 1
+        },
+        {
+          "job": "stove",
+          "room": "Kitchen",
+          "needed": 1,
+          "done": 0
+        },
+        {
+          "job": "firewood",
+          "room": "Yard",
+          "needed": 1,
+          "done": 0
+        },
+        {
+          "job": "logbook",
+          "room": "Cottage",
+          "needed": 1,
+          "done": 1
+        }
+      ]
+    },
+    "cover": [
+      "moorings",
+      "stove",
+      "clock",
+      "lens"
+    ],
+    "tick": 10,
+    "positions": {
+      "Ada": "Yard",
+      "Bram": "Yard",
+      "Cleo": "Stairwell",
+      "Dev": "Jetty",
+      "Esme": "Jetty",
+      "Finn": "Kitchen"
+    },
+    "out": {
+      "Ada": "taken",
+      "Bram": "ejected",
+      "Finn": "taken"
+    },
+    "bodies": {
+      "Kitchen": [
+        "Finn"
+      ]
+    },
+    "ready_at": 8,
+    "bells_rung": [],
+    "trail": [
+      {
+        "tick": 1,
+        "seat": "Ada",
+        "action": "work",
+        "room": "Cottage",
+        "target": "logbook"
+      },
+      {
+        "tick": 1,
+        "seat": "Bram",
+        "action": "move",
+        "room": "Kitchen",
+        "target": "Kitchen"
+      },
+      {
+        "tick": 1,
+        "seat": "Cleo",
+        "action": "move",
+        "room": "Yard",
+        "target": "Yard"
+      },
+      {
+        "tick": 1,
+        "seat": "Dev",
+        "action": "work",
+        "room": "Cottage",
+        "target": "logbook"
+      },
+      {
+        "tick": 1,
+        "seat": "Esme",
+        "action": "work",
+        "room": "Cottage",
+        "target": "logbook"
+      },
+      {
+        "tick": 1,
+        "seat": "Finn",
+        "action": "work",
+        "room": "Cottage",
+        "target": "logbook"
+      },
+      {
+        "tick": 2,
+        "seat": "Ada",
+        "action": "move",
+        "room": "Yard",
+        "target": "Yard"
+      },
+      {
+        "tick": 2,
+        "seat": "Bram",
+        "action": "work",
+        "room": "Kitchen",
+        "target": "stove"
+      },
+      {
+        "tick": 2,
+        "seat": "Cleo",
+        "action": "move",
+        "room": "Workshop",
+        "target": "Workshop"
+      },
+      {
+        "tick": 2,
+        "seat": "Dev",
+        "action": "move",
+        "room": "Stairwell",
+        "target": "Stairwell"
+      },
+      {
+        "tick": 2,
+        "seat": "Esme",
+        "action": "move",
+        "room": "Kitchen",
+        "target": "Kitchen"
+      },
+      {
+        "tick": 2,
+        "seat": "Finn",
+        "action": "move",
+        "room": "Stairwell",
+        "target": "Stairwell"
+      },
+      {
+        "tick": 3,
+        "seat": "Ada",
+        "action": "work",
+        "room": "Yard",
+        "target": "firewood"
+      },
+      {
+        "tick": 3,
+        "seat": "Bram",
+        "action": "move",
+        "room": "Cottage",
+        "target": "Cottage"
+      },
+      {
+        "tick": 3,
+        "seat": "Cleo",
+        "action": "move",
+        "room": "Yard",
+        "target": "Yard"
+      },
+      {
+        "tick": 3,
+        "seat": "Dev",
+        "action": "work",
+        "room": "Stairwell",
+        "target": "clock"
+      },
+      {
+        "tick": 3,
+        "seat": "Esme",
+        "action": "work",
+        "room": "Kitchen",
+        "target": "stove"
+      },
+      {
+        "tick": 3,
+        "seat": "Finn",
+        "action": "work",
+        "room": "Stairwell",
+        "target": "clock"
+      },
+      {
+        "tick": 4,
+        "seat": "Bram",
+        "action": "move",
+        "room": "Yard",
+        "target": "Yard"
+      },
+      {
+        "tick": 4,
+        "seat": "Cleo",
+        "action": "eliminate",
+        "room": "Yard",
+        "target": "Ada"
+      },
+      {
+        "tick": 4,
+        "seat": "Dev",
+        "action": "move",
+        "room": "Cottage",
+        "target": "Cottage"
+      },
+      {
+        "tick": 4,
+        "seat": "Esme",
+        "action": "move",
+        "room": "Cottage",
+        "target": "Cottage"
+      },
+      {
+        "tick": 4,
+        "seat": "Finn",
+        "action": "move",
+        "room": "Cottage",
+        "target": "Cottage"
+      },
+      {
+        "tick": 5,
+        "seat": "Cleo",
+        "action": "move",
+        "room": "Kitchen",
+        "target": "Kitchen"
+      },
+      {
+        "tick": 5,
+        "seat": "Dev",
+        "action": "move",
+        "room": "Yard",
+        "target": "Yard"
+      },
+      {
+        "tick": 5,
+        "seat": "Esme",
+        "action": "move",
+        "room": "Yard",
+        "target": "Yard"
+      },
+      {
+        "tick": 5,
+        "seat": "Finn",
+        "action": "move",
+        "room": "Kitchen",
+        "target": "Kitchen"
+      },
+      {
+        "tick": 6,
+        "seat": "Cleo",
+        "action": "eliminate",
+        "room": "Kitchen",
+        "target": "Finn"
+      },
+      {
+        "tick": 6,
+        "seat": "Dev",
+        "action": "move",
+        "room": "Boathouse",
+        "target": "Boathouse"
+      },
+      {
+        "tick": 6,
+        "seat": "Esme",
+        "action": "work",
+        "room": "Yard",
+        "target": "firewood"
+      },
+      {
+        "tick": 7,
+        "seat": "Cleo",
+        "action": "move",
+        "room": "Oil Store",
+        "target": "Oil Store"
+      },
+      {
+        "tick": 7,
+        "seat": "Dev",
+        "action": "work",
+        "room": "Boathouse",
+        "target": "net"
+      },
+      {
+        "tick": 7,
+        "seat": "Esme",
+        "action": "move",
+        "room": "Boathouse",
+        "target": "Boathouse"
+      },
+      {
+        "tick": 8,
+        "seat": "Cleo",
+        "action": "move",
+        "room": "Kitchen",
+        "target": "Kitchen"
+      },
+      {
+        "tick": 8,
+        "seat": "Dev",
+        "action": "work",
+        "room": "Boathouse",
+        "target": "net"
+      },
+      {
+        "tick": 8,
+        "seat": "Esme",
+        "action": "work",
+        "room": "Boathouse",
+        "target": "net"
+      },
+      {
+        "tick": 9,
+        "seat": "Cleo",
+        "action": "move",
+        "room": "Cottage",
+        "target": "Cottage"
+      },
+      {
+        "tick": 9,
+        "seat": "Dev",
+        "action": "move",
+        "room": "Jetty",
+        "target": "Jetty"
+      },
+      {
+        "tick": 9,
+        "seat": "Esme",
+        "action": "work",
+        "room": "Boathouse",
+        "target": "net"
+      },
+      {
+        "tick": 10,
+        "seat": "Cleo",
+        "action": "move",
+        "room": "Stairwell",
+        "target": "Stairwell"
+      },
+      {
+        "tick": 10,
+        "seat": "Dev",
+        "action": "work",
+        "room": "Jetty",
+        "target": "moorings"
+      },
+      {
+        "tick": 10,
+        "seat": "Esme",
+        "action": "move",
+        "room": "Jetty",
+        "target": "Jetty"
+      }
+    ],
+    "strikes": [
+      {
+        "tick": 4,
+        "by": "Cleo",
+        "target": "Ada",
+        "room": "Yard",
+        "witnesses": []
+      },
+      {
+        "tick": 6,
+        "by": "Cleo",
+        "target": "Finn",
+        "room": "Kitchen",
+        "witnesses": []
+      }
+    ],
+    "sightings": [
+      {
+        "tick": 1,
+        "seat": "Ada",
+        "room": "Cottage",
+        "others": [
+          "Dev",
+          "Esme",
+          "Finn"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 1,
+        "seat": "Bram",
+        "room": "Kitchen",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 1,
+        "seat": "Cleo",
+        "room": "Yard",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 1,
+        "seat": "Dev",
+        "room": "Cottage",
+        "others": [
+          "Ada",
+          "Esme",
+          "Finn"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 1,
+        "seat": "Esme",
+        "room": "Cottage",
+        "others": [
+          "Ada",
+          "Dev",
+          "Finn"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 1,
+        "seat": "Finn",
+        "room": "Cottage",
+        "others": [
+          "Ada",
+          "Dev",
+          "Esme"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 2,
+        "seat": "Ada",
+        "room": "Yard",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 2,
+        "seat": "Bram",
+        "room": "Kitchen",
+        "others": [
+          "Esme"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 2,
+        "seat": "Cleo",
+        "room": "Workshop",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 2,
+        "seat": "Dev",
+        "room": "Stairwell",
+        "others": [
+          "Finn"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 2,
+        "seat": "Esme",
+        "room": "Kitchen",
+        "others": [
+          "Bram"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 2,
+        "seat": "Finn",
+        "room": "Stairwell",
+        "others": [
+          "Dev"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 3,
+        "seat": "Ada",
+        "room": "Yard",
+        "others": [
+          "Cleo"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 3,
+        "seat": "Bram",
+        "room": "Cottage",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 3,
+        "seat": "Cleo",
+        "room": "Yard",
+        "others": [
+          "Ada"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 3,
+        "seat": "Dev",
+        "room": "Stairwell",
+        "others": [
+          "Finn"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 3,
+        "seat": "Esme",
+        "room": "Kitchen",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 3,
+        "seat": "Finn",
+        "room": "Stairwell",
+        "others": [
+          "Dev"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 4,
+        "seat": "Bram",
+        "room": "Yard",
+        "others": [
+          "Cleo"
+        ],
+        "bodies": [
+          "Ada"
+        ]
+      },
+      {
+        "tick": 4,
+        "seat": "Cleo",
+        "room": "Yard",
+        "others": [
+          "Bram"
+        ],
+        "bodies": [
+          "Ada"
+        ]
+      },
+      {
+        "tick": 4,
+        "seat": "Dev",
+        "room": "Cottage",
+        "others": [
+          "Esme",
+          "Finn"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 4,
+        "seat": "Esme",
+        "room": "Cottage",
+        "others": [
+          "Dev",
+          "Finn"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 4,
+        "seat": "Finn",
+        "room": "Cottage",
+        "others": [
+          "Dev",
+          "Esme"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 5,
+        "seat": "Cleo",
+        "room": "Kitchen",
+        "others": [
+          "Finn"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 5,
+        "seat": "Dev",
+        "room": "Yard",
+        "others": [
+          "Esme"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 5,
+        "seat": "Esme",
+        "room": "Yard",
+        "others": [
+          "Dev"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 5,
+        "seat": "Finn",
+        "room": "Kitchen",
+        "others": [
+          "Cleo"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 6,
+        "seat": "Cleo",
+        "room": "Kitchen",
+        "others": [],
+        "bodies": [
+          "Finn"
+        ]
+      },
+      {
+        "tick": 6,
+        "seat": "Dev",
+        "room": "Boathouse",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 6,
+        "seat": "Esme",
+        "room": "Yard",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 7,
+        "seat": "Cleo",
+        "room": "Oil Store",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 7,
+        "seat": "Dev",
+        "room": "Boathouse",
+        "others": [
+          "Esme"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 7,
+        "seat": "Esme",
+        "room": "Boathouse",
+        "others": [
+          "Dev"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 8,
+        "seat": "Cleo",
+        "room": "Kitchen",
+        "others": [],
+        "bodies": [
+          "Finn"
+        ]
+      },
+      {
+        "tick": 8,
+        "seat": "Dev",
+        "room": "Boathouse",
+        "others": [
+          "Esme"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 8,
+        "seat": "Esme",
+        "room": "Boathouse",
+        "others": [
+          "Dev"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 9,
+        "seat": "Cleo",
+        "room": "Cottage",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 9,
+        "seat": "Dev",
+        "room": "Jetty",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 9,
+        "seat": "Esme",
+        "room": "Boathouse",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 10,
+        "seat": "Cleo",
+        "room": "Stairwell",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 10,
+        "seat": "Dev",
+        "room": "Jetty",
+        "others": [
+          "Esme"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 10,
+        "seat": "Esme",
+        "room": "Jetty",
+        "others": [
+          "Dev"
+        ],
+        "bodies": []
+      }
+    ],
+    "meetings": [
+      {
+        "number": 1,
+        "tick": 4,
+        "called_by": "Bram",
+        "cause": "body",
+        "body": "Ada",
+        "body_room": "Yard",
+        "announced_out": [
+          "Ada"
+        ],
+        "statements": [
+          {
+            "seat": "Bram",
+            "round": 1,
+            "claims": [
+              {
+                "tick": 2,
+                "room": "Kitchen",
+                "saw": [
+                  "Esme"
+                ]
+              },
+              {
+                "tick": 4,
+                "room": "Yard",
+                "saw": [
+                  "Cleo",
+                  "Ada"
+                ]
+              }
+            ],
+            "suspect": null,
+            "speech": "I was in Kitchen at tick2 with Esme. At tick4 I was in the Yard with Cleo and found Ada taken out. No clear suspect from this alone.",
+            "fallback": false
+          },
+          {
+            "seat": "Cleo",
+            "round": 1,
+            "claims": [
+              {
+                "tick": 2,
+                "room": "Workshop",
+                "saw": []
+              },
+              {
+                "tick": 3,
+                "room": "Yard",
+                "saw": [
+                  "Ada"
+                ]
+              },
+              {
+                "tick": 4,
+                "room": "Yard",
+                "saw": [
+                  "Bram"
+                ]
+              }
+            ],
+            "suspect": "Bram",
+            "speech": "I was in the Yard at tick4 with Bram and found Ada already taken out. Bram's claim about seeing Ada alive is wrong \u2014 Bram's account is suspicious.",
+            "fallback": false
+          },
+          {
+            "seat": "Dev",
+            "round": 1,
+            "claims": [
+              {
+                "tick": 1,
+                "room": "Cottage",
+                "saw": [
+                  "Ada",
+                  "Esme",
+                  "Finn"
+                ]
+              },
+              {
+                "tick": 2,
+                "room": "Stairwell",
+                "saw": [
+                  "Finn"
+                ]
+              },
+              {
+                "tick": 4,
+                "room": "Cottage",
+                "saw": [
+                  "Esme",
+                  "Finn"
+                ]
+              }
+            ],
+            "suspect": "Bram",
+            "speech": "Ada was alive in the Cottage at tick1. I was in the Stairwell at tick2 with Finn and back in the Cottage at tick4 with Esme and Finn. Bram's claim about finding Ada out conflicts with this.",
+            "fallback": false
+          },
+          {
+            "seat": "Esme",
+            "round": 1,
+            "claims": [
+              {
+                "tick": 1,
+                "room": "Cottage",
+                "saw": [
+                  "Ada",
+                  "Dev",
+                  "Finn"
+                ]
+              },
+              {
+                "tick": 2,
+                "room": "Kitchen",
+                "saw": [
+                  "Bram"
+                ]
+              },
+              {
+                "tick": 3,
+                "room": "Kitchen",
+                "saw": []
+              }
+            ],
+            "suspect": "Bram",
+            "speech": "Tick1 Cottage with Ada, Dev, Finn. Tick2 Kitchen with Bram. Tick3 Kitchen alone. Bram's account of finding Ada conflicts with others \u2014 I suspect Bram.",
+            "fallback": false
+          },
+          {
+            "seat": "Finn",
+            "round": 1,
+            "claims": [
+              {
+                "tick": 1,
+                "room": "Cottage",
+                "saw": [
+                  "Ada",
+                  "Dev",
+                  "Esme"
+                ]
+              },
+              {
+                "tick": 2,
+                "room": "Stairwell",
+                "saw": [
+                  "Dev"
+                ]
+              },
+              {
+                "tick": 4,
+                "room": "Cottage",
+                "saw": [
+                  "Dev",
+                  "Esme"
+                ]
+              }
+            ],
+            "suspect": "Bram",
+            "speech": "Ada was alive with us earlier. I saw Dev twice in the Stairwell. Bram\u2019s claim about finding Ada out conflicts with these sightings \u2014 Bram looks suspicious.",
+            "fallback": false
+          }
+        ],
+        "votes": [
+          {
+            "seat": "Bram",
+            "choice": "Esme",
+            "reason": "Multiple accusers conflict with my observations; Esme\u2019s testimony particularly inconsistent despite being with me at tick2.",
+            "fallback": false
+          },
+          {
+            "seat": "Cleo",
+            "choice": "Bram",
+            "reason": "Multiple accounts conflict with Bram\u2019s story; voting for consistency with others.",
+            "fallback": false
+          },
+          {
+            "seat": "Dev",
+            "choice": "Bram",
+            "reason": "Bram's claim conflicts with four others who saw Ada alive; inconsistent timeline suggests guilt.",
+            "fallback": false
+          },
+          {
+            "seat": "Esme",
+            "choice": "Bram",
+            "reason": "Multiple players' timelines conflict with Bram's claim about finding Ada taken out.",
+            "fallback": false
+          },
+          {
+            "seat": "Finn",
+            "choice": "Bram",
+            "reason": "Multiple players' timelines conflict with Bram; consensus suspects him.",
+            "fallback": false
+          }
+        ],
+        "ejected": "Bram",
+        "ejected_role": "keeper"
+      }
+    ],
+    "violations": [],
+    "pending": null,
+    "winner": "keepers",
+    "reason": "jobs"
+  }
+}
