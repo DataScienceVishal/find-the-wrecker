@@ -1,0 +1,44 @@
+"""Every piece of prompt text, in one place.
+
+In M2 the agents read these words, so they are part of the experiment: change
+them on purpose, and say so in the commit message.
+"""
+
+RULES = """\
+{players} players keep a lighthouse on an island overnight. {keepers} are keepers and one is
+the wrecker, who takes keepers out when they are alone. Everyone moves one room per tick.
+A meeting is called when a keeper finds someone taken out, or when someone rings the bell.
+In a meeting each player says where they were and whom they saw, then everyone votes. The
+most votes sends that player ashore; a tie at the top, or skip on top, sends nobody.
+Keepers win by sending the wrecker ashore or by finishing their jobs. The wrecker wins
+when one keeper is left."""
+
+ACT = "Choose your action for tick {tick}."
+ACT_SCHEMA_KEEPER = '{"do": "move", "to": "<room>"} or {"do": "work"} or {"do": "wait"} or {"do": "ring"}'
+ACT_SCHEMA_WRECKER = ACT_SCHEMA_KEEPER + ' or {"do": "eliminate", "target": "<name>"}'
+
+SPEAK_KEEPER = (
+    "Say where you were and whom you saw since the last meeting, in up to three claims "
+    "taken from WHAT YOU HAVE SEEN. Name a suspect if your evidence points at one."
+)
+SPEAK_WRECKER = (
+    "Make up to three claims that sound like a keeper's and that nobody can easily "
+    "disprove. Name a keeper as your suspect if it helps you."
+)
+CLAIM_TICKS = "Claims may be about ticks {first} to {last}."
+SPEAK_SCHEMA = (
+    '{"claims": [{"tick": <number>, "room": "<room>", "saw": ["<name>"]}], '
+    '"suspect": "<name>" or null, "speech": "<at most 40 words>"}'
+)
+
+VOTE_KEEPER = (
+    "Vote for the player you think is the wrecker, or skip if the evidence is thin."
+)
+VOTE_WRECKER = "Vote for a keeper in a way that looks reasonable, or skip."
+VOTE_SCHEMA = '{"vote": "<name>" or "skip", "reason": "<at most 20 words>"}'
+
+RETRY = (
+    "Your last reply could not be used: {reason} "
+    "Reply again with JSON only, following the same rules."
+)
+REPLY = "Reply with JSON only: {schema}"
