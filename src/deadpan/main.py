@@ -17,7 +17,7 @@ from deadpan.game.board import Board, load_board
 from deadpan.game.rules import deal
 from deadpan.game.state import GameConfig, GameState
 from deadpan.game.table import render_game
-from deadpan.game.transcript import save_transcript
+from deadpan.game.transcript import TurnRecorder, save_transcript
 from deadpan.game.turns import play_until_meeting, run_meeting
 from deadpan.llm.adapter import AzureProvider, Settings
 from deadpan.llm.bridge import AdapterLLM
@@ -77,13 +77,29 @@ def kickoff():
         action="store_true",
         help="LLM agents speak and vote in meetings. This calls Azure OpenAI and costs money.",
     )
+    parser.add_argument(
+        "--save",
+        action="store_true",
+        help="Save a scripted game to transcripts/. Games with --agents are always saved.",
+    )
     args = parser.parse_args()
     config = GameConfig()
     board = load_board(config.map_path)
     walkers = {name: ScriptedPlayer(name, args.seed, board) for name in config.names}
     if not args.agents:
-        flow = DeadpanFlow(board=board, players=walkers, suppress_flow_events=True)
+        recorder = TurnRecorder()
+        players = recorder.wrap(walkers) if args.save else walkers
+        flow = DeadpanFlow(board=board, players=players, suppress_flow_events=True)
         flow.kickoff(inputs={"seed": args.seed})
+        if args.save:
+            path = save_transcript(
+                flow.state,
+                Path("transcripts"),
+                "scripted",
+                {"finished": True},
+                recorder.turns,
+            )
+            print(f"Transcript: {path}")
         return
     try:
         provider = AzureProvider()
@@ -145,12 +161,17 @@ def play_with_agents(
     transcripts: Path,
 ) -> GameState:
     before = provider.ledger.project_total()
-    players = {
-        name: AgentPlayer(
-            name, walker, AdapterLLM(model=provider.settings.model, adapter=provider)
-        )
-        for name, walker in walkers.items()
-    }
+    recorder = TurnRecorder()
+    players = recorder.wrap(
+        {
+            name: AgentPlayer(
+                name,
+                walker,
+                AdapterLLM(model=provider.settings.model, adapter=provider),
+            )
+            for name, walker in walkers.items()
+        }
+    )
     flow = DeadpanFlow(board=board, players=players, suppress_flow_events=True)
     failure = None
     try:
@@ -179,6 +200,7 @@ def play_with_agents(
                     "finished": finished,
                     "spend": spent,
                 },
+                recorder.turns,
             )
             print(f"Transcript: {path}")
         print(f"This game: {spent}")

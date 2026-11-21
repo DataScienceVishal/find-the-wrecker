@@ -191,6 +191,8 @@ def test_a_finished_game_keeps_its_transcript(tmp_path):
     record = json.loads(saved.read_text())
     assert record["finished"] is True
     assert record["state"]["winner"] == state.winner
+    assert record["turns"]
+    assert all(turn["phase"] in ("speak", "vote") for turn in record["turns"])
 
 
 def test_check_azure_shows_where_calls_go_and_never_the_key(monkeypatch, capsys):
