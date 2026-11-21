@@ -188,3 +188,17 @@ def test_last_meeting_tick_is_zero_before_any_meeting():
     assert state.last_meeting_tick() == 0
     state.meetings.append(Meeting(number=1, tick=6, called_by="Ada", cause="bell"))
     assert state.last_meeting_tick() == 6
+
+
+def test_unfinished_job_finds_the_first_job_left_in_a_room():
+    state = GameState(
+        jobs={
+            "Ada": [
+                JobProgress(job="wick", room="Lamp Room", needed=2, done=2),
+                JobProgress(job="lens", room="Lamp Room", needed=1),
+            ]
+        }
+    )
+    assert state.unfinished_job("Ada", "Lamp Room").job == "lens"
+    assert state.unfinished_job("Ada", "Jetty") is None
+    assert state.unfinished_job("Bram", "Lamp Room") is None

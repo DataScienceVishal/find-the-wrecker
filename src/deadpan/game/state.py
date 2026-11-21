@@ -122,6 +122,8 @@ class GameState(BaseModel):
     sightings: list[Sighting] = Field(default_factory=list)
     meetings: list[Meeting] = Field(default_factory=list)
     violations: list[Violation] = Field(default_factory=list)
+    # A meeting that has been called, or is being held. It moves into
+    # `meetings` when it ends, so `meetings` holds finished meetings only.
     pending: Meeting | None = None
     winner: Literal["keepers", "wrecker"] | None = None
     reason: Literal["", "sent ashore", "jobs", "dawn", "parity"] = ""
@@ -137,3 +139,9 @@ class GameState(BaseModel):
 
     def last_meeting_tick(self) -> int:
         return self.meetings[-1].tick if self.meetings else 0
+
+    def unfinished_job(self, name: str, room: str) -> JobProgress | None:
+        for progress in self.jobs.get(name, []):
+            if progress.room == room and not progress.finished:
+                return progress
+        return None

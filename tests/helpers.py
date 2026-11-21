@@ -1,3 +1,6 @@
+from deadpan.game.board import parse_board
+from deadpan.game.state import GameState, JobProgress, Seat
+
 SMALL_MAP = {
     "name": "test-line",
     "start": "Hall",
@@ -21,3 +24,49 @@ SQUARE_MAP = {
     "rooms": {"A": ["B", "C"], "B": ["A", "D"], "C": ["A", "D"], "D": ["B", "C"]},
     "jobs": [{"id": "a1", "label": "a job", "room": "A", "ticks": 1}],
 }
+
+SMALL_BOARD = parse_board(SMALL_MAP)
+
+NAMES = ["Ada", "Bram", "Cleo", "Dev", "Esme", "Finn"]
+
+KEEPER_JOBS = {
+    "Ada": ["sweep", "count", "lamp"],
+    "Cleo": ["count", "lamp", "rope"],
+    "Dev": ["sweep", "rope", "lamp"],
+    "Esme": ["rope", "sweep", "count"],
+    "Finn": ["lamp", "count", "sweep"],
+}
+
+
+def at(**rooms: str) -> dict[str, str]:
+    """Everyone in Hall, except the players named here."""
+    return {name: rooms.get(name, "Hall") for name in NAMES}
+
+
+def make_state(**changes) -> GameState:
+    """A game on the small map with Bram as the wrecker and everyone in Hall.
+
+    Keyword arguments replace whole fields, so each test spells out only
+    what it is about.
+    """
+    jobs = {job["id"]: job for job in SMALL_MAP["jobs"]}
+    fields = {
+        "seed": 1,
+        "seats": [
+            Seat(name=name, role="wrecker" if name == "Bram" else "keeper")
+            for name in NAMES
+        ],
+        "wrecker": "Bram",
+        "jobs": {
+            name: [
+                JobProgress(job=j, room=jobs[j]["room"], needed=jobs[j]["ticks"])
+                for j in ids
+            ]
+            for name, ids in KEEPER_JOBS.items()
+        },
+        "cover": ["count", "rope", "sweep"],
+        "positions": at(),
+        "ready_at": 3,
+    }
+    fields.update(changes)
+    return GameState(**fields)
