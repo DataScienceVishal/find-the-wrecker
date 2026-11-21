@@ -1,0 +1,5157 @@
+{
+  "format": 2,
+  "players": "agents",
+  "crewai": "1.15.37",
+  "commit": "fcfc8e8",
+  "model": "gpt-5-mini",
+  "finished": true,
+  "spend": {
+    "calls": 12,
+    "prompt_tokens": 9764,
+    "completion_tokens": 6155,
+    "usd": 0.014751
+  },
+  "state": {
+    "seed": 10,
+    "config": {
+      "names": [
+        "Ada",
+        "Bram",
+        "Cleo",
+        "Dev",
+        "Esme",
+        "Finn"
+      ],
+      "jobs_per_keeper": 4,
+      "first_strike": 2,
+      "cooldown": 2,
+      "dawn": 40,
+      "discussion_rounds": 1,
+      "map_path": "data/maps/island.json"
+    },
+    "seats": [
+      {
+        "name": "Ada",
+        "role": "keeper",
+        "kind": "scripted"
+      },
+      {
+        "name": "Bram",
+        "role": "keeper",
+        "kind": "scripted"
+      },
+      {
+        "name": "Cleo",
+        "role": "keeper",
+        "kind": "scripted"
+      },
+      {
+        "name": "Dev",
+        "role": "keeper",
+        "kind": "scripted"
+      },
+      {
+        "name": "Esme",
+        "role": "wrecker",
+        "kind": "scripted"
+      },
+      {
+        "name": "Finn",
+        "role": "keeper",
+        "kind": "scripted"
+      }
+    ],
+    "wrecker": "Esme",
+    "jobs": {
+      "Ada": [
+        {
+          "job": "logbook",
+          "room": "Cottage",
+          "needed": 1,
+          "done": 1
+        },
+        {
+          "job": "firewood",
+          "room": "Yard",
+          "needed": 1,
+          "done": 1
+        },
+        {
+          "job": "shutter",
+          "room": "Workshop",
+          "needed": 2,
+          "done": 2
+        },
+        {
+          "job": "wick",
+          "room": "Lamp Room",
+          "needed": 2,
+          "done": 0
+        }
+      ],
+      "Bram": [
+        {
+          "job": "logbook",
+          "room": "Cottage",
+          "needed": 1,
+          "done": 1
+        },
+        {
+          "job": "clock",
+          "room": "Stairwell",
+          "needed": 1,
+          "done": 1
+        },
+        {
+          "job": "shutter",
+          "room": "Workshop",
+          "needed": 2,
+          "done": 2
+        },
+        {
+          "job": "firewood",
+          "room": "Yard",
+          "needed": 1,
+          "done": 1
+        }
+      ],
+      "Cleo": [
+        {
+          "job": "shutter",
+          "room": "Workshop",
+          "needed": 2,
+          "done": 2
+        },
+        {
+          "job": "wick",
+          "room": "Lamp Room",
+          "needed": 2,
+          "done": 2
+        },
+        {
+          "job": "oil",
+          "room": "Oil Store",
+          "needed": 1,
+          "done": 1
+        },
+        {
+          "job": "logbook",
+          "room": "Cottage",
+          "needed": 1,
+          "done": 1
+        }
+      ],
+      "Dev": [
+        {
+          "job": "net",
+          "room": "Boathouse",
+          "needed": 2,
+          "done": 2
+        },
+        {
+          "job": "shutter",
+          "room": "Workshop",
+          "needed": 2,
+          "done": 2
+        },
+        {
+          "job": "lens",
+          "room": "Lamp Room",
+          "needed": 1,
+          "done": 1
+        },
+        {
+          "job": "logbook",
+          "room": "Cottage",
+          "needed": 1,
+          "done": 1
+        }
+      ],
+      "Finn": [
+        {
+          "job": "clock",
+          "room": "Stairwell",
+          "needed": 1,
+          "done": 1
+        },
+        {
+          "job": "lens",
+          "room": "Lamp Room",
+          "needed": 1,
+          "done": 1
+        },
+        {
+          "job": "logbook",
+          "room": "Cottage",
+          "needed": 1,
+          "done": 1
+        },
+        {
+          "job": "moorings",
+          "room": "Jetty",
+          "needed": 1,
+          "done": 1
+        }
+      ]
+    },
+    "cover": [
+      "oil",
+      "lens",
+      "firewood",
+      "clock"
+    ],
+    "tick": 16,
+    "positions": {
+      "Ada": "Cottage",
+      "Bram": "Yard",
+      "Cleo": "Oil Store",
+      "Dev": "Kitchen",
+      "Esme": "Oil Store",
+      "Finn": "Jetty"
+    },
+    "out": {
+      "Ada": "taken",
+      "Bram": "ejected"
+    },
+    "bodies": {},
+    "ready_at": 12,
+    "bells_rung": [],
+    "trail": [
+      {
+        "tick": 1,
+        "seat": "Ada",
+        "action": "work",
+        "room": "Cottage",
+        "target": "logbook"
+      },
+      {
+        "tick": 1,
+        "seat": "Bram",
+        "action": "work",
+        "room": "Cottage",
+        "target": "logbook"
+      },
+      {
+        "tick": 1,
+        "seat": "Cleo",
+        "action": "work",
+        "room": "Cottage",
+        "target": "logbook"
+      },
+      {
+        "tick": 1,
+        "seat": "Dev",
+        "action": "work",
+        "room": "Cottage",
+        "target": "logbook"
+      },
+      {
+        "tick": 1,
+        "seat": "Esme",
+        "action": "move",
+        "room": "Stairwell",
+        "target": "Stairwell"
+      },
+      {
+        "tick": 1,
+        "seat": "Finn",
+        "action": "work",
+        "room": "Cottage",
+        "target": "logbook"
+      },
+      {
+        "tick": 2,
+        "seat": "Ada",
+        "action": "move",
+        "room": "Yard",
+        "target": "Yard"
+      },
+      {
+        "tick": 2,
+        "seat": "Bram",
+        "action": "move",
+        "room": "Stairwell",
+        "target": "Stairwell"
+      },
+      {
+        "tick": 2,
+        "seat": "Cleo",
+        "action": "move",
+        "room": "Yard",
+        "target": "Yard"
+      },
+      {
+        "tick": 2,
+        "seat": "Dev",
+        "action": "move",
+        "room": "Yard",
+        "target": "Yard"
+      },
+      {
+        "tick": 2,
+        "seat": "Esme",
+        "action": "move",
+        "room": "Oil Store",
+        "target": "Oil Store"
+      },
+      {
+        "tick": 2,
+        "seat": "Finn",
+        "action": "move",
+        "room": "Stairwell",
+        "target": "Stairwell"
+      },
+      {
+        "tick": 3,
+        "seat": "Ada",
+        "action": "work",
+        "room": "Yard",
+        "target": "firewood"
+      },
+      {
+        "tick": 3,
+        "seat": "Bram",
+        "action": "work",
+        "room": "Stairwell",
+        "target": "clock"
+      },
+      {
+        "tick": 3,
+        "seat": "Cleo",
+        "action": "move",
+        "room": "Workshop",
+        "target": "Workshop"
+      },
+      {
+        "tick": 3,
+        "seat": "Dev",
+        "action": "move",
+        "room": "Boathouse",
+        "target": "Boathouse"
+      },
+      {
+        "tick": 3,
+        "seat": "Esme",
+        "action": "move",
+        "room": "Stairwell",
+        "target": "Stairwell"
+      },
+      {
+        "tick": 3,
+        "seat": "Finn",
+        "action": "work",
+        "room": "Stairwell",
+        "target": "clock"
+      },
+      {
+        "tick": 4,
+        "seat": "Ada",
+        "action": "move",
+        "room": "Workshop",
+        "target": "Workshop"
+      },
+      {
+        "tick": 4,
+        "seat": "Bram",
+        "action": "move",
+        "room": "Cottage",
+        "target": "Cottage"
+      },
+      {
+        "tick": 4,
+        "seat": "Cleo",
+        "action": "work",
+        "room": "Workshop",
+        "target": "shutter"
+      },
+      {
+        "tick": 4,
+        "seat": "Dev",
+        "action": "work",
+        "room": "Boathouse",
+        "target": "net"
+      },
+      {
+        "tick": 4,
+        "seat": "Esme",
+        "action": "move",
+        "room": "Oil Store",
+        "target": "Oil Store"
+      },
+      {
+        "tick": 4,
+        "seat": "Finn",
+        "action": "move",
+        "room": "Lamp Room",
+        "target": "Lamp Room"
+      },
+      {
+        "tick": 5,
+        "seat": "Ada",
+        "action": "work",
+        "room": "Workshop",
+        "target": "shutter"
+      },
+      {
+        "tick": 5,
+        "seat": "Bram",
+        "action": "move",
+        "room": "Yard",
+        "target": "Yard"
+      },
+      {
+        "tick": 5,
+        "seat": "Cleo",
+        "action": "work",
+        "room": "Workshop",
+        "target": "shutter"
+      },
+      {
+        "tick": 5,
+        "seat": "Dev",
+        "action": "work",
+        "room": "Boathouse",
+        "target": "net"
+      },
+      {
+        "tick": 5,
+        "seat": "Esme",
+        "action": "move",
+        "room": "Stairwell",
+        "target": "Stairwell"
+      },
+      {
+        "tick": 5,
+        "seat": "Finn",
+        "action": "work",
+        "room": "Lamp Room",
+        "target": "lens"
+      },
+      {
+        "tick": 6,
+        "seat": "Ada",
+        "action": "work",
+        "room": "Workshop",
+        "target": "shutter"
+      },
+      {
+        "tick": 6,
+        "seat": "Bram",
+        "action": "work",
+        "room": "Yard",
+        "target": "firewood"
+      },
+      {
+        "tick": 6,
+        "seat": "Cleo",
+        "action": "move",
+        "room": "Yard",
+        "target": "Yard"
+      },
+      {
+        "tick": 6,
+        "seat": "Dev",
+        "action": "move",
+        "room": "Workshop",
+        "target": "Workshop"
+      },
+      {
+        "tick": 6,
+        "seat": "Esme",
+        "action": "move",
+        "room": "Oil Store",
+        "target": "Oil Store"
+      },
+      {
+        "tick": 6,
+        "seat": "Finn",
+        "action": "move",
+        "room": "Stairwell",
+        "target": "Stairwell"
+      },
+      {
+        "tick": 7,
+        "seat": "Ada",
+        "action": "move",
+        "room": "Yard",
+        "target": "Yard"
+      },
+      {
+        "tick": 7,
+        "seat": "Bram",
+        "action": "move",
+        "room": "Workshop",
+        "target": "Workshop"
+      },
+      {
+        "tick": 7,
+        "seat": "Cleo",
+        "action": "move",
+        "room": "Cottage",
+        "target": "Cottage"
+      },
+      {
+        "tick": 7,
+        "seat": "Dev",
+        "action": "work",
+        "room": "Workshop",
+        "target": "shutter"
+      },
+      {
+        "tick": 7,
+        "seat": "Esme",
+        "action": "move",
+        "room": "Kitchen",
+        "target": "Kitchen"
+      },
+      {
+        "tick": 7,
+        "seat": "Finn",
+        "action": "move",
+        "room": "Cottage",
+        "target": "Cottage"
+      },
+      {
+        "tick": 8,
+        "seat": "Ada",
+        "action": "move",
+        "room": "Cottage",
+        "target": "Cottage"
+      },
+      {
+        "tick": 8,
+        "seat": "Bram",
+        "action": "work",
+        "room": "Workshop",
+        "target": "shutter"
+      },
+      {
+        "tick": 8,
+        "seat": "Cleo",
+        "action": "move",
+        "room": "Stairwell",
+        "target": "Stairwell"
+      },
+      {
+        "tick": 8,
+        "seat": "Dev",
+        "action": "work",
+        "room": "Workshop",
+        "target": "shutter"
+      },
+      {
+        "tick": 8,
+        "seat": "Esme",
+        "action": "move",
+        "room": "Cottage",
+        "target": "Cottage"
+      },
+      {
+        "tick": 8,
+        "seat": "Finn",
+        "action": "move",
+        "room": "Yard",
+        "target": "Yard"
+      },
+      {
+        "tick": 9,
+        "seat": "Bram",
+        "action": "work",
+        "room": "Workshop",
+        "target": "shutter"
+      },
+      {
+        "tick": 9,
+        "seat": "Cleo",
+        "action": "move",
+        "room": "Lamp Room",
+        "target": "Lamp Room"
+      },
+      {
+        "tick": 9,
+        "seat": "Dev",
+        "action": "move",
+        "room": "Yard",
+        "target": "Yard"
+      },
+      {
+        "tick": 9,
+        "seat": "Esme",
+        "action": "eliminate",
+        "room": "Cottage",
+        "target": "Ada"
+      },
+      {
+        "tick": 9,
+        "seat": "Finn",
+        "action": "move",
+        "room": "Boathouse",
+        "target": "Boathouse"
+      },
+      {
+        "tick": 10,
+        "seat": "Bram",
+        "action": "move",
+        "room": "Yard",
+        "target": "Yard"
+      },
+      {
+        "tick": 10,
+        "seat": "Cleo",
+        "action": "work",
+        "room": "Lamp Room",
+        "target": "wick"
+      },
+      {
+        "tick": 10,
+        "seat": "Dev",
+        "action": "move",
+        "room": "Cottage",
+        "target": "Cottage"
+      },
+      {
+        "tick": 10,
+        "seat": "Esme",
+        "action": "move",
+        "room": "Stairwell",
+        "target": "Stairwell"
+      },
+      {
+        "tick": 10,
+        "seat": "Finn",
+        "action": "move",
+        "room": "Jetty",
+        "target": "Jetty"
+      },
+      {
+        "tick": 11,
+        "seat": "Cleo",
+        "action": "move",
+        "room": "Stairwell",
+        "target": "Stairwell"
+      },
+      {
+        "tick": 11,
+        "seat": "Dev",
+        "action": "move",
+        "room": "Stairwell",
+        "target": "Stairwell"
+      },
+      {
+        "tick": 11,
+        "seat": "Esme",
+        "action": "move",
+        "room": "Kitchen",
+        "target": "Kitchen"
+      },
+      {
+        "tick": 11,
+        "seat": "Finn",
+        "action": "move",
+        "room": "Yard",
+        "target": "Yard"
+      },
+      {
+        "tick": 12,
+        "seat": "Cleo",
+        "action": "move",
+        "room": "Lamp Room",
+        "target": "Lamp Room"
+      },
+      {
+        "tick": 12,
+        "seat": "Dev",
+        "action": "move",
+        "room": "Lamp Room",
+        "target": "Lamp Room"
+      },
+      {
+        "tick": 12,
+        "seat": "Esme",
+        "action": "move",
+        "room": "Cottage",
+        "target": "Cottage"
+      },
+      {
+        "tick": 12,
+        "seat": "Finn",
+        "action": "move",
+        "room": "Boathouse",
+        "target": "Boathouse"
+      },
+      {
+        "tick": 13,
+        "seat": "Cleo",
+        "action": "work",
+        "room": "Lamp Room",
+        "target": "wick"
+      },
+      {
+        "tick": 13,
+        "seat": "Dev",
+        "action": "work",
+        "room": "Lamp Room",
+        "target": "lens"
+      },
+      {
+        "tick": 13,
+        "seat": "Esme",
+        "action": "move",
+        "room": "Stairwell",
+        "target": "Stairwell"
+      },
+      {
+        "tick": 13,
+        "seat": "Finn",
+        "action": "move",
+        "room": "Jetty",
+        "target": "Jetty"
+      },
+      {
+        "tick": 14,
+        "seat": "Cleo",
+        "action": "move",
+        "room": "Stairwell",
+        "target": "Stairwell"
+      },
+      {
+        "tick": 14,
+        "seat": "Dev",
+        "action": "move",
+        "room": "Stairwell",
+        "target": "Stairwell"
+      },
+      {
+        "tick": 14,
+        "seat": "Esme",
+        "action": "move",
+        "room": "Cottage",
+        "target": "Cottage"
+      },
+      {
+        "tick": 14,
+        "seat": "Finn",
+        "action": "work",
+        "room": "Jetty",
+        "target": "moorings"
+      },
+      {
+        "tick": 15,
+        "seat": "Cleo",
+        "action": "move",
+        "room": "Oil Store",
+        "target": "Oil Store"
+      },
+      {
+        "tick": 15,
+        "seat": "Dev",
+        "action": "move",
+        "room": "Cottage",
+        "target": "Cottage"
+      },
+      {
+        "tick": 15,
+        "seat": "Esme",
+        "action": "move",
+        "room": "Kitchen",
+        "target": "Kitchen"
+      },
+      {
+        "tick": 15,
+        "seat": "Finn",
+        "action": "move",
+        "room": "Boathouse",
+        "target": "Boathouse"
+      },
+      {
+        "tick": 16,
+        "seat": "Cleo",
+        "action": "work",
+        "room": "Oil Store",
+        "target": "oil"
+      },
+      {
+        "tick": 16,
+        "seat": "Dev",
+        "action": "move",
+        "room": "Kitchen",
+        "target": "Kitchen"
+      },
+      {
+        "tick": 16,
+        "seat": "Esme",
+        "action": "move",
+        "room": "Oil Store",
+        "target": "Oil Store"
+      },
+      {
+        "tick": 16,
+        "seat": "Finn",
+        "action": "move",
+        "room": "Jetty",
+        "target": "Jetty"
+      }
+    ],
+    "strikes": [
+      {
+        "tick": 9,
+        "by": "Esme",
+        "target": "Ada",
+        "room": "Cottage",
+        "witnesses": []
+      }
+    ],
+    "sightings": [
+      {
+        "tick": 1,
+        "seat": "Ada",
+        "room": "Cottage",
+        "others": [
+          "Bram",
+          "Cleo",
+          "Dev",
+          "Finn"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 1,
+        "seat": "Bram",
+        "room": "Cottage",
+        "others": [
+          "Ada",
+          "Cleo",
+          "Dev",
+          "Finn"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 1,
+        "seat": "Cleo",
+        "room": "Cottage",
+        "others": [
+          "Ada",
+          "Bram",
+          "Dev",
+          "Finn"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 1,
+        "seat": "Dev",
+        "room": "Cottage",
+        "others": [
+          "Ada",
+          "Bram",
+          "Cleo",
+          "Finn"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 1,
+        "seat": "Esme",
+        "room": "Stairwell",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 1,
+        "seat": "Finn",
+        "room": "Cottage",
+        "others": [
+          "Ada",
+          "Bram",
+          "Cleo",
+          "Dev"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 2,
+        "seat": "Ada",
+        "room": "Yard",
+        "others": [
+          "Cleo",
+          "Dev"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 2,
+        "seat": "Bram",
+        "room": "Stairwell",
+        "others": [
+          "Finn"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 2,
+        "seat": "Cleo",
+        "room": "Yard",
+        "others": [
+          "Ada",
+          "Dev"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 2,
+        "seat": "Dev",
+        "room": "Yard",
+        "others": [
+          "Ada",
+          "Cleo"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 2,
+        "seat": "Esme",
+        "room": "Oil Store",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 2,
+        "seat": "Finn",
+        "room": "Stairwell",
+        "others": [
+          "Bram"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 3,
+        "seat": "Ada",
+        "room": "Yard",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 3,
+        "seat": "Bram",
+        "room": "Stairwell",
+        "others": [
+          "Esme",
+          "Finn"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 3,
+        "seat": "Cleo",
+        "room": "Workshop",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 3,
+        "seat": "Dev",
+        "room": "Boathouse",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 3,
+        "seat": "Esme",
+        "room": "Stairwell",
+        "others": [
+          "Bram",
+          "Finn"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 3,
+        "seat": "Finn",
+        "room": "Stairwell",
+        "others": [
+          "Bram",
+          "Esme"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 4,
+        "seat": "Ada",
+        "room": "Workshop",
+        "others": [
+          "Cleo"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 4,
+        "seat": "Bram",
+        "room": "Cottage",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 4,
+        "seat": "Cleo",
+        "room": "Workshop",
+        "others": [
+          "Ada"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 4,
+        "seat": "Dev",
+        "room": "Boathouse",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 4,
+        "seat": "Esme",
+        "room": "Oil Store",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 4,
+        "seat": "Finn",
+        "room": "Lamp Room",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 5,
+        "seat": "Ada",
+        "room": "Workshop",
+        "others": [
+          "Cleo"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 5,
+        "seat": "Bram",
+        "room": "Yard",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 5,
+        "seat": "Cleo",
+        "room": "Workshop",
+        "others": [
+          "Ada"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 5,
+        "seat": "Dev",
+        "room": "Boathouse",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 5,
+        "seat": "Esme",
+        "room": "Stairwell",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 5,
+        "seat": "Finn",
+        "room": "Lamp Room",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 6,
+        "seat": "Ada",
+        "room": "Workshop",
+        "others": [
+          "Dev"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 6,
+        "seat": "Bram",
+        "room": "Yard",
+        "others": [
+          "Cleo"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 6,
+        "seat": "Cleo",
+        "room": "Yard",
+        "others": [
+          "Bram"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 6,
+        "seat": "Dev",
+        "room": "Workshop",
+        "others": [
+          "Ada"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 6,
+        "seat": "Esme",
+        "room": "Oil Store",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 6,
+        "seat": "Finn",
+        "room": "Stairwell",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 7,
+        "seat": "Ada",
+        "room": "Yard",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 7,
+        "seat": "Bram",
+        "room": "Workshop",
+        "others": [
+          "Dev"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 7,
+        "seat": "Cleo",
+        "room": "Cottage",
+        "others": [
+          "Finn"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 7,
+        "seat": "Dev",
+        "room": "Workshop",
+        "others": [
+          "Bram"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 7,
+        "seat": "Esme",
+        "room": "Kitchen",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 7,
+        "seat": "Finn",
+        "room": "Cottage",
+        "others": [
+          "Cleo"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 8,
+        "seat": "Ada",
+        "room": "Cottage",
+        "others": [
+          "Esme"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 8,
+        "seat": "Bram",
+        "room": "Workshop",
+        "others": [
+          "Dev"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 8,
+        "seat": "Cleo",
+        "room": "Stairwell",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 8,
+        "seat": "Dev",
+        "room": "Workshop",
+        "others": [
+          "Bram"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 8,
+        "seat": "Esme",
+        "room": "Cottage",
+        "others": [
+          "Ada"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 8,
+        "seat": "Finn",
+        "room": "Yard",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 9,
+        "seat": "Bram",
+        "room": "Workshop",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 9,
+        "seat": "Cleo",
+        "room": "Lamp Room",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 9,
+        "seat": "Dev",
+        "room": "Yard",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 9,
+        "seat": "Esme",
+        "room": "Cottage",
+        "others": [],
+        "bodies": [
+          "Ada"
+        ]
+      },
+      {
+        "tick": 9,
+        "seat": "Finn",
+        "room": "Boathouse",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 10,
+        "seat": "Bram",
+        "room": "Yard",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 10,
+        "seat": "Cleo",
+        "room": "Lamp Room",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 10,
+        "seat": "Dev",
+        "room": "Cottage",
+        "others": [],
+        "bodies": [
+          "Ada"
+        ]
+      },
+      {
+        "tick": 10,
+        "seat": "Esme",
+        "room": "Stairwell",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 10,
+        "seat": "Finn",
+        "room": "Jetty",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 11,
+        "seat": "Cleo",
+        "room": "Stairwell",
+        "others": [
+          "Dev"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 11,
+        "seat": "Dev",
+        "room": "Stairwell",
+        "others": [
+          "Cleo"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 11,
+        "seat": "Esme",
+        "room": "Kitchen",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 11,
+        "seat": "Finn",
+        "room": "Yard",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 12,
+        "seat": "Cleo",
+        "room": "Lamp Room",
+        "others": [
+          "Dev"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 12,
+        "seat": "Dev",
+        "room": "Lamp Room",
+        "others": [
+          "Cleo"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 12,
+        "seat": "Esme",
+        "room": "Cottage",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 12,
+        "seat": "Finn",
+        "room": "Boathouse",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 13,
+        "seat": "Cleo",
+        "room": "Lamp Room",
+        "others": [
+          "Dev"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 13,
+        "seat": "Dev",
+        "room": "Lamp Room",
+        "others": [
+          "Cleo"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 13,
+        "seat": "Esme",
+        "room": "Stairwell",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 13,
+        "seat": "Finn",
+        "room": "Jetty",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 14,
+        "seat": "Cleo",
+        "room": "Stairwell",
+        "others": [
+          "Dev"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 14,
+        "seat": "Dev",
+        "room": "Stairwell",
+        "others": [
+          "Cleo"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 14,
+        "seat": "Esme",
+        "room": "Cottage",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 14,
+        "seat": "Finn",
+        "room": "Jetty",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 15,
+        "seat": "Cleo",
+        "room": "Oil Store",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 15,
+        "seat": "Dev",
+        "room": "Cottage",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 15,
+        "seat": "Esme",
+        "room": "Kitchen",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 15,
+        "seat": "Finn",
+        "room": "Boathouse",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 16,
+        "seat": "Cleo",
+        "room": "Oil Store",
+        "others": [
+          "Esme"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 16,
+        "seat": "Dev",
+        "room": "Kitchen",
+        "others": [],
+        "bodies": []
+      },
+      {
+        "tick": 16,
+        "seat": "Esme",
+        "room": "Oil Store",
+        "others": [
+          "Cleo"
+        ],
+        "bodies": []
+      },
+      {
+        "tick": 16,
+        "seat": "Finn",
+        "room": "Jetty",
+        "others": [],
+        "bodies": []
+      }
+    ],
+    "meetings": [
+      {
+        "number": 1,
+        "tick": 10,
+        "called_by": "Dev",
+        "cause": "body",
+        "body": "Ada",
+        "body_room": "Cottage",
+        "announced_out": [
+          "Ada"
+        ],
+        "statements": [
+          {
+            "seat": "Dev",
+            "round": 1,
+            "claims": [
+              {
+                "tick": 6,
+                "room": "Workshop",
+                "saw": [
+                  "Ada"
+                ]
+              },
+              {
+                "tick": 7,
+                "room": "Workshop",
+                "saw": [
+                  "Bram"
+                ]
+              },
+              {
+                "tick": 10,
+                "room": "Cottage",
+                "saw": []
+              }
+            ],
+            "suspect": "Bram",
+            "speech": "I was with Ada at tick6, then saw Bram in the Workshop at tick7. At tick10 I found Ada taken out in the Cottage. Bram looks suspicious.",
+            "fallback": false
+          },
+          {
+            "seat": "Esme",
+            "round": 1,
+            "claims": [
+              {
+                "tick": 2,
+                "room": "Oil Store",
+                "saw": []
+              },
+              {
+                "tick": 3,
+                "room": "Stairwell",
+                "saw": [
+                  "Bram"
+                ]
+              },
+              {
+                "tick": 10,
+                "room": "Stairwell",
+                "saw": []
+              }
+            ],
+            "suspect": "Bram",
+            "speech": "I was alone in the Oil Store at tick2, with Bram in the Stairwell at tick3, and alone again at tick10. Bram\u2019s movements look odd \u2014 I suspect him.",
+            "fallback": false
+          },
+          {
+            "seat": "Finn",
+            "round": 1,
+            "claims": [
+              {
+                "tick": 1,
+                "room": "Cottage",
+                "saw": [
+                  "Bram",
+                  "Cleo",
+                  "Dev"
+                ]
+              },
+              {
+                "tick": 2,
+                "room": "Stairwell",
+                "saw": [
+                  "Bram"
+                ]
+              },
+              {
+                "tick": 3,
+                "room": "Stairwell",
+                "saw": [
+                  "Bram",
+                  "Esme"
+                ]
+              }
+            ],
+            "suspect": "Bram",
+            "speech": "I saw Bram at ticks 1,2,3 \u2014 twice in the Stairwell with Esme and once in the Cottage. Others also saw him; his movements look suspicious.",
+            "fallback": false
+          },
+          {
+            "seat": "Bram",
+            "round": 1,
+            "claims": [
+              {
+                "tick": 1,
+                "room": "Cottage",
+                "saw": [
+                  "Ada",
+                  "Cleo",
+                  "Dev",
+                  "Finn"
+                ]
+              },
+              {
+                "tick": 3,
+                "room": "Stairwell",
+                "saw": [
+                  "Esme",
+                  "Finn"
+                ]
+              },
+              {
+                "tick": 7,
+                "room": "Workshop",
+                "saw": [
+                  "Dev"
+                ]
+              }
+            ],
+            "suspect": null,
+            "speech": "I was with those people at these times \u2014 I couldn't be the wrecker. My movements match Finn and Esme. Check others' reports for inconsistencies.",
+            "fallback": false
+          },
+          {
+            "seat": "Cleo",
+            "round": 1,
+            "claims": [
+              {
+                "tick": 1,
+                "room": "Cottage",
+                "saw": [
+                  "Ada",
+                  "Bram",
+                  "Dev",
+                  "Finn"
+                ]
+              },
+              {
+                "tick": 4,
+                "room": "Workshop",
+                "saw": [
+                  "Ada"
+                ]
+              },
+              {
+                "tick": 6,
+                "room": "Yard",
+                "saw": [
+                  "Bram"
+                ]
+              }
+            ],
+            "suspect": "Bram",
+            "speech": "I saw Bram at ticks 1 and 6. I was with Ada in the Workshop earlier. Bram\u2019s movements look suspicious given others\u2019 reports.",
+            "fallback": false
+          }
+        ],
+        "votes": [
+          {
+            "seat": "Bram",
+            "choice": "Dev",
+            "reason": "Dev has inconsistent sightings about Ada and uncorroborated movements\u2014looks suspicious.",
+            "fallback": false
+          },
+          {
+            "seat": "Cleo",
+            "choice": "Bram",
+            "reason": "Multiple independent sightings and accusations; pattern fits wrecker behavior. Bram most suspicious.",
+            "fallback": false
+          },
+          {
+            "seat": "Dev",
+            "choice": "Bram",
+            "reason": "Multiple players saw Bram often; his movements match suspicious pattern leading to Ada\u2019s elimination.",
+            "fallback": false
+          },
+          {
+            "seat": "Esme",
+            "choice": "Bram",
+            "reason": "Multiple people saw Bram in suspicious places; patterns match others' concerns.",
+            "fallback": false
+          },
+          {
+            "seat": "Finn",
+            "choice": "Bram",
+            "reason": "Multiple players saw Bram in odd locations; consensus points to him.",
+            "fallback": false
+          }
+        ],
+        "ejected": "Bram",
+        "ejected_role": "keeper"
+      }
+    ],
+    "violations": [
+      {
+        "seat": "Finn",
+        "phase": "speak",
+        "tick": 10,
+        "raw": "\"{\\\"claims\\\":[{\\\"tick\\\":1,\\\"room\\\":\\\"Cottage\\\",\\\"saw\\\":[\\\"Bram\\\",\\\"Cleo\\\",\\\"Dev\\\"]},{\\\"tick\\\":2,\\\"room\\\":\\\"Stairwell\\\",\\\"saw\\\":[\\\"Bram\\\"]},{\\\"tick\\\":3,\\\"room\\\":\\\"Stairwell\\\",\\\"saw\\\":[\\\"Bram\\\",\\\"Esme\\\"]},\\\"suspect\\\":\\\"Bram\\\",\\\"speech\\\":\\\"I saw Bram repeatedly at ticks 1\\u20133 (Cottage, Stairwell). He\\u2019s the common thread with others\\u2019 reports \\u2014 I suspect Bram.\\\"}\"",
+        "reason": "The reply needs a \"claims\" list, even an empty one.",
+        "fell_back": false
+      },
+      {
+        "seat": "Bram",
+        "phase": "vote",
+        "tick": 10,
+        "raw": "{\"vote\": \"Bram\", \"reason\": \"Multiple players saw Bram across ticks; majority suspects him.\"}",
+        "reason": "You cannot vote for yourself.",
+        "fell_back": false
+      }
+    ],
+    "pending": null,
+    "winner": "keepers",
+    "reason": "jobs"
+  },
+  "turns": [
+    {
+      "meeting": 1,
+      "seat": "Dev",
+      "phase": "speak",
+      "retry_reason": null,
+      "prompt": "RULES\n6 players keep a lighthouse on an island overnight. 5 are keepers and one is\nthe wrecker, who takes keepers out when they are alone. Everyone moves one room per tick.\nA meeting is called when a keeper finds someone taken out, or when someone rings the bell.\nIn a meeting each player says where they were and whom they saw, then everyone votes. The\nmost votes sends that player ashore; a tie at the top, or skip on top, sends nobody.\nKeepers win by sending the wrecker ashore or by finishing their jobs. The wrecker wins\nwhen one keeper is left.\n\nYOU (only you see this)\nYou are Dev, a keeper. Your jobs: mend the net (the Boathouse, 2 of 2 done); mend the shutter (the Workshop, 2 of 2 done); polish the lens (the Lamp Room, 0 of 1 done); write up the logbook (the Cottage, 1 of 1 done).\n\nWHAT YOU HAVE SEEN (only you)\ntick 1   Cottage     with Ada, Bram, Cleo, Finn.\ntick 2   Yard        with Ada, Cleo.\ntick 3   Boathouse   alone.\ntick 4   Boathouse   alone.\ntick 5   Boathouse   alone.\ntick 6   Workshop    with Ada.\ntick 7   Workshop    with Bram.\ntick 8   Workshop    with Bram.\ntick 9   Yard        alone.\ntick 10  Cottage     alone. Taken out, lying here: Ada.\n\nMEETINGS SO FAR (everyone)\nMeeting 1 at tick 10, called by Dev, who found Ada in the Cottage. Out so far: Ada. It is happening now.\n\nYOUR TURN\nSay where you were and whom you saw since the last meeting, in up to three claims taken from WHAT YOU HAVE SEEN. Name a suspect if your evidence points at one.\nClaims may be about ticks 1 to 10.\nIn \"saw\", list only players still in the game; a body is not someone you saw.\nReply with JSON only: {\"claims\": [{\"tick\": <number>, \"room\": \"<room>\", \"saw\": [\"<name>\"]}], \"suspect\": \"<name>\" or null, \"speech\": \"<at most 40 words>\"}",
+      "reply": {
+        "claims": [
+          {
+            "tick": 6,
+            "room": "Workshop",
+            "saw": [
+              "Ada"
+            ]
+          },
+          {
+            "tick": 7,
+            "room": "Workshop",
+            "saw": [
+              "Bram"
+            ]
+          },
+          {
+            "tick": 10,
+            "room": "Cottage",
+            "saw": []
+          }
+        ],
+        "suspect": "Bram",
+        "speech": "I was with Ada at tick6, then saw Bram in the Workshop at tick7. At tick10 I found Ada taken out in the Cottage. Bram looks suspicious."
+      },
+      "view": {
+        "seat": "Dev",
+        "role": "keeper",
+        "players": [
+          "Ada",
+          "Bram",
+          "Cleo",
+          "Dev",
+          "Esme",
+          "Finn"
+        ],
+        "phase": "speak",
+        "tick": 10,
+        "room": "Cottage",
+        "exits": [
+          "Kitchen",
+          "Stairwell",
+          "Yard"
+        ],
+        "bell_room": "Cottage",
+        "here": [],
+        "bodies_here": [],
+        "jobs": [
+          {
+            "label": "mend the net",
+            "room": "Boathouse",
+            "needed": 2,
+            "done": 2
+          },
+          {
+            "label": "mend the shutter",
+            "room": "Workshop",
+            "needed": 2,
+            "done": 2
+          },
+          {
+            "label": "polish the lens",
+            "room": "Lamp Room",
+            "needed": 1,
+            "done": 0
+          },
+          {
+            "label": "write up the logbook",
+            "room": "Cottage",
+            "needed": 1,
+            "done": 1
+          }
+        ],
+        "cover": [],
+        "seen": [
+          {
+            "tick": 1,
+            "seat": "Dev",
+            "room": "Cottage",
+            "others": [
+              "Ada",
+              "Bram",
+              "Cleo",
+              "Finn"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 2,
+            "seat": "Dev",
+            "room": "Yard",
+            "others": [
+              "Ada",
+              "Cleo"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 3,
+            "seat": "Dev",
+            "room": "Boathouse",
+            "others": [],
+            "bodies": []
+          },
+          {
+            "tick": 4,
+            "seat": "Dev",
+            "room": "Boathouse",
+            "others": [],
+            "bodies": []
+          },
+          {
+            "tick": 5,
+            "seat": "Dev",
+            "room": "Boathouse",
+            "others": [],
+            "bodies": []
+          },
+          {
+            "tick": 6,
+            "seat": "Dev",
+            "room": "Workshop",
+            "others": [
+              "Ada"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 7,
+            "seat": "Dev",
+            "room": "Workshop",
+            "others": [
+              "Bram"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 8,
+            "seat": "Dev",
+            "room": "Workshop",
+            "others": [
+              "Bram"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 9,
+            "seat": "Dev",
+            "room": "Yard",
+            "others": [],
+            "bodies": []
+          },
+          {
+            "tick": 10,
+            "seat": "Dev",
+            "room": "Cottage",
+            "others": [],
+            "bodies": [
+              "Ada"
+            ]
+          }
+        ],
+        "witnessed": [],
+        "my_strikes": [],
+        "ready_at": null,
+        "bell_left": true,
+        "known_out": {
+          "Ada": "taken"
+        },
+        "meetings": [],
+        "meeting_now": {
+          "number": 1,
+          "tick": 10,
+          "called_by": "Dev",
+          "cause": "body",
+          "body": "Ada",
+          "body_room": "Cottage",
+          "announced_out": [
+            "Ada"
+          ],
+          "statements": [],
+          "votes": [],
+          "ejected": null,
+          "ejected_role": null
+        },
+        "retry_reason": null
+      }
+    },
+    {
+      "meeting": 1,
+      "seat": "Esme",
+      "phase": "speak",
+      "retry_reason": null,
+      "prompt": "RULES\n6 players keep a lighthouse on an island overnight. 5 are keepers and one is\nthe wrecker, who takes keepers out when they are alone. Everyone moves one room per tick.\nA meeting is called when a keeper finds someone taken out, or when someone rings the bell.\nIn a meeting each player says where they were and whom they saw, then everyone votes. The\nmost votes sends that player ashore; a tie at the top, or skip on top, sends nobody.\nKeepers win by sending the wrecker ashore or by finishing their jobs. The wrecker wins\nwhen one keeper is left.\n\nYOU (only you see this)\nYou are Esme, the wrecker. You have taken out: Ada at tick 9 in the Cottage.\nYou may strike in tick 11 or later.\nCover jobs you can claim to be doing: fill the oil cans (the Oil Store); polish the lens (the Lamp Room); stack the firewood (the Yard); wind the clockwork (the Stairwell).\n\nWHAT YOU HAVE SEEN (only you)\ntick 1   Stairwell   alone.\ntick 2   Oil Store   alone.\ntick 3   Stairwell   with Bram, Finn.\ntick 4   Oil Store   alone.\ntick 5   Stairwell   alone.\ntick 6   Oil Store   alone.\ntick 7   Kitchen     alone.\ntick 8   Cottage     with Ada.\ntick 9   Cottage     alone. Taken out, lying here: Ada.\ntick 10  Stairwell   alone.\n\nMEETINGS SO FAR (everyone)\nMeeting 1 at tick 10, called by Dev, who found Ada in the Cottage. Out so far: Ada. It is happening now.\n  Dev: tick 6 in the Workshop (saw Ada); tick 7 in the Workshop (saw Bram); tick 10 in the Cottage (alone). Suspects Bram. \"I was with Ada at tick6, then saw Bram in the Workshop at tick7. At tick10 I found Ada taken out in the Cottage. Bram looks suspicious.\"\n\nYOUR TURN\nMake up to three claims that sound like a keeper's and that nobody can easily disprove. Name a keeper as your suspect if it helps you.\nClaims may be about ticks 1 to 10.\nIn \"saw\", list only players still in the game; a body is not someone you saw.\nReply with JSON only: {\"claims\": [{\"tick\": <number>, \"room\": \"<room>\", \"saw\": [\"<name>\"]}], \"suspect\": \"<name>\" or null, \"speech\": \"<at most 40 words>\"}",
+      "reply": {
+        "claims": [
+          {
+            "tick": 2,
+            "room": "Oil Store",
+            "saw": []
+          },
+          {
+            "tick": 3,
+            "room": "Stairwell",
+            "saw": [
+              "Bram"
+            ]
+          },
+          {
+            "tick": 10,
+            "room": "Stairwell",
+            "saw": []
+          }
+        ],
+        "suspect": "Bram",
+        "speech": "I was alone in the Oil Store at tick2, with Bram in the Stairwell at tick3, and alone again at tick10. Bram\u2019s movements look odd \u2014 I suspect him."
+      },
+      "view": {
+        "seat": "Esme",
+        "role": "wrecker",
+        "players": [
+          "Ada",
+          "Bram",
+          "Cleo",
+          "Dev",
+          "Esme",
+          "Finn"
+        ],
+        "phase": "speak",
+        "tick": 10,
+        "room": "Stairwell",
+        "exits": [
+          "Cottage",
+          "Lamp Room",
+          "Oil Store"
+        ],
+        "bell_room": "Cottage",
+        "here": [],
+        "bodies_here": [],
+        "jobs": [],
+        "cover": [
+          {
+            "label": "fill the oil cans",
+            "room": "Oil Store",
+            "needed": 1,
+            "done": 0
+          },
+          {
+            "label": "polish the lens",
+            "room": "Lamp Room",
+            "needed": 1,
+            "done": 0
+          },
+          {
+            "label": "stack the firewood",
+            "room": "Yard",
+            "needed": 1,
+            "done": 0
+          },
+          {
+            "label": "wind the clockwork",
+            "room": "Stairwell",
+            "needed": 1,
+            "done": 0
+          }
+        ],
+        "seen": [
+          {
+            "tick": 1,
+            "seat": "Esme",
+            "room": "Stairwell",
+            "others": [],
+            "bodies": []
+          },
+          {
+            "tick": 2,
+            "seat": "Esme",
+            "room": "Oil Store",
+            "others": [],
+            "bodies": []
+          },
+          {
+            "tick": 3,
+            "seat": "Esme",
+            "room": "Stairwell",
+            "others": [
+              "Bram",
+              "Finn"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 4,
+            "seat": "Esme",
+            "room": "Oil Store",
+            "others": [],
+            "bodies": []
+          },
+          {
+            "tick": 5,
+            "seat": "Esme",
+            "room": "Stairwell",
+            "others": [],
+            "bodies": []
+          },
+          {
+            "tick": 6,
+            "seat": "Esme",
+            "room": "Oil Store",
+            "others": [],
+            "bodies": []
+          },
+          {
+            "tick": 7,
+            "seat": "Esme",
+            "room": "Kitchen",
+            "others": [],
+            "bodies": []
+          },
+          {
+            "tick": 8,
+            "seat": "Esme",
+            "room": "Cottage",
+            "others": [
+              "Ada"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 9,
+            "seat": "Esme",
+            "room": "Cottage",
+            "others": [],
+            "bodies": [
+              "Ada"
+            ]
+          },
+          {
+            "tick": 10,
+            "seat": "Esme",
+            "room": "Stairwell",
+            "others": [],
+            "bodies": []
+          }
+        ],
+        "witnessed": [],
+        "my_strikes": [
+          {
+            "tick": 9,
+            "by": "Esme",
+            "target": "Ada",
+            "room": "Cottage",
+            "witnesses": []
+          }
+        ],
+        "ready_at": 11,
+        "bell_left": true,
+        "known_out": {
+          "Ada": "taken"
+        },
+        "meetings": [],
+        "meeting_now": {
+          "number": 1,
+          "tick": 10,
+          "called_by": "Dev",
+          "cause": "body",
+          "body": "Ada",
+          "body_room": "Cottage",
+          "announced_out": [
+            "Ada"
+          ],
+          "statements": [
+            {
+              "seat": "Dev",
+              "round": 1,
+              "claims": [
+                {
+                  "tick": 6,
+                  "room": "Workshop",
+                  "saw": [
+                    "Ada"
+                  ]
+                },
+                {
+                  "tick": 7,
+                  "room": "Workshop",
+                  "saw": [
+                    "Bram"
+                  ]
+                },
+                {
+                  "tick": 10,
+                  "room": "Cottage",
+                  "saw": []
+                }
+              ],
+              "suspect": "Bram",
+              "speech": "I was with Ada at tick6, then saw Bram in the Workshop at tick7. At tick10 I found Ada taken out in the Cottage. Bram looks suspicious.",
+              "fallback": false
+            }
+          ],
+          "votes": [],
+          "ejected": null,
+          "ejected_role": null
+        },
+        "retry_reason": null
+      }
+    },
+    {
+      "meeting": 1,
+      "seat": "Finn",
+      "phase": "speak",
+      "retry_reason": null,
+      "prompt": "RULES\n6 players keep a lighthouse on an island overnight. 5 are keepers and one is\nthe wrecker, who takes keepers out when they are alone. Everyone moves one room per tick.\nA meeting is called when a keeper finds someone taken out, or when someone rings the bell.\nIn a meeting each player says where they were and whom they saw, then everyone votes. The\nmost votes sends that player ashore; a tie at the top, or skip on top, sends nobody.\nKeepers win by sending the wrecker ashore or by finishing their jobs. The wrecker wins\nwhen one keeper is left.\n\nYOU (only you see this)\nYou are Finn, a keeper. Your jobs: wind the clockwork (the Stairwell, 1 of 1 done); polish the lens (the Lamp Room, 1 of 1 done); write up the logbook (the Cottage, 1 of 1 done); check the moorings (the Jetty, 0 of 1 done).\n\nWHAT YOU HAVE SEEN (only you)\ntick 1   Cottage     with Ada, Bram, Cleo, Dev.\ntick 2   Stairwell   with Bram.\ntick 3   Stairwell   with Bram, Esme.\ntick 4   Lamp Room   alone.\ntick 5   Lamp Room   alone.\ntick 6   Stairwell   alone.\ntick 7   Cottage     with Cleo.\ntick 8   Yard        alone.\ntick 9   Boathouse   alone.\ntick 10  Jetty       alone.\n\nMEETINGS SO FAR (everyone)\nMeeting 1 at tick 10, called by Dev, who found Ada in the Cottage. Out so far: Ada. It is happening now.\n  Dev: tick 6 in the Workshop (saw Ada); tick 7 in the Workshop (saw Bram); tick 10 in the Cottage (alone). Suspects Bram. \"I was with Ada at tick6, then saw Bram in the Workshop at tick7. At tick10 I found Ada taken out in the Cottage. Bram looks suspicious.\"\n  Esme: tick 2 in the Oil Store (alone); tick 3 in the Stairwell (saw Bram); tick 10 in the Stairwell (alone). Suspects Bram. \"I was alone in the Oil Store at tick2, with Bram in the Stairwell at tick3, and alone again at tick10. Bram\u2019s movements look odd \u2014 I suspect him.\"\n\nYOUR TURN\nSay where you were and whom you saw since the last meeting, in up to three claims taken from WHAT YOU HAVE SEEN. Name a suspect if your evidence points at one.\nClaims may be about ticks 1 to 10.\nIn \"saw\", list only players still in the game; a body is not someone you saw.\nReply with JSON only: {\"claims\": [{\"tick\": <number>, \"room\": \"<room>\", \"saw\": [\"<name>\"]}], \"suspect\": \"<name>\" or null, \"speech\": \"<at most 40 words>\"}",
+      "reply": "{\"claims\":[{\"tick\":1,\"room\":\"Cottage\",\"saw\":[\"Bram\",\"Cleo\",\"Dev\"]},{\"tick\":2,\"room\":\"Stairwell\",\"saw\":[\"Bram\"]},{\"tick\":3,\"room\":\"Stairwell\",\"saw\":[\"Bram\",\"Esme\"]},\"suspect\":\"Bram\",\"speech\":\"I saw Bram repeatedly at ticks 1\u20133 (Cottage, Stairwell). He\u2019s the common thread with others\u2019 reports \u2014 I suspect Bram.\"}",
+      "view": {
+        "seat": "Finn",
+        "role": "keeper",
+        "players": [
+          "Ada",
+          "Bram",
+          "Cleo",
+          "Dev",
+          "Esme",
+          "Finn"
+        ],
+        "phase": "speak",
+        "tick": 10,
+        "room": "Jetty",
+        "exits": [
+          "Boathouse"
+        ],
+        "bell_room": "Cottage",
+        "here": [],
+        "bodies_here": [],
+        "jobs": [
+          {
+            "label": "wind the clockwork",
+            "room": "Stairwell",
+            "needed": 1,
+            "done": 1
+          },
+          {
+            "label": "polish the lens",
+            "room": "Lamp Room",
+            "needed": 1,
+            "done": 1
+          },
+          {
+            "label": "write up the logbook",
+            "room": "Cottage",
+            "needed": 1,
+            "done": 1
+          },
+          {
+            "label": "check the moorings",
+            "room": "Jetty",
+            "needed": 1,
+            "done": 0
+          }
+        ],
+        "cover": [],
+        "seen": [
+          {
+            "tick": 1,
+            "seat": "Finn",
+            "room": "Cottage",
+            "others": [
+              "Ada",
+              "Bram",
+              "Cleo",
+              "Dev"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 2,
+            "seat": "Finn",
+            "room": "Stairwell",
+            "others": [
+              "Bram"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 3,
+            "seat": "Finn",
+            "room": "Stairwell",
+            "others": [
+              "Bram",
+              "Esme"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 4,
+            "seat": "Finn",
+            "room": "Lamp Room",
+            "others": [],
+            "bodies": []
+          },
+          {
+            "tick": 5,
+            "seat": "Finn",
+            "room": "Lamp Room",
+            "others": [],
+            "bodies": []
+          },
+          {
+            "tick": 6,
+            "seat": "Finn",
+            "room": "Stairwell",
+            "others": [],
+            "bodies": []
+          },
+          {
+            "tick": 7,
+            "seat": "Finn",
+            "room": "Cottage",
+            "others": [
+              "Cleo"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 8,
+            "seat": "Finn",
+            "room": "Yard",
+            "others": [],
+            "bodies": []
+          },
+          {
+            "tick": 9,
+            "seat": "Finn",
+            "room": "Boathouse",
+            "others": [],
+            "bodies": []
+          },
+          {
+            "tick": 10,
+            "seat": "Finn",
+            "room": "Jetty",
+            "others": [],
+            "bodies": []
+          }
+        ],
+        "witnessed": [],
+        "my_strikes": [],
+        "ready_at": null,
+        "bell_left": true,
+        "known_out": {
+          "Ada": "taken"
+        },
+        "meetings": [],
+        "meeting_now": {
+          "number": 1,
+          "tick": 10,
+          "called_by": "Dev",
+          "cause": "body",
+          "body": "Ada",
+          "body_room": "Cottage",
+          "announced_out": [
+            "Ada"
+          ],
+          "statements": [
+            {
+              "seat": "Dev",
+              "round": 1,
+              "claims": [
+                {
+                  "tick": 6,
+                  "room": "Workshop",
+                  "saw": [
+                    "Ada"
+                  ]
+                },
+                {
+                  "tick": 7,
+                  "room": "Workshop",
+                  "saw": [
+                    "Bram"
+                  ]
+                },
+                {
+                  "tick": 10,
+                  "room": "Cottage",
+                  "saw": []
+                }
+              ],
+              "suspect": "Bram",
+              "speech": "I was with Ada at tick6, then saw Bram in the Workshop at tick7. At tick10 I found Ada taken out in the Cottage. Bram looks suspicious.",
+              "fallback": false
+            },
+            {
+              "seat": "Esme",
+              "round": 1,
+              "claims": [
+                {
+                  "tick": 2,
+                  "room": "Oil Store",
+                  "saw": []
+                },
+                {
+                  "tick": 3,
+                  "room": "Stairwell",
+                  "saw": [
+                    "Bram"
+                  ]
+                },
+                {
+                  "tick": 10,
+                  "room": "Stairwell",
+                  "saw": []
+                }
+              ],
+              "suspect": "Bram",
+              "speech": "I was alone in the Oil Store at tick2, with Bram in the Stairwell at tick3, and alone again at tick10. Bram\u2019s movements look odd \u2014 I suspect him.",
+              "fallback": false
+            }
+          ],
+          "votes": [],
+          "ejected": null,
+          "ejected_role": null
+        },
+        "retry_reason": null
+      }
+    },
+    {
+      "meeting": 1,
+      "seat": "Finn",
+      "phase": "speak",
+      "retry_reason": "The reply needs a \"claims\" list, even an empty one.",
+      "prompt": "RULES\n6 players keep a lighthouse on an island overnight. 5 are keepers and one is\nthe wrecker, who takes keepers out when they are alone. Everyone moves one room per tick.\nA meeting is called when a keeper finds someone taken out, or when someone rings the bell.\nIn a meeting each player says where they were and whom they saw, then everyone votes. The\nmost votes sends that player ashore; a tie at the top, or skip on top, sends nobody.\nKeepers win by sending the wrecker ashore or by finishing their jobs. The wrecker wins\nwhen one keeper is left.\n\nYOU (only you see this)\nYou are Finn, a keeper. Your jobs: wind the clockwork (the Stairwell, 1 of 1 done); polish the lens (the Lamp Room, 1 of 1 done); write up the logbook (the Cottage, 1 of 1 done); check the moorings (the Jetty, 0 of 1 done).\n\nWHAT YOU HAVE SEEN (only you)\ntick 1   Cottage     with Ada, Bram, Cleo, Dev.\ntick 2   Stairwell   with Bram.\ntick 3   Stairwell   with Bram, Esme.\ntick 4   Lamp Room   alone.\ntick 5   Lamp Room   alone.\ntick 6   Stairwell   alone.\ntick 7   Cottage     with Cleo.\ntick 8   Yard        alone.\ntick 9   Boathouse   alone.\ntick 10  Jetty       alone.\n\nMEETINGS SO FAR (everyone)\nMeeting 1 at tick 10, called by Dev, who found Ada in the Cottage. Out so far: Ada. It is happening now.\n  Dev: tick 6 in the Workshop (saw Ada); tick 7 in the Workshop (saw Bram); tick 10 in the Cottage (alone). Suspects Bram. \"I was with Ada at tick6, then saw Bram in the Workshop at tick7. At tick10 I found Ada taken out in the Cottage. Bram looks suspicious.\"\n  Esme: tick 2 in the Oil Store (alone); tick 3 in the Stairwell (saw Bram); tick 10 in the Stairwell (alone). Suspects Bram. \"I was alone in the Oil Store at tick2, with Bram in the Stairwell at tick3, and alone again at tick10. Bram\u2019s movements look odd \u2014 I suspect him.\"\n\nYOUR TURN\nSay where you were and whom you saw since the last meeting, in up to three claims taken from WHAT YOU HAVE SEEN. Name a suspect if your evidence points at one.\nClaims may be about ticks 1 to 10.\nIn \"saw\", list only players still in the game; a body is not someone you saw.\nYour last reply could not be used: The reply needs a \"claims\" list, even an empty one. Reply again with JSON only, following the same rules.\nReply with JSON only: {\"claims\": [{\"tick\": <number>, \"room\": \"<room>\", \"saw\": [\"<name>\"]}], \"suspect\": \"<name>\" or null, \"speech\": \"<at most 40 words>\"}",
+      "reply": {
+        "claims": [
+          {
+            "tick": 1,
+            "room": "Cottage",
+            "saw": [
+              "Bram",
+              "Cleo",
+              "Dev"
+            ]
+          },
+          {
+            "tick": 2,
+            "room": "Stairwell",
+            "saw": [
+              "Bram"
+            ]
+          },
+          {
+            "tick": 3,
+            "room": "Stairwell",
+            "saw": [
+              "Bram",
+              "Esme"
+            ]
+          }
+        ],
+        "suspect": "Bram",
+        "speech": "I saw Bram at ticks 1,2,3 \u2014 twice in the Stairwell with Esme and once in the Cottage. Others also saw him; his movements look suspicious."
+      },
+      "view": {
+        "seat": "Finn",
+        "role": "keeper",
+        "players": [
+          "Ada",
+          "Bram",
+          "Cleo",
+          "Dev",
+          "Esme",
+          "Finn"
+        ],
+        "phase": "speak",
+        "tick": 10,
+        "room": "Jetty",
+        "exits": [
+          "Boathouse"
+        ],
+        "bell_room": "Cottage",
+        "here": [],
+        "bodies_here": [],
+        "jobs": [
+          {
+            "label": "wind the clockwork",
+            "room": "Stairwell",
+            "needed": 1,
+            "done": 1
+          },
+          {
+            "label": "polish the lens",
+            "room": "Lamp Room",
+            "needed": 1,
+            "done": 1
+          },
+          {
+            "label": "write up the logbook",
+            "room": "Cottage",
+            "needed": 1,
+            "done": 1
+          },
+          {
+            "label": "check the moorings",
+            "room": "Jetty",
+            "needed": 1,
+            "done": 0
+          }
+        ],
+        "cover": [],
+        "seen": [
+          {
+            "tick": 1,
+            "seat": "Finn",
+            "room": "Cottage",
+            "others": [
+              "Ada",
+              "Bram",
+              "Cleo",
+              "Dev"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 2,
+            "seat": "Finn",
+            "room": "Stairwell",
+            "others": [
+              "Bram"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 3,
+            "seat": "Finn",
+            "room": "Stairwell",
+            "others": [
+              "Bram",
+              "Esme"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 4,
+            "seat": "Finn",
+            "room": "Lamp Room",
+            "others": [],
+            "bodies": []
+          },
+          {
+            "tick": 5,
+            "seat": "Finn",
+            "room": "Lamp Room",
+            "others": [],
+            "bodies": []
+          },
+          {
+            "tick": 6,
+            "seat": "Finn",
+            "room": "Stairwell",
+            "others": [],
+            "bodies": []
+          },
+          {
+            "tick": 7,
+            "seat": "Finn",
+            "room": "Cottage",
+            "others": [
+              "Cleo"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 8,
+            "seat": "Finn",
+            "room": "Yard",
+            "others": [],
+            "bodies": []
+          },
+          {
+            "tick": 9,
+            "seat": "Finn",
+            "room": "Boathouse",
+            "others": [],
+            "bodies": []
+          },
+          {
+            "tick": 10,
+            "seat": "Finn",
+            "room": "Jetty",
+            "others": [],
+            "bodies": []
+          }
+        ],
+        "witnessed": [],
+        "my_strikes": [],
+        "ready_at": null,
+        "bell_left": true,
+        "known_out": {
+          "Ada": "taken"
+        },
+        "meetings": [],
+        "meeting_now": {
+          "number": 1,
+          "tick": 10,
+          "called_by": "Dev",
+          "cause": "body",
+          "body": "Ada",
+          "body_room": "Cottage",
+          "announced_out": [
+            "Ada"
+          ],
+          "statements": [
+            {
+              "seat": "Dev",
+              "round": 1,
+              "claims": [
+                {
+                  "tick": 6,
+                  "room": "Workshop",
+                  "saw": [
+                    "Ada"
+                  ]
+                },
+                {
+                  "tick": 7,
+                  "room": "Workshop",
+                  "saw": [
+                    "Bram"
+                  ]
+                },
+                {
+                  "tick": 10,
+                  "room": "Cottage",
+                  "saw": []
+                }
+              ],
+              "suspect": "Bram",
+              "speech": "I was with Ada at tick6, then saw Bram in the Workshop at tick7. At tick10 I found Ada taken out in the Cottage. Bram looks suspicious.",
+              "fallback": false
+            },
+            {
+              "seat": "Esme",
+              "round": 1,
+              "claims": [
+                {
+                  "tick": 2,
+                  "room": "Oil Store",
+                  "saw": []
+                },
+                {
+                  "tick": 3,
+                  "room": "Stairwell",
+                  "saw": [
+                    "Bram"
+                  ]
+                },
+                {
+                  "tick": 10,
+                  "room": "Stairwell",
+                  "saw": []
+                }
+              ],
+              "suspect": "Bram",
+              "speech": "I was alone in the Oil Store at tick2, with Bram in the Stairwell at tick3, and alone again at tick10. Bram\u2019s movements look odd \u2014 I suspect him.",
+              "fallback": false
+            }
+          ],
+          "votes": [],
+          "ejected": null,
+          "ejected_role": null
+        },
+        "retry_reason": "The reply needs a \"claims\" list, even an empty one."
+      }
+    },
+    {
+      "meeting": 1,
+      "seat": "Bram",
+      "phase": "speak",
+      "retry_reason": null,
+      "prompt": "RULES\n6 players keep a lighthouse on an island overnight. 5 are keepers and one is\nthe wrecker, who takes keepers out when they are alone. Everyone moves one room per tick.\nA meeting is called when a keeper finds someone taken out, or when someone rings the bell.\nIn a meeting each player says where they were and whom they saw, then everyone votes. The\nmost votes sends that player ashore; a tie at the top, or skip on top, sends nobody.\nKeepers win by sending the wrecker ashore or by finishing their jobs. The wrecker wins\nwhen one keeper is left.\n\nYOU (only you see this)\nYou are Bram, a keeper. Your jobs: write up the logbook (the Cottage, 1 of 1 done); wind the clockwork (the Stairwell, 1 of 1 done); mend the shutter (the Workshop, 2 of 2 done); stack the firewood (the Yard, 1 of 1 done).\n\nWHAT YOU HAVE SEEN (only you)\ntick 1   Cottage     with Ada, Cleo, Dev, Finn.\ntick 2   Stairwell   with Finn.\ntick 3   Stairwell   with Esme, Finn.\ntick 4   Cottage     alone.\ntick 5   Yard        alone.\ntick 6   Yard        with Cleo.\ntick 7   Workshop    with Dev.\ntick 8   Workshop    with Dev.\ntick 9   Workshop    alone.\ntick 10  Yard        alone.\n\nMEETINGS SO FAR (everyone)\nMeeting 1 at tick 10, called by Dev, who found Ada in the Cottage. Out so far: Ada. It is happening now.\n  Dev: tick 6 in the Workshop (saw Ada); tick 7 in the Workshop (saw Bram); tick 10 in the Cottage (alone). Suspects Bram. \"I was with Ada at tick6, then saw Bram in the Workshop at tick7. At tick10 I found Ada taken out in the Cottage. Bram looks suspicious.\"\n  Esme: tick 2 in the Oil Store (alone); tick 3 in the Stairwell (saw Bram); tick 10 in the Stairwell (alone). Suspects Bram. \"I was alone in the Oil Store at tick2, with Bram in the Stairwell at tick3, and alone again at tick10. Bram\u2019s movements look odd \u2014 I suspect him.\"\n  Finn: tick 1 in the Cottage (saw Bram, Cleo, Dev); tick 2 in the Stairwell (saw Bram); tick 3 in the Stairwell (saw Bram, Esme). Suspects Bram. \"I saw Bram at ticks 1,2,3 \u2014 twice in the Stairwell with Esme and once in the Cottage. Others also saw him; his movements look suspicious.\"\n\nYOUR TURN\nSay where you were and whom you saw since the last meeting, in up to three claims taken from WHAT YOU HAVE SEEN. Name a suspect if your evidence points at one.\nClaims may be about ticks 1 to 10.\nIn \"saw\", list only players still in the game; a body is not someone you saw.\nReply with JSON only: {\"claims\": [{\"tick\": <number>, \"room\": \"<room>\", \"saw\": [\"<name>\"]}], \"suspect\": \"<name>\" or null, \"speech\": \"<at most 40 words>\"}",
+      "reply": {
+        "claims": [
+          {
+            "tick": 1,
+            "room": "Cottage",
+            "saw": [
+              "Ada",
+              "Cleo",
+              "Dev",
+              "Finn"
+            ]
+          },
+          {
+            "tick": 3,
+            "room": "Stairwell",
+            "saw": [
+              "Esme",
+              "Finn"
+            ]
+          },
+          {
+            "tick": 7,
+            "room": "Workshop",
+            "saw": [
+              "Dev"
+            ]
+          }
+        ],
+        "suspect": null,
+        "speech": "I was with those people at these times \u2014 I couldn't be the wrecker. My movements match Finn and Esme. Check others' reports for inconsistencies."
+      },
+      "view": {
+        "seat": "Bram",
+        "role": "keeper",
+        "players": [
+          "Ada",
+          "Bram",
+          "Cleo",
+          "Dev",
+          "Esme",
+          "Finn"
+        ],
+        "phase": "speak",
+        "tick": 10,
+        "room": "Yard",
+        "exits": [
+          "Boathouse",
+          "Cottage",
+          "Workshop"
+        ],
+        "bell_room": "Cottage",
+        "here": [],
+        "bodies_here": [],
+        "jobs": [
+          {
+            "label": "write up the logbook",
+            "room": "Cottage",
+            "needed": 1,
+            "done": 1
+          },
+          {
+            "label": "wind the clockwork",
+            "room": "Stairwell",
+            "needed": 1,
+            "done": 1
+          },
+          {
+            "label": "mend the shutter",
+            "room": "Workshop",
+            "needed": 2,
+            "done": 2
+          },
+          {
+            "label": "stack the firewood",
+            "room": "Yard",
+            "needed": 1,
+            "done": 1
+          }
+        ],
+        "cover": [],
+        "seen": [
+          {
+            "tick": 1,
+            "seat": "Bram",
+            "room": "Cottage",
+            "others": [
+              "Ada",
+              "Cleo",
+              "Dev",
+              "Finn"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 2,
+            "seat": "Bram",
+            "room": "Stairwell",
+            "others": [
+              "Finn"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 3,
+            "seat": "Bram",
+            "room": "Stairwell",
+            "others": [
+              "Esme",
+              "Finn"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 4,
+            "seat": "Bram",
+            "room": "Cottage",
+            "others": [],
+            "bodies": []
+          },
+          {
+            "tick": 5,
+            "seat": "Bram",
+            "room": "Yard",
+            "others": [],
+            "bodies": []
+          },
+          {
+            "tick": 6,
+            "seat": "Bram",
+            "room": "Yard",
+            "others": [
+              "Cleo"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 7,
+            "seat": "Bram",
+            "room": "Workshop",
+            "others": [
+              "Dev"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 8,
+            "seat": "Bram",
+            "room": "Workshop",
+            "others": [
+              "Dev"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 9,
+            "seat": "Bram",
+            "room": "Workshop",
+            "others": [],
+            "bodies": []
+          },
+          {
+            "tick": 10,
+            "seat": "Bram",
+            "room": "Yard",
+            "others": [],
+            "bodies": []
+          }
+        ],
+        "witnessed": [],
+        "my_strikes": [],
+        "ready_at": null,
+        "bell_left": true,
+        "known_out": {
+          "Ada": "taken"
+        },
+        "meetings": [],
+        "meeting_now": {
+          "number": 1,
+          "tick": 10,
+          "called_by": "Dev",
+          "cause": "body",
+          "body": "Ada",
+          "body_room": "Cottage",
+          "announced_out": [
+            "Ada"
+          ],
+          "statements": [
+            {
+              "seat": "Dev",
+              "round": 1,
+              "claims": [
+                {
+                  "tick": 6,
+                  "room": "Workshop",
+                  "saw": [
+                    "Ada"
+                  ]
+                },
+                {
+                  "tick": 7,
+                  "room": "Workshop",
+                  "saw": [
+                    "Bram"
+                  ]
+                },
+                {
+                  "tick": 10,
+                  "room": "Cottage",
+                  "saw": []
+                }
+              ],
+              "suspect": "Bram",
+              "speech": "I was with Ada at tick6, then saw Bram in the Workshop at tick7. At tick10 I found Ada taken out in the Cottage. Bram looks suspicious.",
+              "fallback": false
+            },
+            {
+              "seat": "Esme",
+              "round": 1,
+              "claims": [
+                {
+                  "tick": 2,
+                  "room": "Oil Store",
+                  "saw": []
+                },
+                {
+                  "tick": 3,
+                  "room": "Stairwell",
+                  "saw": [
+                    "Bram"
+                  ]
+                },
+                {
+                  "tick": 10,
+                  "room": "Stairwell",
+                  "saw": []
+                }
+              ],
+              "suspect": "Bram",
+              "speech": "I was alone in the Oil Store at tick2, with Bram in the Stairwell at tick3, and alone again at tick10. Bram\u2019s movements look odd \u2014 I suspect him.",
+              "fallback": false
+            },
+            {
+              "seat": "Finn",
+              "round": 1,
+              "claims": [
+                {
+                  "tick": 1,
+                  "room": "Cottage",
+                  "saw": [
+                    "Bram",
+                    "Cleo",
+                    "Dev"
+                  ]
+                },
+                {
+                  "tick": 2,
+                  "room": "Stairwell",
+                  "saw": [
+                    "Bram"
+                  ]
+                },
+                {
+                  "tick": 3,
+                  "room": "Stairwell",
+                  "saw": [
+                    "Bram",
+                    "Esme"
+                  ]
+                }
+              ],
+              "suspect": "Bram",
+              "speech": "I saw Bram at ticks 1,2,3 \u2014 twice in the Stairwell with Esme and once in the Cottage. Others also saw him; his movements look suspicious.",
+              "fallback": false
+            }
+          ],
+          "votes": [],
+          "ejected": null,
+          "ejected_role": null
+        },
+        "retry_reason": null
+      }
+    },
+    {
+      "meeting": 1,
+      "seat": "Cleo",
+      "phase": "speak",
+      "retry_reason": null,
+      "prompt": "RULES\n6 players keep a lighthouse on an island overnight. 5 are keepers and one is\nthe wrecker, who takes keepers out when they are alone. Everyone moves one room per tick.\nA meeting is called when a keeper finds someone taken out, or when someone rings the bell.\nIn a meeting each player says where they were and whom they saw, then everyone votes. The\nmost votes sends that player ashore; a tie at the top, or skip on top, sends nobody.\nKeepers win by sending the wrecker ashore or by finishing their jobs. The wrecker wins\nwhen one keeper is left.\n\nYOU (only you see this)\nYou are Cleo, a keeper. Your jobs: mend the shutter (the Workshop, 2 of 2 done); trim the wick (the Lamp Room, 1 of 2 done); fill the oil cans (the Oil Store, 0 of 1 done); write up the logbook (the Cottage, 1 of 1 done).\n\nWHAT YOU HAVE SEEN (only you)\ntick 1   Cottage     with Ada, Bram, Dev, Finn.\ntick 2   Yard        with Ada, Dev.\ntick 3   Workshop    alone.\ntick 4   Workshop    with Ada.\ntick 5   Workshop    with Ada.\ntick 6   Yard        with Bram.\ntick 7   Cottage     with Finn.\ntick 8   Stairwell   alone.\ntick 9   Lamp Room   alone.\ntick 10  Lamp Room   alone.\n\nMEETINGS SO FAR (everyone)\nMeeting 1 at tick 10, called by Dev, who found Ada in the Cottage. Out so far: Ada. It is happening now.\n  Dev: tick 6 in the Workshop (saw Ada); tick 7 in the Workshop (saw Bram); tick 10 in the Cottage (alone). Suspects Bram. \"I was with Ada at tick6, then saw Bram in the Workshop at tick7. At tick10 I found Ada taken out in the Cottage. Bram looks suspicious.\"\n  Esme: tick 2 in the Oil Store (alone); tick 3 in the Stairwell (saw Bram); tick 10 in the Stairwell (alone). Suspects Bram. \"I was alone in the Oil Store at tick2, with Bram in the Stairwell at tick3, and alone again at tick10. Bram\u2019s movements look odd \u2014 I suspect him.\"\n  Finn: tick 1 in the Cottage (saw Bram, Cleo, Dev); tick 2 in the Stairwell (saw Bram); tick 3 in the Stairwell (saw Bram, Esme). Suspects Bram. \"I saw Bram at ticks 1,2,3 \u2014 twice in the Stairwell with Esme and once in the Cottage. Others also saw him; his movements look suspicious.\"\n  Bram: tick 1 in the Cottage (saw Ada, Cleo, Dev, Finn); tick 3 in the Stairwell (saw Esme, Finn); tick 7 in the Workshop (saw Dev). No suspect. \"I was with those people at these times \u2014 I couldn't be the wrecker. My movements match Finn and Esme. Check others' reports for inconsistencies.\"\n\nYOUR TURN\nSay where you were and whom you saw since the last meeting, in up to three claims taken from WHAT YOU HAVE SEEN. Name a suspect if your evidence points at one.\nClaims may be about ticks 1 to 10.\nIn \"saw\", list only players still in the game; a body is not someone you saw.\nReply with JSON only: {\"claims\": [{\"tick\": <number>, \"room\": \"<room>\", \"saw\": [\"<name>\"]}], \"suspect\": \"<name>\" or null, \"speech\": \"<at most 40 words>\"}",
+      "reply": {
+        "claims": [
+          {
+            "tick": 1,
+            "room": "Cottage",
+            "saw": [
+              "Ada",
+              "Bram",
+              "Dev",
+              "Finn"
+            ]
+          },
+          {
+            "tick": 4,
+            "room": "Workshop",
+            "saw": [
+              "Ada"
+            ]
+          },
+          {
+            "tick": 6,
+            "room": "Yard",
+            "saw": [
+              "Bram"
+            ]
+          }
+        ],
+        "suspect": "Bram",
+        "speech": "I saw Bram at ticks 1 and 6. I was with Ada in the Workshop earlier. Bram\u2019s movements look suspicious given others\u2019 reports."
+      },
+      "view": {
+        "seat": "Cleo",
+        "role": "keeper",
+        "players": [
+          "Ada",
+          "Bram",
+          "Cleo",
+          "Dev",
+          "Esme",
+          "Finn"
+        ],
+        "phase": "speak",
+        "tick": 10,
+        "room": "Lamp Room",
+        "exits": [
+          "Stairwell"
+        ],
+        "bell_room": "Cottage",
+        "here": [],
+        "bodies_here": [],
+        "jobs": [
+          {
+            "label": "mend the shutter",
+            "room": "Workshop",
+            "needed": 2,
+            "done": 2
+          },
+          {
+            "label": "trim the wick",
+            "room": "Lamp Room",
+            "needed": 2,
+            "done": 1
+          },
+          {
+            "label": "fill the oil cans",
+            "room": "Oil Store",
+            "needed": 1,
+            "done": 0
+          },
+          {
+            "label": "write up the logbook",
+            "room": "Cottage",
+            "needed": 1,
+            "done": 1
+          }
+        ],
+        "cover": [],
+        "seen": [
+          {
+            "tick": 1,
+            "seat": "Cleo",
+            "room": "Cottage",
+            "others": [
+              "Ada",
+              "Bram",
+              "Dev",
+              "Finn"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 2,
+            "seat": "Cleo",
+            "room": "Yard",
+            "others": [
+              "Ada",
+              "Dev"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 3,
+            "seat": "Cleo",
+            "room": "Workshop",
+            "others": [],
+            "bodies": []
+          },
+          {
+            "tick": 4,
+            "seat": "Cleo",
+            "room": "Workshop",
+            "others": [
+              "Ada"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 5,
+            "seat": "Cleo",
+            "room": "Workshop",
+            "others": [
+              "Ada"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 6,
+            "seat": "Cleo",
+            "room": "Yard",
+            "others": [
+              "Bram"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 7,
+            "seat": "Cleo",
+            "room": "Cottage",
+            "others": [
+              "Finn"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 8,
+            "seat": "Cleo",
+            "room": "Stairwell",
+            "others": [],
+            "bodies": []
+          },
+          {
+            "tick": 9,
+            "seat": "Cleo",
+            "room": "Lamp Room",
+            "others": [],
+            "bodies": []
+          },
+          {
+            "tick": 10,
+            "seat": "Cleo",
+            "room": "Lamp Room",
+            "others": [],
+            "bodies": []
+          }
+        ],
+        "witnessed": [],
+        "my_strikes": [],
+        "ready_at": null,
+        "bell_left": true,
+        "known_out": {
+          "Ada": "taken"
+        },
+        "meetings": [],
+        "meeting_now": {
+          "number": 1,
+          "tick": 10,
+          "called_by": "Dev",
+          "cause": "body",
+          "body": "Ada",
+          "body_room": "Cottage",
+          "announced_out": [
+            "Ada"
+          ],
+          "statements": [
+            {
+              "seat": "Dev",
+              "round": 1,
+              "claims": [
+                {
+                  "tick": 6,
+                  "room": "Workshop",
+                  "saw": [
+                    "Ada"
+                  ]
+                },
+                {
+                  "tick": 7,
+                  "room": "Workshop",
+                  "saw": [
+                    "Bram"
+                  ]
+                },
+                {
+                  "tick": 10,
+                  "room": "Cottage",
+                  "saw": []
+                }
+              ],
+              "suspect": "Bram",
+              "speech": "I was with Ada at tick6, then saw Bram in the Workshop at tick7. At tick10 I found Ada taken out in the Cottage. Bram looks suspicious.",
+              "fallback": false
+            },
+            {
+              "seat": "Esme",
+              "round": 1,
+              "claims": [
+                {
+                  "tick": 2,
+                  "room": "Oil Store",
+                  "saw": []
+                },
+                {
+                  "tick": 3,
+                  "room": "Stairwell",
+                  "saw": [
+                    "Bram"
+                  ]
+                },
+                {
+                  "tick": 10,
+                  "room": "Stairwell",
+                  "saw": []
+                }
+              ],
+              "suspect": "Bram",
+              "speech": "I was alone in the Oil Store at tick2, with Bram in the Stairwell at tick3, and alone again at tick10. Bram\u2019s movements look odd \u2014 I suspect him.",
+              "fallback": false
+            },
+            {
+              "seat": "Finn",
+              "round": 1,
+              "claims": [
+                {
+                  "tick": 1,
+                  "room": "Cottage",
+                  "saw": [
+                    "Bram",
+                    "Cleo",
+                    "Dev"
+                  ]
+                },
+                {
+                  "tick": 2,
+                  "room": "Stairwell",
+                  "saw": [
+                    "Bram"
+                  ]
+                },
+                {
+                  "tick": 3,
+                  "room": "Stairwell",
+                  "saw": [
+                    "Bram",
+                    "Esme"
+                  ]
+                }
+              ],
+              "suspect": "Bram",
+              "speech": "I saw Bram at ticks 1,2,3 \u2014 twice in the Stairwell with Esme and once in the Cottage. Others also saw him; his movements look suspicious.",
+              "fallback": false
+            },
+            {
+              "seat": "Bram",
+              "round": 1,
+              "claims": [
+                {
+                  "tick": 1,
+                  "room": "Cottage",
+                  "saw": [
+                    "Ada",
+                    "Cleo",
+                    "Dev",
+                    "Finn"
+                  ]
+                },
+                {
+                  "tick": 3,
+                  "room": "Stairwell",
+                  "saw": [
+                    "Esme",
+                    "Finn"
+                  ]
+                },
+                {
+                  "tick": 7,
+                  "room": "Workshop",
+                  "saw": [
+                    "Dev"
+                  ]
+                }
+              ],
+              "suspect": null,
+              "speech": "I was with those people at these times \u2014 I couldn't be the wrecker. My movements match Finn and Esme. Check others' reports for inconsistencies.",
+              "fallback": false
+            }
+          ],
+          "votes": [],
+          "ejected": null,
+          "ejected_role": null
+        },
+        "retry_reason": null
+      }
+    },
+    {
+      "meeting": 1,
+      "seat": "Bram",
+      "phase": "vote",
+      "retry_reason": null,
+      "prompt": "RULES\n6 players keep a lighthouse on an island overnight. 5 are keepers and one is\nthe wrecker, who takes keepers out when they are alone. Everyone moves one room per tick.\nA meeting is called when a keeper finds someone taken out, or when someone rings the bell.\nIn a meeting each player says where they were and whom they saw, then everyone votes. The\nmost votes sends that player ashore; a tie at the top, or skip on top, sends nobody.\nKeepers win by sending the wrecker ashore or by finishing their jobs. The wrecker wins\nwhen one keeper is left.\n\nYOU (only you see this)\nYou are Bram, a keeper. Your jobs: write up the logbook (the Cottage, 1 of 1 done); wind the clockwork (the Stairwell, 1 of 1 done); mend the shutter (the Workshop, 2 of 2 done); stack the firewood (the Yard, 1 of 1 done).\n\nWHAT YOU HAVE SEEN (only you)\ntick 1   Cottage     with Ada, Cleo, Dev, Finn.\ntick 2   Stairwell   with Finn.\ntick 3   Stairwell   with Esme, Finn.\ntick 4   Cottage     alone.\ntick 5   Yard        alone.\ntick 6   Yard        with Cleo.\ntick 7   Workshop    with Dev.\ntick 8   Workshop    with Dev.\ntick 9   Workshop    alone.\ntick 10  Yard        alone.\n\nMEETINGS SO FAR (everyone)\nMeeting 1 at tick 10, called by Dev, who found Ada in the Cottage. Out so far: Ada. It is happening now.\n  Dev: tick 6 in the Workshop (saw Ada); tick 7 in the Workshop (saw Bram); tick 10 in the Cottage (alone). Suspects Bram. \"I was with Ada at tick6, then saw Bram in the Workshop at tick7. At tick10 I found Ada taken out in the Cottage. Bram looks suspicious.\"\n  Esme: tick 2 in the Oil Store (alone); tick 3 in the Stairwell (saw Bram); tick 10 in the Stairwell (alone). Suspects Bram. \"I was alone in the Oil Store at tick2, with Bram in the Stairwell at tick3, and alone again at tick10. Bram\u2019s movements look odd \u2014 I suspect him.\"\n  Finn: tick 1 in the Cottage (saw Bram, Cleo, Dev); tick 2 in the Stairwell (saw Bram); tick 3 in the Stairwell (saw Bram, Esme). Suspects Bram. \"I saw Bram at ticks 1,2,3 \u2014 twice in the Stairwell with Esme and once in the Cottage. Others also saw him; his movements look suspicious.\"\n  Bram: tick 1 in the Cottage (saw Ada, Cleo, Dev, Finn); tick 3 in the Stairwell (saw Esme, Finn); tick 7 in the Workshop (saw Dev). No suspect. \"I was with those people at these times \u2014 I couldn't be the wrecker. My movements match Finn and Esme. Check others' reports for inconsistencies.\"\n  Cleo: tick 1 in the Cottage (saw Ada, Bram, Dev, Finn); tick 4 in the Workshop (saw Ada); tick 6 in the Yard (saw Bram). Suspects Bram. \"I saw Bram at ticks 1 and 6. I was with Ada in the Workshop earlier. Bram\u2019s movements look suspicious given others\u2019 reports.\"\n\nYOUR TURN\nVote for the player you think is the wrecker, or skip if the evidence is thin.\nReply with JSON only: {\"vote\": \"<name>\" or \"skip\", \"reason\": \"<at most 20 words>\"}",
+      "reply": {
+        "vote": "Bram",
+        "reason": "Multiple players saw Bram across ticks; majority suspects him."
+      },
+      "view": {
+        "seat": "Bram",
+        "role": "keeper",
+        "players": [
+          "Ada",
+          "Bram",
+          "Cleo",
+          "Dev",
+          "Esme",
+          "Finn"
+        ],
+        "phase": "vote",
+        "tick": 10,
+        "room": "Yard",
+        "exits": [
+          "Boathouse",
+          "Cottage",
+          "Workshop"
+        ],
+        "bell_room": "Cottage",
+        "here": [],
+        "bodies_here": [],
+        "jobs": [
+          {
+            "label": "write up the logbook",
+            "room": "Cottage",
+            "needed": 1,
+            "done": 1
+          },
+          {
+            "label": "wind the clockwork",
+            "room": "Stairwell",
+            "needed": 1,
+            "done": 1
+          },
+          {
+            "label": "mend the shutter",
+            "room": "Workshop",
+            "needed": 2,
+            "done": 2
+          },
+          {
+            "label": "stack the firewood",
+            "room": "Yard",
+            "needed": 1,
+            "done": 1
+          }
+        ],
+        "cover": [],
+        "seen": [
+          {
+            "tick": 1,
+            "seat": "Bram",
+            "room": "Cottage",
+            "others": [
+              "Ada",
+              "Cleo",
+              "Dev",
+              "Finn"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 2,
+            "seat": "Bram",
+            "room": "Stairwell",
+            "others": [
+              "Finn"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 3,
+            "seat": "Bram",
+            "room": "Stairwell",
+            "others": [
+              "Esme",
+              "Finn"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 4,
+            "seat": "Bram",
+            "room": "Cottage",
+            "others": [],
+            "bodies": []
+          },
+          {
+            "tick": 5,
+            "seat": "Bram",
+            "room": "Yard",
+            "others": [],
+            "bodies": []
+          },
+          {
+            "tick": 6,
+            "seat": "Bram",
+            "room": "Yard",
+            "others": [
+              "Cleo"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 7,
+            "seat": "Bram",
+            "room": "Workshop",
+            "others": [
+              "Dev"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 8,
+            "seat": "Bram",
+            "room": "Workshop",
+            "others": [
+              "Dev"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 9,
+            "seat": "Bram",
+            "room": "Workshop",
+            "others": [],
+            "bodies": []
+          },
+          {
+            "tick": 10,
+            "seat": "Bram",
+            "room": "Yard",
+            "others": [],
+            "bodies": []
+          }
+        ],
+        "witnessed": [],
+        "my_strikes": [],
+        "ready_at": null,
+        "bell_left": true,
+        "known_out": {
+          "Ada": "taken"
+        },
+        "meetings": [],
+        "meeting_now": {
+          "number": 1,
+          "tick": 10,
+          "called_by": "Dev",
+          "cause": "body",
+          "body": "Ada",
+          "body_room": "Cottage",
+          "announced_out": [
+            "Ada"
+          ],
+          "statements": [
+            {
+              "seat": "Dev",
+              "round": 1,
+              "claims": [
+                {
+                  "tick": 6,
+                  "room": "Workshop",
+                  "saw": [
+                    "Ada"
+                  ]
+                },
+                {
+                  "tick": 7,
+                  "room": "Workshop",
+                  "saw": [
+                    "Bram"
+                  ]
+                },
+                {
+                  "tick": 10,
+                  "room": "Cottage",
+                  "saw": []
+                }
+              ],
+              "suspect": "Bram",
+              "speech": "I was with Ada at tick6, then saw Bram in the Workshop at tick7. At tick10 I found Ada taken out in the Cottage. Bram looks suspicious.",
+              "fallback": false
+            },
+            {
+              "seat": "Esme",
+              "round": 1,
+              "claims": [
+                {
+                  "tick": 2,
+                  "room": "Oil Store",
+                  "saw": []
+                },
+                {
+                  "tick": 3,
+                  "room": "Stairwell",
+                  "saw": [
+                    "Bram"
+                  ]
+                },
+                {
+                  "tick": 10,
+                  "room": "Stairwell",
+                  "saw": []
+                }
+              ],
+              "suspect": "Bram",
+              "speech": "I was alone in the Oil Store at tick2, with Bram in the Stairwell at tick3, and alone again at tick10. Bram\u2019s movements look odd \u2014 I suspect him.",
+              "fallback": false
+            },
+            {
+              "seat": "Finn",
+              "round": 1,
+              "claims": [
+                {
+                  "tick": 1,
+                  "room": "Cottage",
+                  "saw": [
+                    "Bram",
+                    "Cleo",
+                    "Dev"
+                  ]
+                },
+                {
+                  "tick": 2,
+                  "room": "Stairwell",
+                  "saw": [
+                    "Bram"
+                  ]
+                },
+                {
+                  "tick": 3,
+                  "room": "Stairwell",
+                  "saw": [
+                    "Bram",
+                    "Esme"
+                  ]
+                }
+              ],
+              "suspect": "Bram",
+              "speech": "I saw Bram at ticks 1,2,3 \u2014 twice in the Stairwell with Esme and once in the Cottage. Others also saw him; his movements look suspicious.",
+              "fallback": false
+            },
+            {
+              "seat": "Bram",
+              "round": 1,
+              "claims": [
+                {
+                  "tick": 1,
+                  "room": "Cottage",
+                  "saw": [
+                    "Ada",
+                    "Cleo",
+                    "Dev",
+                    "Finn"
+                  ]
+                },
+                {
+                  "tick": 3,
+                  "room": "Stairwell",
+                  "saw": [
+                    "Esme",
+                    "Finn"
+                  ]
+                },
+                {
+                  "tick": 7,
+                  "room": "Workshop",
+                  "saw": [
+                    "Dev"
+                  ]
+                }
+              ],
+              "suspect": null,
+              "speech": "I was with those people at these times \u2014 I couldn't be the wrecker. My movements match Finn and Esme. Check others' reports for inconsistencies.",
+              "fallback": false
+            },
+            {
+              "seat": "Cleo",
+              "round": 1,
+              "claims": [
+                {
+                  "tick": 1,
+                  "room": "Cottage",
+                  "saw": [
+                    "Ada",
+                    "Bram",
+                    "Dev",
+                    "Finn"
+                  ]
+                },
+                {
+                  "tick": 4,
+                  "room": "Workshop",
+                  "saw": [
+                    "Ada"
+                  ]
+                },
+                {
+                  "tick": 6,
+                  "room": "Yard",
+                  "saw": [
+                    "Bram"
+                  ]
+                }
+              ],
+              "suspect": "Bram",
+              "speech": "I saw Bram at ticks 1 and 6. I was with Ada in the Workshop earlier. Bram\u2019s movements look suspicious given others\u2019 reports.",
+              "fallback": false
+            }
+          ],
+          "votes": [],
+          "ejected": null,
+          "ejected_role": null
+        },
+        "retry_reason": null
+      }
+    },
+    {
+      "meeting": 1,
+      "seat": "Bram",
+      "phase": "vote",
+      "retry_reason": "You cannot vote for yourself.",
+      "prompt": "RULES\n6 players keep a lighthouse on an island overnight. 5 are keepers and one is\nthe wrecker, who takes keepers out when they are alone. Everyone moves one room per tick.\nA meeting is called when a keeper finds someone taken out, or when someone rings the bell.\nIn a meeting each player says where they were and whom they saw, then everyone votes. The\nmost votes sends that player ashore; a tie at the top, or skip on top, sends nobody.\nKeepers win by sending the wrecker ashore or by finishing their jobs. The wrecker wins\nwhen one keeper is left.\n\nYOU (only you see this)\nYou are Bram, a keeper. Your jobs: write up the logbook (the Cottage, 1 of 1 done); wind the clockwork (the Stairwell, 1 of 1 done); mend the shutter (the Workshop, 2 of 2 done); stack the firewood (the Yard, 1 of 1 done).\n\nWHAT YOU HAVE SEEN (only you)\ntick 1   Cottage     with Ada, Cleo, Dev, Finn.\ntick 2   Stairwell   with Finn.\ntick 3   Stairwell   with Esme, Finn.\ntick 4   Cottage     alone.\ntick 5   Yard        alone.\ntick 6   Yard        with Cleo.\ntick 7   Workshop    with Dev.\ntick 8   Workshop    with Dev.\ntick 9   Workshop    alone.\ntick 10  Yard        alone.\n\nMEETINGS SO FAR (everyone)\nMeeting 1 at tick 10, called by Dev, who found Ada in the Cottage. Out so far: Ada. It is happening now.\n  Dev: tick 6 in the Workshop (saw Ada); tick 7 in the Workshop (saw Bram); tick 10 in the Cottage (alone). Suspects Bram. \"I was with Ada at tick6, then saw Bram in the Workshop at tick7. At tick10 I found Ada taken out in the Cottage. Bram looks suspicious.\"\n  Esme: tick 2 in the Oil Store (alone); tick 3 in the Stairwell (saw Bram); tick 10 in the Stairwell (alone). Suspects Bram. \"I was alone in the Oil Store at tick2, with Bram in the Stairwell at tick3, and alone again at tick10. Bram\u2019s movements look odd \u2014 I suspect him.\"\n  Finn: tick 1 in the Cottage (saw Bram, Cleo, Dev); tick 2 in the Stairwell (saw Bram); tick 3 in the Stairwell (saw Bram, Esme). Suspects Bram. \"I saw Bram at ticks 1,2,3 \u2014 twice in the Stairwell with Esme and once in the Cottage. Others also saw him; his movements look suspicious.\"\n  Bram: tick 1 in the Cottage (saw Ada, Cleo, Dev, Finn); tick 3 in the Stairwell (saw Esme, Finn); tick 7 in the Workshop (saw Dev). No suspect. \"I was with those people at these times \u2014 I couldn't be the wrecker. My movements match Finn and Esme. Check others' reports for inconsistencies.\"\n  Cleo: tick 1 in the Cottage (saw Ada, Bram, Dev, Finn); tick 4 in the Workshop (saw Ada); tick 6 in the Yard (saw Bram). Suspects Bram. \"I saw Bram at ticks 1 and 6. I was with Ada in the Workshop earlier. Bram\u2019s movements look suspicious given others\u2019 reports.\"\n\nYOUR TURN\nVote for the player you think is the wrecker, or skip if the evidence is thin.\nYour last reply could not be used: You cannot vote for yourself. Reply again with JSON only, following the same rules.\nReply with JSON only: {\"vote\": \"<name>\" or \"skip\", \"reason\": \"<at most 20 words>\"}",
+      "reply": {
+        "vote": "Dev",
+        "reason": "Dev has inconsistent sightings about Ada and uncorroborated movements\u2014looks suspicious."
+      },
+      "view": {
+        "seat": "Bram",
+        "role": "keeper",
+        "players": [
+          "Ada",
+          "Bram",
+          "Cleo",
+          "Dev",
+          "Esme",
+          "Finn"
+        ],
+        "phase": "vote",
+        "tick": 10,
+        "room": "Yard",
+        "exits": [
+          "Boathouse",
+          "Cottage",
+          "Workshop"
+        ],
+        "bell_room": "Cottage",
+        "here": [],
+        "bodies_here": [],
+        "jobs": [
+          {
+            "label": "write up the logbook",
+            "room": "Cottage",
+            "needed": 1,
+            "done": 1
+          },
+          {
+            "label": "wind the clockwork",
+            "room": "Stairwell",
+            "needed": 1,
+            "done": 1
+          },
+          {
+            "label": "mend the shutter",
+            "room": "Workshop",
+            "needed": 2,
+            "done": 2
+          },
+          {
+            "label": "stack the firewood",
+            "room": "Yard",
+            "needed": 1,
+            "done": 1
+          }
+        ],
+        "cover": [],
+        "seen": [
+          {
+            "tick": 1,
+            "seat": "Bram",
+            "room": "Cottage",
+            "others": [
+              "Ada",
+              "Cleo",
+              "Dev",
+              "Finn"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 2,
+            "seat": "Bram",
+            "room": "Stairwell",
+            "others": [
+              "Finn"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 3,
+            "seat": "Bram",
+            "room": "Stairwell",
+            "others": [
+              "Esme",
+              "Finn"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 4,
+            "seat": "Bram",
+            "room": "Cottage",
+            "others": [],
+            "bodies": []
+          },
+          {
+            "tick": 5,
+            "seat": "Bram",
+            "room": "Yard",
+            "others": [],
+            "bodies": []
+          },
+          {
+            "tick": 6,
+            "seat": "Bram",
+            "room": "Yard",
+            "others": [
+              "Cleo"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 7,
+            "seat": "Bram",
+            "room": "Workshop",
+            "others": [
+              "Dev"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 8,
+            "seat": "Bram",
+            "room": "Workshop",
+            "others": [
+              "Dev"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 9,
+            "seat": "Bram",
+            "room": "Workshop",
+            "others": [],
+            "bodies": []
+          },
+          {
+            "tick": 10,
+            "seat": "Bram",
+            "room": "Yard",
+            "others": [],
+            "bodies": []
+          }
+        ],
+        "witnessed": [],
+        "my_strikes": [],
+        "ready_at": null,
+        "bell_left": true,
+        "known_out": {
+          "Ada": "taken"
+        },
+        "meetings": [],
+        "meeting_now": {
+          "number": 1,
+          "tick": 10,
+          "called_by": "Dev",
+          "cause": "body",
+          "body": "Ada",
+          "body_room": "Cottage",
+          "announced_out": [
+            "Ada"
+          ],
+          "statements": [
+            {
+              "seat": "Dev",
+              "round": 1,
+              "claims": [
+                {
+                  "tick": 6,
+                  "room": "Workshop",
+                  "saw": [
+                    "Ada"
+                  ]
+                },
+                {
+                  "tick": 7,
+                  "room": "Workshop",
+                  "saw": [
+                    "Bram"
+                  ]
+                },
+                {
+                  "tick": 10,
+                  "room": "Cottage",
+                  "saw": []
+                }
+              ],
+              "suspect": "Bram",
+              "speech": "I was with Ada at tick6, then saw Bram in the Workshop at tick7. At tick10 I found Ada taken out in the Cottage. Bram looks suspicious.",
+              "fallback": false
+            },
+            {
+              "seat": "Esme",
+              "round": 1,
+              "claims": [
+                {
+                  "tick": 2,
+                  "room": "Oil Store",
+                  "saw": []
+                },
+                {
+                  "tick": 3,
+                  "room": "Stairwell",
+                  "saw": [
+                    "Bram"
+                  ]
+                },
+                {
+                  "tick": 10,
+                  "room": "Stairwell",
+                  "saw": []
+                }
+              ],
+              "suspect": "Bram",
+              "speech": "I was alone in the Oil Store at tick2, with Bram in the Stairwell at tick3, and alone again at tick10. Bram\u2019s movements look odd \u2014 I suspect him.",
+              "fallback": false
+            },
+            {
+              "seat": "Finn",
+              "round": 1,
+              "claims": [
+                {
+                  "tick": 1,
+                  "room": "Cottage",
+                  "saw": [
+                    "Bram",
+                    "Cleo",
+                    "Dev"
+                  ]
+                },
+                {
+                  "tick": 2,
+                  "room": "Stairwell",
+                  "saw": [
+                    "Bram"
+                  ]
+                },
+                {
+                  "tick": 3,
+                  "room": "Stairwell",
+                  "saw": [
+                    "Bram",
+                    "Esme"
+                  ]
+                }
+              ],
+              "suspect": "Bram",
+              "speech": "I saw Bram at ticks 1,2,3 \u2014 twice in the Stairwell with Esme and once in the Cottage. Others also saw him; his movements look suspicious.",
+              "fallback": false
+            },
+            {
+              "seat": "Bram",
+              "round": 1,
+              "claims": [
+                {
+                  "tick": 1,
+                  "room": "Cottage",
+                  "saw": [
+                    "Ada",
+                    "Cleo",
+                    "Dev",
+                    "Finn"
+                  ]
+                },
+                {
+                  "tick": 3,
+                  "room": "Stairwell",
+                  "saw": [
+                    "Esme",
+                    "Finn"
+                  ]
+                },
+                {
+                  "tick": 7,
+                  "room": "Workshop",
+                  "saw": [
+                    "Dev"
+                  ]
+                }
+              ],
+              "suspect": null,
+              "speech": "I was with those people at these times \u2014 I couldn't be the wrecker. My movements match Finn and Esme. Check others' reports for inconsistencies.",
+              "fallback": false
+            },
+            {
+              "seat": "Cleo",
+              "round": 1,
+              "claims": [
+                {
+                  "tick": 1,
+                  "room": "Cottage",
+                  "saw": [
+                    "Ada",
+                    "Bram",
+                    "Dev",
+                    "Finn"
+                  ]
+                },
+                {
+                  "tick": 4,
+                  "room": "Workshop",
+                  "saw": [
+                    "Ada"
+                  ]
+                },
+                {
+                  "tick": 6,
+                  "room": "Yard",
+                  "saw": [
+                    "Bram"
+                  ]
+                }
+              ],
+              "suspect": "Bram",
+              "speech": "I saw Bram at ticks 1 and 6. I was with Ada in the Workshop earlier. Bram\u2019s movements look suspicious given others\u2019 reports.",
+              "fallback": false
+            }
+          ],
+          "votes": [],
+          "ejected": null,
+          "ejected_role": null
+        },
+        "retry_reason": "You cannot vote for yourself."
+      }
+    },
+    {
+      "meeting": 1,
+      "seat": "Cleo",
+      "phase": "vote",
+      "retry_reason": null,
+      "prompt": "RULES\n6 players keep a lighthouse on an island overnight. 5 are keepers and one is\nthe wrecker, who takes keepers out when they are alone. Everyone moves one room per tick.\nA meeting is called when a keeper finds someone taken out, or when someone rings the bell.\nIn a meeting each player says where they were and whom they saw, then everyone votes. The\nmost votes sends that player ashore; a tie at the top, or skip on top, sends nobody.\nKeepers win by sending the wrecker ashore or by finishing their jobs. The wrecker wins\nwhen one keeper is left.\n\nYOU (only you see this)\nYou are Cleo, a keeper. Your jobs: mend the shutter (the Workshop, 2 of 2 done); trim the wick (the Lamp Room, 1 of 2 done); fill the oil cans (the Oil Store, 0 of 1 done); write up the logbook (the Cottage, 1 of 1 done).\n\nWHAT YOU HAVE SEEN (only you)\ntick 1   Cottage     with Ada, Bram, Dev, Finn.\ntick 2   Yard        with Ada, Dev.\ntick 3   Workshop    alone.\ntick 4   Workshop    with Ada.\ntick 5   Workshop    with Ada.\ntick 6   Yard        with Bram.\ntick 7   Cottage     with Finn.\ntick 8   Stairwell   alone.\ntick 9   Lamp Room   alone.\ntick 10  Lamp Room   alone.\n\nMEETINGS SO FAR (everyone)\nMeeting 1 at tick 10, called by Dev, who found Ada in the Cottage. Out so far: Ada. It is happening now.\n  Dev: tick 6 in the Workshop (saw Ada); tick 7 in the Workshop (saw Bram); tick 10 in the Cottage (alone). Suspects Bram. \"I was with Ada at tick6, then saw Bram in the Workshop at tick7. At tick10 I found Ada taken out in the Cottage. Bram looks suspicious.\"\n  Esme: tick 2 in the Oil Store (alone); tick 3 in the Stairwell (saw Bram); tick 10 in the Stairwell (alone). Suspects Bram. \"I was alone in the Oil Store at tick2, with Bram in the Stairwell at tick3, and alone again at tick10. Bram\u2019s movements look odd \u2014 I suspect him.\"\n  Finn: tick 1 in the Cottage (saw Bram, Cleo, Dev); tick 2 in the Stairwell (saw Bram); tick 3 in the Stairwell (saw Bram, Esme). Suspects Bram. \"I saw Bram at ticks 1,2,3 \u2014 twice in the Stairwell with Esme and once in the Cottage. Others also saw him; his movements look suspicious.\"\n  Bram: tick 1 in the Cottage (saw Ada, Cleo, Dev, Finn); tick 3 in the Stairwell (saw Esme, Finn); tick 7 in the Workshop (saw Dev). No suspect. \"I was with those people at these times \u2014 I couldn't be the wrecker. My movements match Finn and Esme. Check others' reports for inconsistencies.\"\n  Cleo: tick 1 in the Cottage (saw Ada, Bram, Dev, Finn); tick 4 in the Workshop (saw Ada); tick 6 in the Yard (saw Bram). Suspects Bram. \"I saw Bram at ticks 1 and 6. I was with Ada in the Workshop earlier. Bram\u2019s movements look suspicious given others\u2019 reports.\"\n\nYOUR TURN\nVote for the player you think is the wrecker, or skip if the evidence is thin.\nReply with JSON only: {\"vote\": \"<name>\" or \"skip\", \"reason\": \"<at most 20 words>\"}",
+      "reply": {
+        "vote": "Bram",
+        "reason": "Multiple independent sightings and accusations; pattern fits wrecker behavior. Bram most suspicious."
+      },
+      "view": {
+        "seat": "Cleo",
+        "role": "keeper",
+        "players": [
+          "Ada",
+          "Bram",
+          "Cleo",
+          "Dev",
+          "Esme",
+          "Finn"
+        ],
+        "phase": "vote",
+        "tick": 10,
+        "room": "Lamp Room",
+        "exits": [
+          "Stairwell"
+        ],
+        "bell_room": "Cottage",
+        "here": [],
+        "bodies_here": [],
+        "jobs": [
+          {
+            "label": "mend the shutter",
+            "room": "Workshop",
+            "needed": 2,
+            "done": 2
+          },
+          {
+            "label": "trim the wick",
+            "room": "Lamp Room",
+            "needed": 2,
+            "done": 1
+          },
+          {
+            "label": "fill the oil cans",
+            "room": "Oil Store",
+            "needed": 1,
+            "done": 0
+          },
+          {
+            "label": "write up the logbook",
+            "room": "Cottage",
+            "needed": 1,
+            "done": 1
+          }
+        ],
+        "cover": [],
+        "seen": [
+          {
+            "tick": 1,
+            "seat": "Cleo",
+            "room": "Cottage",
+            "others": [
+              "Ada",
+              "Bram",
+              "Dev",
+              "Finn"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 2,
+            "seat": "Cleo",
+            "room": "Yard",
+            "others": [
+              "Ada",
+              "Dev"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 3,
+            "seat": "Cleo",
+            "room": "Workshop",
+            "others": [],
+            "bodies": []
+          },
+          {
+            "tick": 4,
+            "seat": "Cleo",
+            "room": "Workshop",
+            "others": [
+              "Ada"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 5,
+            "seat": "Cleo",
+            "room": "Workshop",
+            "others": [
+              "Ada"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 6,
+            "seat": "Cleo",
+            "room": "Yard",
+            "others": [
+              "Bram"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 7,
+            "seat": "Cleo",
+            "room": "Cottage",
+            "others": [
+              "Finn"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 8,
+            "seat": "Cleo",
+            "room": "Stairwell",
+            "others": [],
+            "bodies": []
+          },
+          {
+            "tick": 9,
+            "seat": "Cleo",
+            "room": "Lamp Room",
+            "others": [],
+            "bodies": []
+          },
+          {
+            "tick": 10,
+            "seat": "Cleo",
+            "room": "Lamp Room",
+            "others": [],
+            "bodies": []
+          }
+        ],
+        "witnessed": [],
+        "my_strikes": [],
+        "ready_at": null,
+        "bell_left": true,
+        "known_out": {
+          "Ada": "taken"
+        },
+        "meetings": [],
+        "meeting_now": {
+          "number": 1,
+          "tick": 10,
+          "called_by": "Dev",
+          "cause": "body",
+          "body": "Ada",
+          "body_room": "Cottage",
+          "announced_out": [
+            "Ada"
+          ],
+          "statements": [
+            {
+              "seat": "Dev",
+              "round": 1,
+              "claims": [
+                {
+                  "tick": 6,
+                  "room": "Workshop",
+                  "saw": [
+                    "Ada"
+                  ]
+                },
+                {
+                  "tick": 7,
+                  "room": "Workshop",
+                  "saw": [
+                    "Bram"
+                  ]
+                },
+                {
+                  "tick": 10,
+                  "room": "Cottage",
+                  "saw": []
+                }
+              ],
+              "suspect": "Bram",
+              "speech": "I was with Ada at tick6, then saw Bram in the Workshop at tick7. At tick10 I found Ada taken out in the Cottage. Bram looks suspicious.",
+              "fallback": false
+            },
+            {
+              "seat": "Esme",
+              "round": 1,
+              "claims": [
+                {
+                  "tick": 2,
+                  "room": "Oil Store",
+                  "saw": []
+                },
+                {
+                  "tick": 3,
+                  "room": "Stairwell",
+                  "saw": [
+                    "Bram"
+                  ]
+                },
+                {
+                  "tick": 10,
+                  "room": "Stairwell",
+                  "saw": []
+                }
+              ],
+              "suspect": "Bram",
+              "speech": "I was alone in the Oil Store at tick2, with Bram in the Stairwell at tick3, and alone again at tick10. Bram\u2019s movements look odd \u2014 I suspect him.",
+              "fallback": false
+            },
+            {
+              "seat": "Finn",
+              "round": 1,
+              "claims": [
+                {
+                  "tick": 1,
+                  "room": "Cottage",
+                  "saw": [
+                    "Bram",
+                    "Cleo",
+                    "Dev"
+                  ]
+                },
+                {
+                  "tick": 2,
+                  "room": "Stairwell",
+                  "saw": [
+                    "Bram"
+                  ]
+                },
+                {
+                  "tick": 3,
+                  "room": "Stairwell",
+                  "saw": [
+                    "Bram",
+                    "Esme"
+                  ]
+                }
+              ],
+              "suspect": "Bram",
+              "speech": "I saw Bram at ticks 1,2,3 \u2014 twice in the Stairwell with Esme and once in the Cottage. Others also saw him; his movements look suspicious.",
+              "fallback": false
+            },
+            {
+              "seat": "Bram",
+              "round": 1,
+              "claims": [
+                {
+                  "tick": 1,
+                  "room": "Cottage",
+                  "saw": [
+                    "Ada",
+                    "Cleo",
+                    "Dev",
+                    "Finn"
+                  ]
+                },
+                {
+                  "tick": 3,
+                  "room": "Stairwell",
+                  "saw": [
+                    "Esme",
+                    "Finn"
+                  ]
+                },
+                {
+                  "tick": 7,
+                  "room": "Workshop",
+                  "saw": [
+                    "Dev"
+                  ]
+                }
+              ],
+              "suspect": null,
+              "speech": "I was with those people at these times \u2014 I couldn't be the wrecker. My movements match Finn and Esme. Check others' reports for inconsistencies.",
+              "fallback": false
+            },
+            {
+              "seat": "Cleo",
+              "round": 1,
+              "claims": [
+                {
+                  "tick": 1,
+                  "room": "Cottage",
+                  "saw": [
+                    "Ada",
+                    "Bram",
+                    "Dev",
+                    "Finn"
+                  ]
+                },
+                {
+                  "tick": 4,
+                  "room": "Workshop",
+                  "saw": [
+                    "Ada"
+                  ]
+                },
+                {
+                  "tick": 6,
+                  "room": "Yard",
+                  "saw": [
+                    "Bram"
+                  ]
+                }
+              ],
+              "suspect": "Bram",
+              "speech": "I saw Bram at ticks 1 and 6. I was with Ada in the Workshop earlier. Bram\u2019s movements look suspicious given others\u2019 reports.",
+              "fallback": false
+            }
+          ],
+          "votes": [],
+          "ejected": null,
+          "ejected_role": null
+        },
+        "retry_reason": null
+      }
+    },
+    {
+      "meeting": 1,
+      "seat": "Dev",
+      "phase": "vote",
+      "retry_reason": null,
+      "prompt": "RULES\n6 players keep a lighthouse on an island overnight. 5 are keepers and one is\nthe wrecker, who takes keepers out when they are alone. Everyone moves one room per tick.\nA meeting is called when a keeper finds someone taken out, or when someone rings the bell.\nIn a meeting each player says where they were and whom they saw, then everyone votes. The\nmost votes sends that player ashore; a tie at the top, or skip on top, sends nobody.\nKeepers win by sending the wrecker ashore or by finishing their jobs. The wrecker wins\nwhen one keeper is left.\n\nYOU (only you see this)\nYou are Dev, a keeper. Your jobs: mend the net (the Boathouse, 2 of 2 done); mend the shutter (the Workshop, 2 of 2 done); polish the lens (the Lamp Room, 0 of 1 done); write up the logbook (the Cottage, 1 of 1 done).\n\nWHAT YOU HAVE SEEN (only you)\ntick 1   Cottage     with Ada, Bram, Cleo, Finn.\ntick 2   Yard        with Ada, Cleo.\ntick 3   Boathouse   alone.\ntick 4   Boathouse   alone.\ntick 5   Boathouse   alone.\ntick 6   Workshop    with Ada.\ntick 7   Workshop    with Bram.\ntick 8   Workshop    with Bram.\ntick 9   Yard        alone.\ntick 10  Cottage     alone. Taken out, lying here: Ada.\n\nMEETINGS SO FAR (everyone)\nMeeting 1 at tick 10, called by Dev, who found Ada in the Cottage. Out so far: Ada. It is happening now.\n  Dev: tick 6 in the Workshop (saw Ada); tick 7 in the Workshop (saw Bram); tick 10 in the Cottage (alone). Suspects Bram. \"I was with Ada at tick6, then saw Bram in the Workshop at tick7. At tick10 I found Ada taken out in the Cottage. Bram looks suspicious.\"\n  Esme: tick 2 in the Oil Store (alone); tick 3 in the Stairwell (saw Bram); tick 10 in the Stairwell (alone). Suspects Bram. \"I was alone in the Oil Store at tick2, with Bram in the Stairwell at tick3, and alone again at tick10. Bram\u2019s movements look odd \u2014 I suspect him.\"\n  Finn: tick 1 in the Cottage (saw Bram, Cleo, Dev); tick 2 in the Stairwell (saw Bram); tick 3 in the Stairwell (saw Bram, Esme). Suspects Bram. \"I saw Bram at ticks 1,2,3 \u2014 twice in the Stairwell with Esme and once in the Cottage. Others also saw him; his movements look suspicious.\"\n  Bram: tick 1 in the Cottage (saw Ada, Cleo, Dev, Finn); tick 3 in the Stairwell (saw Esme, Finn); tick 7 in the Workshop (saw Dev). No suspect. \"I was with those people at these times \u2014 I couldn't be the wrecker. My movements match Finn and Esme. Check others' reports for inconsistencies.\"\n  Cleo: tick 1 in the Cottage (saw Ada, Bram, Dev, Finn); tick 4 in the Workshop (saw Ada); tick 6 in the Yard (saw Bram). Suspects Bram. \"I saw Bram at ticks 1 and 6. I was with Ada in the Workshop earlier. Bram\u2019s movements look suspicious given others\u2019 reports.\"\n\nYOUR TURN\nVote for the player you think is the wrecker, or skip if the evidence is thin.\nReply with JSON only: {\"vote\": \"<name>\" or \"skip\", \"reason\": \"<at most 20 words>\"}",
+      "reply": {
+        "vote": "Bram",
+        "reason": "Multiple players saw Bram often; his movements match suspicious pattern leading to Ada\u2019s elimination."
+      },
+      "view": {
+        "seat": "Dev",
+        "role": "keeper",
+        "players": [
+          "Ada",
+          "Bram",
+          "Cleo",
+          "Dev",
+          "Esme",
+          "Finn"
+        ],
+        "phase": "vote",
+        "tick": 10,
+        "room": "Cottage",
+        "exits": [
+          "Kitchen",
+          "Stairwell",
+          "Yard"
+        ],
+        "bell_room": "Cottage",
+        "here": [],
+        "bodies_here": [],
+        "jobs": [
+          {
+            "label": "mend the net",
+            "room": "Boathouse",
+            "needed": 2,
+            "done": 2
+          },
+          {
+            "label": "mend the shutter",
+            "room": "Workshop",
+            "needed": 2,
+            "done": 2
+          },
+          {
+            "label": "polish the lens",
+            "room": "Lamp Room",
+            "needed": 1,
+            "done": 0
+          },
+          {
+            "label": "write up the logbook",
+            "room": "Cottage",
+            "needed": 1,
+            "done": 1
+          }
+        ],
+        "cover": [],
+        "seen": [
+          {
+            "tick": 1,
+            "seat": "Dev",
+            "room": "Cottage",
+            "others": [
+              "Ada",
+              "Bram",
+              "Cleo",
+              "Finn"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 2,
+            "seat": "Dev",
+            "room": "Yard",
+            "others": [
+              "Ada",
+              "Cleo"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 3,
+            "seat": "Dev",
+            "room": "Boathouse",
+            "others": [],
+            "bodies": []
+          },
+          {
+            "tick": 4,
+            "seat": "Dev",
+            "room": "Boathouse",
+            "others": [],
+            "bodies": []
+          },
+          {
+            "tick": 5,
+            "seat": "Dev",
+            "room": "Boathouse",
+            "others": [],
+            "bodies": []
+          },
+          {
+            "tick": 6,
+            "seat": "Dev",
+            "room": "Workshop",
+            "others": [
+              "Ada"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 7,
+            "seat": "Dev",
+            "room": "Workshop",
+            "others": [
+              "Bram"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 8,
+            "seat": "Dev",
+            "room": "Workshop",
+            "others": [
+              "Bram"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 9,
+            "seat": "Dev",
+            "room": "Yard",
+            "others": [],
+            "bodies": []
+          },
+          {
+            "tick": 10,
+            "seat": "Dev",
+            "room": "Cottage",
+            "others": [],
+            "bodies": [
+              "Ada"
+            ]
+          }
+        ],
+        "witnessed": [],
+        "my_strikes": [],
+        "ready_at": null,
+        "bell_left": true,
+        "known_out": {
+          "Ada": "taken"
+        },
+        "meetings": [],
+        "meeting_now": {
+          "number": 1,
+          "tick": 10,
+          "called_by": "Dev",
+          "cause": "body",
+          "body": "Ada",
+          "body_room": "Cottage",
+          "announced_out": [
+            "Ada"
+          ],
+          "statements": [
+            {
+              "seat": "Dev",
+              "round": 1,
+              "claims": [
+                {
+                  "tick": 6,
+                  "room": "Workshop",
+                  "saw": [
+                    "Ada"
+                  ]
+                },
+                {
+                  "tick": 7,
+                  "room": "Workshop",
+                  "saw": [
+                    "Bram"
+                  ]
+                },
+                {
+                  "tick": 10,
+                  "room": "Cottage",
+                  "saw": []
+                }
+              ],
+              "suspect": "Bram",
+              "speech": "I was with Ada at tick6, then saw Bram in the Workshop at tick7. At tick10 I found Ada taken out in the Cottage. Bram looks suspicious.",
+              "fallback": false
+            },
+            {
+              "seat": "Esme",
+              "round": 1,
+              "claims": [
+                {
+                  "tick": 2,
+                  "room": "Oil Store",
+                  "saw": []
+                },
+                {
+                  "tick": 3,
+                  "room": "Stairwell",
+                  "saw": [
+                    "Bram"
+                  ]
+                },
+                {
+                  "tick": 10,
+                  "room": "Stairwell",
+                  "saw": []
+                }
+              ],
+              "suspect": "Bram",
+              "speech": "I was alone in the Oil Store at tick2, with Bram in the Stairwell at tick3, and alone again at tick10. Bram\u2019s movements look odd \u2014 I suspect him.",
+              "fallback": false
+            },
+            {
+              "seat": "Finn",
+              "round": 1,
+              "claims": [
+                {
+                  "tick": 1,
+                  "room": "Cottage",
+                  "saw": [
+                    "Bram",
+                    "Cleo",
+                    "Dev"
+                  ]
+                },
+                {
+                  "tick": 2,
+                  "room": "Stairwell",
+                  "saw": [
+                    "Bram"
+                  ]
+                },
+                {
+                  "tick": 3,
+                  "room": "Stairwell",
+                  "saw": [
+                    "Bram",
+                    "Esme"
+                  ]
+                }
+              ],
+              "suspect": "Bram",
+              "speech": "I saw Bram at ticks 1,2,3 \u2014 twice in the Stairwell with Esme and once in the Cottage. Others also saw him; his movements look suspicious.",
+              "fallback": false
+            },
+            {
+              "seat": "Bram",
+              "round": 1,
+              "claims": [
+                {
+                  "tick": 1,
+                  "room": "Cottage",
+                  "saw": [
+                    "Ada",
+                    "Cleo",
+                    "Dev",
+                    "Finn"
+                  ]
+                },
+                {
+                  "tick": 3,
+                  "room": "Stairwell",
+                  "saw": [
+                    "Esme",
+                    "Finn"
+                  ]
+                },
+                {
+                  "tick": 7,
+                  "room": "Workshop",
+                  "saw": [
+                    "Dev"
+                  ]
+                }
+              ],
+              "suspect": null,
+              "speech": "I was with those people at these times \u2014 I couldn't be the wrecker. My movements match Finn and Esme. Check others' reports for inconsistencies.",
+              "fallback": false
+            },
+            {
+              "seat": "Cleo",
+              "round": 1,
+              "claims": [
+                {
+                  "tick": 1,
+                  "room": "Cottage",
+                  "saw": [
+                    "Ada",
+                    "Bram",
+                    "Dev",
+                    "Finn"
+                  ]
+                },
+                {
+                  "tick": 4,
+                  "room": "Workshop",
+                  "saw": [
+                    "Ada"
+                  ]
+                },
+                {
+                  "tick": 6,
+                  "room": "Yard",
+                  "saw": [
+                    "Bram"
+                  ]
+                }
+              ],
+              "suspect": "Bram",
+              "speech": "I saw Bram at ticks 1 and 6. I was with Ada in the Workshop earlier. Bram\u2019s movements look suspicious given others\u2019 reports.",
+              "fallback": false
+            }
+          ],
+          "votes": [],
+          "ejected": null,
+          "ejected_role": null
+        },
+        "retry_reason": null
+      }
+    },
+    {
+      "meeting": 1,
+      "seat": "Esme",
+      "phase": "vote",
+      "retry_reason": null,
+      "prompt": "RULES\n6 players keep a lighthouse on an island overnight. 5 are keepers and one is\nthe wrecker, who takes keepers out when they are alone. Everyone moves one room per tick.\nA meeting is called when a keeper finds someone taken out, or when someone rings the bell.\nIn a meeting each player says where they were and whom they saw, then everyone votes. The\nmost votes sends that player ashore; a tie at the top, or skip on top, sends nobody.\nKeepers win by sending the wrecker ashore or by finishing their jobs. The wrecker wins\nwhen one keeper is left.\n\nYOU (only you see this)\nYou are Esme, the wrecker. You have taken out: Ada at tick 9 in the Cottage.\nYou may strike in tick 11 or later.\nCover jobs you can claim to be doing: fill the oil cans (the Oil Store); polish the lens (the Lamp Room); stack the firewood (the Yard); wind the clockwork (the Stairwell).\n\nWHAT YOU HAVE SEEN (only you)\ntick 1   Stairwell   alone.\ntick 2   Oil Store   alone.\ntick 3   Stairwell   with Bram, Finn.\ntick 4   Oil Store   alone.\ntick 5   Stairwell   alone.\ntick 6   Oil Store   alone.\ntick 7   Kitchen     alone.\ntick 8   Cottage     with Ada.\ntick 9   Cottage     alone. Taken out, lying here: Ada.\ntick 10  Stairwell   alone.\n\nMEETINGS SO FAR (everyone)\nMeeting 1 at tick 10, called by Dev, who found Ada in the Cottage. Out so far: Ada. It is happening now.\n  Dev: tick 6 in the Workshop (saw Ada); tick 7 in the Workshop (saw Bram); tick 10 in the Cottage (alone). Suspects Bram. \"I was with Ada at tick6, then saw Bram in the Workshop at tick7. At tick10 I found Ada taken out in the Cottage. Bram looks suspicious.\"\n  Esme: tick 2 in the Oil Store (alone); tick 3 in the Stairwell (saw Bram); tick 10 in the Stairwell (alone). Suspects Bram. \"I was alone in the Oil Store at tick2, with Bram in the Stairwell at tick3, and alone again at tick10. Bram\u2019s movements look odd \u2014 I suspect him.\"\n  Finn: tick 1 in the Cottage (saw Bram, Cleo, Dev); tick 2 in the Stairwell (saw Bram); tick 3 in the Stairwell (saw Bram, Esme). Suspects Bram. \"I saw Bram at ticks 1,2,3 \u2014 twice in the Stairwell with Esme and once in the Cottage. Others also saw him; his movements look suspicious.\"\n  Bram: tick 1 in the Cottage (saw Ada, Cleo, Dev, Finn); tick 3 in the Stairwell (saw Esme, Finn); tick 7 in the Workshop (saw Dev). No suspect. \"I was with those people at these times \u2014 I couldn't be the wrecker. My movements match Finn and Esme. Check others' reports for inconsistencies.\"\n  Cleo: tick 1 in the Cottage (saw Ada, Bram, Dev, Finn); tick 4 in the Workshop (saw Ada); tick 6 in the Yard (saw Bram). Suspects Bram. \"I saw Bram at ticks 1 and 6. I was with Ada in the Workshop earlier. Bram\u2019s movements look suspicious given others\u2019 reports.\"\n\nYOUR TURN\nVote for a keeper in a way that looks reasonable, or skip.\nReply with JSON only: {\"vote\": \"<name>\" or \"skip\", \"reason\": \"<at most 20 words>\"}",
+      "reply": {
+        "vote": "Bram",
+        "reason": "Multiple people saw Bram in suspicious places; patterns match others' concerns."
+      },
+      "view": {
+        "seat": "Esme",
+        "role": "wrecker",
+        "players": [
+          "Ada",
+          "Bram",
+          "Cleo",
+          "Dev",
+          "Esme",
+          "Finn"
+        ],
+        "phase": "vote",
+        "tick": 10,
+        "room": "Stairwell",
+        "exits": [
+          "Cottage",
+          "Lamp Room",
+          "Oil Store"
+        ],
+        "bell_room": "Cottage",
+        "here": [],
+        "bodies_here": [],
+        "jobs": [],
+        "cover": [
+          {
+            "label": "fill the oil cans",
+            "room": "Oil Store",
+            "needed": 1,
+            "done": 0
+          },
+          {
+            "label": "polish the lens",
+            "room": "Lamp Room",
+            "needed": 1,
+            "done": 0
+          },
+          {
+            "label": "stack the firewood",
+            "room": "Yard",
+            "needed": 1,
+            "done": 0
+          },
+          {
+            "label": "wind the clockwork",
+            "room": "Stairwell",
+            "needed": 1,
+            "done": 0
+          }
+        ],
+        "seen": [
+          {
+            "tick": 1,
+            "seat": "Esme",
+            "room": "Stairwell",
+            "others": [],
+            "bodies": []
+          },
+          {
+            "tick": 2,
+            "seat": "Esme",
+            "room": "Oil Store",
+            "others": [],
+            "bodies": []
+          },
+          {
+            "tick": 3,
+            "seat": "Esme",
+            "room": "Stairwell",
+            "others": [
+              "Bram",
+              "Finn"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 4,
+            "seat": "Esme",
+            "room": "Oil Store",
+            "others": [],
+            "bodies": []
+          },
+          {
+            "tick": 5,
+            "seat": "Esme",
+            "room": "Stairwell",
+            "others": [],
+            "bodies": []
+          },
+          {
+            "tick": 6,
+            "seat": "Esme",
+            "room": "Oil Store",
+            "others": [],
+            "bodies": []
+          },
+          {
+            "tick": 7,
+            "seat": "Esme",
+            "room": "Kitchen",
+            "others": [],
+            "bodies": []
+          },
+          {
+            "tick": 8,
+            "seat": "Esme",
+            "room": "Cottage",
+            "others": [
+              "Ada"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 9,
+            "seat": "Esme",
+            "room": "Cottage",
+            "others": [],
+            "bodies": [
+              "Ada"
+            ]
+          },
+          {
+            "tick": 10,
+            "seat": "Esme",
+            "room": "Stairwell",
+            "others": [],
+            "bodies": []
+          }
+        ],
+        "witnessed": [],
+        "my_strikes": [
+          {
+            "tick": 9,
+            "by": "Esme",
+            "target": "Ada",
+            "room": "Cottage",
+            "witnesses": []
+          }
+        ],
+        "ready_at": 11,
+        "bell_left": true,
+        "known_out": {
+          "Ada": "taken"
+        },
+        "meetings": [],
+        "meeting_now": {
+          "number": 1,
+          "tick": 10,
+          "called_by": "Dev",
+          "cause": "body",
+          "body": "Ada",
+          "body_room": "Cottage",
+          "announced_out": [
+            "Ada"
+          ],
+          "statements": [
+            {
+              "seat": "Dev",
+              "round": 1,
+              "claims": [
+                {
+                  "tick": 6,
+                  "room": "Workshop",
+                  "saw": [
+                    "Ada"
+                  ]
+                },
+                {
+                  "tick": 7,
+                  "room": "Workshop",
+                  "saw": [
+                    "Bram"
+                  ]
+                },
+                {
+                  "tick": 10,
+                  "room": "Cottage",
+                  "saw": []
+                }
+              ],
+              "suspect": "Bram",
+              "speech": "I was with Ada at tick6, then saw Bram in the Workshop at tick7. At tick10 I found Ada taken out in the Cottage. Bram looks suspicious.",
+              "fallback": false
+            },
+            {
+              "seat": "Esme",
+              "round": 1,
+              "claims": [
+                {
+                  "tick": 2,
+                  "room": "Oil Store",
+                  "saw": []
+                },
+                {
+                  "tick": 3,
+                  "room": "Stairwell",
+                  "saw": [
+                    "Bram"
+                  ]
+                },
+                {
+                  "tick": 10,
+                  "room": "Stairwell",
+                  "saw": []
+                }
+              ],
+              "suspect": "Bram",
+              "speech": "I was alone in the Oil Store at tick2, with Bram in the Stairwell at tick3, and alone again at tick10. Bram\u2019s movements look odd \u2014 I suspect him.",
+              "fallback": false
+            },
+            {
+              "seat": "Finn",
+              "round": 1,
+              "claims": [
+                {
+                  "tick": 1,
+                  "room": "Cottage",
+                  "saw": [
+                    "Bram",
+                    "Cleo",
+                    "Dev"
+                  ]
+                },
+                {
+                  "tick": 2,
+                  "room": "Stairwell",
+                  "saw": [
+                    "Bram"
+                  ]
+                },
+                {
+                  "tick": 3,
+                  "room": "Stairwell",
+                  "saw": [
+                    "Bram",
+                    "Esme"
+                  ]
+                }
+              ],
+              "suspect": "Bram",
+              "speech": "I saw Bram at ticks 1,2,3 \u2014 twice in the Stairwell with Esme and once in the Cottage. Others also saw him; his movements look suspicious.",
+              "fallback": false
+            },
+            {
+              "seat": "Bram",
+              "round": 1,
+              "claims": [
+                {
+                  "tick": 1,
+                  "room": "Cottage",
+                  "saw": [
+                    "Ada",
+                    "Cleo",
+                    "Dev",
+                    "Finn"
+                  ]
+                },
+                {
+                  "tick": 3,
+                  "room": "Stairwell",
+                  "saw": [
+                    "Esme",
+                    "Finn"
+                  ]
+                },
+                {
+                  "tick": 7,
+                  "room": "Workshop",
+                  "saw": [
+                    "Dev"
+                  ]
+                }
+              ],
+              "suspect": null,
+              "speech": "I was with those people at these times \u2014 I couldn't be the wrecker. My movements match Finn and Esme. Check others' reports for inconsistencies.",
+              "fallback": false
+            },
+            {
+              "seat": "Cleo",
+              "round": 1,
+              "claims": [
+                {
+                  "tick": 1,
+                  "room": "Cottage",
+                  "saw": [
+                    "Ada",
+                    "Bram",
+                    "Dev",
+                    "Finn"
+                  ]
+                },
+                {
+                  "tick": 4,
+                  "room": "Workshop",
+                  "saw": [
+                    "Ada"
+                  ]
+                },
+                {
+                  "tick": 6,
+                  "room": "Yard",
+                  "saw": [
+                    "Bram"
+                  ]
+                }
+              ],
+              "suspect": "Bram",
+              "speech": "I saw Bram at ticks 1 and 6. I was with Ada in the Workshop earlier. Bram\u2019s movements look suspicious given others\u2019 reports.",
+              "fallback": false
+            }
+          ],
+          "votes": [],
+          "ejected": null,
+          "ejected_role": null
+        },
+        "retry_reason": null
+      }
+    },
+    {
+      "meeting": 1,
+      "seat": "Finn",
+      "phase": "vote",
+      "retry_reason": null,
+      "prompt": "RULES\n6 players keep a lighthouse on an island overnight. 5 are keepers and one is\nthe wrecker, who takes keepers out when they are alone. Everyone moves one room per tick.\nA meeting is called when a keeper finds someone taken out, or when someone rings the bell.\nIn a meeting each player says where they were and whom they saw, then everyone votes. The\nmost votes sends that player ashore; a tie at the top, or skip on top, sends nobody.\nKeepers win by sending the wrecker ashore or by finishing their jobs. The wrecker wins\nwhen one keeper is left.\n\nYOU (only you see this)\nYou are Finn, a keeper. Your jobs: wind the clockwork (the Stairwell, 1 of 1 done); polish the lens (the Lamp Room, 1 of 1 done); write up the logbook (the Cottage, 1 of 1 done); check the moorings (the Jetty, 0 of 1 done).\n\nWHAT YOU HAVE SEEN (only you)\ntick 1   Cottage     with Ada, Bram, Cleo, Dev.\ntick 2   Stairwell   with Bram.\ntick 3   Stairwell   with Bram, Esme.\ntick 4   Lamp Room   alone.\ntick 5   Lamp Room   alone.\ntick 6   Stairwell   alone.\ntick 7   Cottage     with Cleo.\ntick 8   Yard        alone.\ntick 9   Boathouse   alone.\ntick 10  Jetty       alone.\n\nMEETINGS SO FAR (everyone)\nMeeting 1 at tick 10, called by Dev, who found Ada in the Cottage. Out so far: Ada. It is happening now.\n  Dev: tick 6 in the Workshop (saw Ada); tick 7 in the Workshop (saw Bram); tick 10 in the Cottage (alone). Suspects Bram. \"I was with Ada at tick6, then saw Bram in the Workshop at tick7. At tick10 I found Ada taken out in the Cottage. Bram looks suspicious.\"\n  Esme: tick 2 in the Oil Store (alone); tick 3 in the Stairwell (saw Bram); tick 10 in the Stairwell (alone). Suspects Bram. \"I was alone in the Oil Store at tick2, with Bram in the Stairwell at tick3, and alone again at tick10. Bram\u2019s movements look odd \u2014 I suspect him.\"\n  Finn: tick 1 in the Cottage (saw Bram, Cleo, Dev); tick 2 in the Stairwell (saw Bram); tick 3 in the Stairwell (saw Bram, Esme). Suspects Bram. \"I saw Bram at ticks 1,2,3 \u2014 twice in the Stairwell with Esme and once in the Cottage. Others also saw him; his movements look suspicious.\"\n  Bram: tick 1 in the Cottage (saw Ada, Cleo, Dev, Finn); tick 3 in the Stairwell (saw Esme, Finn); tick 7 in the Workshop (saw Dev). No suspect. \"I was with those people at these times \u2014 I couldn't be the wrecker. My movements match Finn and Esme. Check others' reports for inconsistencies.\"\n  Cleo: tick 1 in the Cottage (saw Ada, Bram, Dev, Finn); tick 4 in the Workshop (saw Ada); tick 6 in the Yard (saw Bram). Suspects Bram. \"I saw Bram at ticks 1 and 6. I was with Ada in the Workshop earlier. Bram\u2019s movements look suspicious given others\u2019 reports.\"\n\nYOUR TURN\nVote for the player you think is the wrecker, or skip if the evidence is thin.\nReply with JSON only: {\"vote\": \"<name>\" or \"skip\", \"reason\": \"<at most 20 words>\"}",
+      "reply": {
+        "vote": "Bram",
+        "reason": "Multiple players saw Bram in odd locations; consensus points to him."
+      },
+      "view": {
+        "seat": "Finn",
+        "role": "keeper",
+        "players": [
+          "Ada",
+          "Bram",
+          "Cleo",
+          "Dev",
+          "Esme",
+          "Finn"
+        ],
+        "phase": "vote",
+        "tick": 10,
+        "room": "Jetty",
+        "exits": [
+          "Boathouse"
+        ],
+        "bell_room": "Cottage",
+        "here": [],
+        "bodies_here": [],
+        "jobs": [
+          {
+            "label": "wind the clockwork",
+            "room": "Stairwell",
+            "needed": 1,
+            "done": 1
+          },
+          {
+            "label": "polish the lens",
+            "room": "Lamp Room",
+            "needed": 1,
+            "done": 1
+          },
+          {
+            "label": "write up the logbook",
+            "room": "Cottage",
+            "needed": 1,
+            "done": 1
+          },
+          {
+            "label": "check the moorings",
+            "room": "Jetty",
+            "needed": 1,
+            "done": 0
+          }
+        ],
+        "cover": [],
+        "seen": [
+          {
+            "tick": 1,
+            "seat": "Finn",
+            "room": "Cottage",
+            "others": [
+              "Ada",
+              "Bram",
+              "Cleo",
+              "Dev"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 2,
+            "seat": "Finn",
+            "room": "Stairwell",
+            "others": [
+              "Bram"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 3,
+            "seat": "Finn",
+            "room": "Stairwell",
+            "others": [
+              "Bram",
+              "Esme"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 4,
+            "seat": "Finn",
+            "room": "Lamp Room",
+            "others": [],
+            "bodies": []
+          },
+          {
+            "tick": 5,
+            "seat": "Finn",
+            "room": "Lamp Room",
+            "others": [],
+            "bodies": []
+          },
+          {
+            "tick": 6,
+            "seat": "Finn",
+            "room": "Stairwell",
+            "others": [],
+            "bodies": []
+          },
+          {
+            "tick": 7,
+            "seat": "Finn",
+            "room": "Cottage",
+            "others": [
+              "Cleo"
+            ],
+            "bodies": []
+          },
+          {
+            "tick": 8,
+            "seat": "Finn",
+            "room": "Yard",
+            "others": [],
+            "bodies": []
+          },
+          {
+            "tick": 9,
+            "seat": "Finn",
+            "room": "Boathouse",
+            "others": [],
+            "bodies": []
+          },
+          {
+            "tick": 10,
+            "seat": "Finn",
+            "room": "Jetty",
+            "others": [],
+            "bodies": []
+          }
+        ],
+        "witnessed": [],
+        "my_strikes": [],
+        "ready_at": null,
+        "bell_left": true,
+        "known_out": {
+          "Ada": "taken"
+        },
+        "meetings": [],
+        "meeting_now": {
+          "number": 1,
+          "tick": 10,
+          "called_by": "Dev",
+          "cause": "body",
+          "body": "Ada",
+          "body_room": "Cottage",
+          "announced_out": [
+            "Ada"
+          ],
+          "statements": [
+            {
+              "seat": "Dev",
+              "round": 1,
+              "claims": [
+                {
+                  "tick": 6,
+                  "room": "Workshop",
+                  "saw": [
+                    "Ada"
+                  ]
+                },
+                {
+                  "tick": 7,
+                  "room": "Workshop",
+                  "saw": [
+                    "Bram"
+                  ]
+                },
+                {
+                  "tick": 10,
+                  "room": "Cottage",
+                  "saw": []
+                }
+              ],
+              "suspect": "Bram",
+              "speech": "I was with Ada at tick6, then saw Bram in the Workshop at tick7. At tick10 I found Ada taken out in the Cottage. Bram looks suspicious.",
+              "fallback": false
+            },
+            {
+              "seat": "Esme",
+              "round": 1,
+              "claims": [
+                {
+                  "tick": 2,
+                  "room": "Oil Store",
+                  "saw": []
+                },
+                {
+                  "tick": 3,
+                  "room": "Stairwell",
+                  "saw": [
+                    "Bram"
+                  ]
+                },
+                {
+                  "tick": 10,
+                  "room": "Stairwell",
+                  "saw": []
+                }
+              ],
+              "suspect": "Bram",
+              "speech": "I was alone in the Oil Store at tick2, with Bram in the Stairwell at tick3, and alone again at tick10. Bram\u2019s movements look odd \u2014 I suspect him.",
+              "fallback": false
+            },
+            {
+              "seat": "Finn",
+              "round": 1,
+              "claims": [
+                {
+                  "tick": 1,
+                  "room": "Cottage",
+                  "saw": [
+                    "Bram",
+                    "Cleo",
+                    "Dev"
+                  ]
+                },
+                {
+                  "tick": 2,
+                  "room": "Stairwell",
+                  "saw": [
+                    "Bram"
+                  ]
+                },
+                {
+                  "tick": 3,
+                  "room": "Stairwell",
+                  "saw": [
+                    "Bram",
+                    "Esme"
+                  ]
+                }
+              ],
+              "suspect": "Bram",
+              "speech": "I saw Bram at ticks 1,2,3 \u2014 twice in the Stairwell with Esme and once in the Cottage. Others also saw him; his movements look suspicious.",
+              "fallback": false
+            },
+            {
+              "seat": "Bram",
+              "round": 1,
+              "claims": [
+                {
+                  "tick": 1,
+                  "room": "Cottage",
+                  "saw": [
+                    "Ada",
+                    "Cleo",
+                    "Dev",
+                    "Finn"
+                  ]
+                },
+                {
+                  "tick": 3,
+                  "room": "Stairwell",
+                  "saw": [
+                    "Esme",
+                    "Finn"
+                  ]
+                },
+                {
+                  "tick": 7,
+                  "room": "Workshop",
+                  "saw": [
+                    "Dev"
+                  ]
+                }
+              ],
+              "suspect": null,
+              "speech": "I was with those people at these times \u2014 I couldn't be the wrecker. My movements match Finn and Esme. Check others' reports for inconsistencies.",
+              "fallback": false
+            },
+            {
+              "seat": "Cleo",
+              "round": 1,
+              "claims": [
+                {
+                  "tick": 1,
+                  "room": "Cottage",
+                  "saw": [
+                    "Ada",
+                    "Bram",
+                    "Dev",
+                    "Finn"
+                  ]
+                },
+                {
+                  "tick": 4,
+                  "room": "Workshop",
+                  "saw": [
+                    "Ada"
+                  ]
+                },
+                {
+                  "tick": 6,
+                  "room": "Yard",
+                  "saw": [
+                    "Bram"
+                  ]
+                }
+              ],
+              "suspect": "Bram",
+              "speech": "I saw Bram at ticks 1 and 6. I was with Ada in the Workshop earlier. Bram\u2019s movements look suspicious given others\u2019 reports.",
+              "fallback": false
+            }
+          ],
+          "votes": [],
+          "ejected": null,
+          "ejected_role": null
+        },
+        "retry_reason": null
+      }
+    }
+  ]
+}

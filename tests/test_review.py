@@ -10,7 +10,9 @@ from deadpan.game.turns import play_game
 from deadpan.players.scripted import ScriptedPlayer
 from deadpan.review import load_transcript, replay_text
 
-FIRST_LIVE_GAME = Path(__file__).parent.parent / "transcripts" / "seed-7-agents.json"
+FIRST_LIVE_GAME = (
+    Path(__file__).parent.parent / "transcripts" / "pilot" / "seed-7-agents.json"
+)
 
 
 def saved_scripted_game(folder):

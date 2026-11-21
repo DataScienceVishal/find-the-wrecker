@@ -12,7 +12,9 @@ from deadpan.game.truth import (
 )
 from deadpan.review import load_transcript, truth_text
 
-FIRST_LIVE_GAME = Path(__file__).parent.parent / "transcripts" / "seed-7-agents.json"
+FIRST_LIVE_GAME = (
+    Path(__file__).parent.parent / "transcripts" / "pilot" / "seed-7-agents.json"
+)
 
 # Where everyone was at the end of tick 4. Bram is the wrecker, as in every
 # state from helpers.make_state.
