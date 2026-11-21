@@ -1,0 +1,27 @@
+{
+  "name": "rock-light",
+  "start": "Cottage",
+  "rooms": {
+    "Cottage":   ["Kitchen", "Stairwell", "Yard"],
+    "Kitchen":   ["Cottage", "Oil Store"],
+    "Oil Store": ["Kitchen", "Stairwell"],
+    "Stairwell": ["Cottage", "Oil Store", "Lamp Room"],
+    "Lamp Room": ["Stairwell"],
+    "Yard":      ["Cottage", "Workshop", "Boathouse"],
+    "Workshop":  ["Yard", "Boathouse"],
+    "Boathouse": ["Yard", "Workshop", "Jetty"],
+    "Jetty":     ["Boathouse"]
+  },
+  "jobs": [
+    {"id": "logbook",  "label": "write up the logbook",  "room": "Cottage",   "ticks": 1},
+    {"id": "stove",    "label": "bank the stove",        "room": "Kitchen",   "ticks": 1},
+    {"id": "oil",      "label": "fill the oil cans",     "room": "Oil Store", "ticks": 1},
+    {"id": "clock",    "label": "wind the clockwork",    "room": "Stairwell", "ticks": 1},
+    {"id": "wick",     "label": "trim the wick",         "room": "Lamp Room", "ticks": 2},
+    {"id": "lens",     "label": "polish the lens",       "room": "Lamp Room", "ticks": 1},
+    {"id": "firewood", "label": "stack the firewood",    "room": "Yard",      "ticks": 1},
+    {"id": "shutter",  "label": "mend the shutter",      "room": "Workshop",  "ticks": 2},
+    {"id": "net",      "label": "mend the net",          "room": "Boathouse", "ticks": 2},
+    {"id": "moorings", "label": "check the moorings",    "room": "Jetty",     "ticks": 1}
+  ]
+}
