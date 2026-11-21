@@ -1,7 +1,7 @@
 from helpers import SMALL_BOARD, make_state
 
 from deadpan.game.rules import resolve_tick, start_meeting
-from deadpan.game.state import Statement, Vote
+from deadpan.game.state import GameConfig, Statement, Vote
 from deadpan.game.views import render, view_for
 
 PHASES = ("act", "speak", "vote")
@@ -77,7 +77,7 @@ def test_the_wrecker_sees_its_strikes_and_cover():
     view = view_for(during_the_meeting(), SMALL_BOARD, "Bram", "act")
     assert [s.target for s in view.my_strikes] == ["Ada"]
     assert len(view.cover) == 3
-    assert view.ready_at == 3 + 4
+    assert view.ready_at == 3 + GameConfig().cooldown
 
 
 def test_each_player_sees_exactly_their_own_sightings():

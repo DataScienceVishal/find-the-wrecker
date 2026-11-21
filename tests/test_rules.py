@@ -38,16 +38,16 @@ def test_the_same_seed_deals_the_same_game():
     assert deal(7, GameConfig(), SMALL_BOARD) == deal(7, GameConfig(), SMALL_BOARD)
 
 
-def test_a_deal_has_one_wrecker_and_three_jobs_per_keeper():
+def test_a_deal_has_one_wrecker_and_the_right_number_of_jobs():
     state = deal(7, GameConfig(), SMALL_BOARD)
     wreckers = [seat.name for seat in state.seats if seat.role == "wrecker"]
     assert wreckers == [state.wrecker]
     assert state.wrecker not in state.jobs
-    assert len(state.cover) == 3
+    assert len(state.cover) == state.config.jobs_per_keeper
     for name in NAMES:
         if name != state.wrecker:
             ids = [progress.job for progress in state.jobs[name]]
-            assert len(set(ids)) == 3
+            assert len(set(ids)) == state.config.jobs_per_keeper
 
 
 def test_everyone_starts_in_the_start_room_at_tick_0():

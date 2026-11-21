@@ -95,9 +95,11 @@ class GameConfig(BaseModel):
     names: list[str] = Field(
         default_factory=lambda: ["Ada", "Bram", "Cleo", "Dev", "Esme", "Finn"]
     )
-    jobs_per_keeper: int = 3
-    first_strike: int = 3
-    cooldown: int = 4
+    # Tuned on 1,200 scripted games: with 3 jobs, a first strike in tick 3
+    # and 4 ticks between strikes, the wrecker never won.
+    jobs_per_keeper: int = 4
+    first_strike: int = 2
+    cooldown: int = 2
     dawn: int = 40
     discussion_rounds: int = 1
     map_path: str = "data/maps/island.json"

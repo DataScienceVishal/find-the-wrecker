@@ -106,7 +106,7 @@ def test_a_violation_has_not_fallen_back_unless_told():
 
 def test_a_game_state_builds_with_nothing_given():
     state = GameState()
-    assert state.config.jobs_per_keeper == 3
+    assert state.config.jobs_per_keeper == 4
     assert state.seats == []
     assert state.winner is None
 
