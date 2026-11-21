@@ -203,3 +203,13 @@ def test_check_azure_shows_where_calls_go_and_never_the_key(monkeypatch, capsys)
     assert "a host ending .openai.azure.com, path '/'" in printed
     assert "secret-key-value" not in printed
     assert "my-resource" not in printed
+
+
+def test_crewai_token_estimate_notes_are_hidden(caplog):
+    import logging
+
+    logger = logging.getLogger("crewai.llms.base_llm")
+    with caplog.at_level(logging.WARNING, logger="crewai.llms.base_llm"):
+        logger.warning("Using an approximate input token count for model 'gpt-5-mini'")
+        logger.warning("Something else went wrong")
+    assert [r.getMessage() for r in caplog.records] == ["Something else went wrong"]

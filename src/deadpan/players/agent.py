@@ -7,6 +7,7 @@ or another player's turn, into the next prompt.
 """
 
 import json
+import logging
 
 from crewai import Agent, BaseLLM
 from crewai.events.utils.console_formatter import (
@@ -18,6 +19,18 @@ from deadpan.game import prompts
 from deadpan.game.views import View, render
 from deadpan.llm.adapter import UnusableReply
 from deadpan.players.base import Player
+
+
+class _HideTokenEstimates(logging.Filter):
+    """Drops CrewAI's note, printed on every call, that it is estimating a
+    prompt's size. It has no tokenizer for this deployment, and the estimate is
+    never used here: the adapter records Azure's own token counts."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        return not record.getMessage().startswith("Using an approximate input token")
+
+
+logging.getLogger("crewai.llms.base_llm").addFilter(_HideTokenEstimates())
 
 
 class AgentPlayer:
