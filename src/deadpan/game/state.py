@@ -77,6 +77,9 @@ class Meeting(BaseModel):
     statements: list[Statement] = Field(default_factory=list)
     votes: list[Vote] = Field(default_factory=list)
     ejected: str | None = None
+    # Announced when the player goes ashore, and kept here so a later prompt
+    # reads it from the public record rather than from the hidden roles.
+    ejected_role: Literal["keeper", "wrecker"] | None = None
 
 
 class Violation(BaseModel):
