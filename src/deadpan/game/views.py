@@ -187,6 +187,7 @@ def _turn(view: View) -> str:
         lines = [
             prompts.SPEAK_WRECKER if wrecker else prompts.SPEAK_KEEPER,
             prompts.CLAIM_TICKS.format(first=first, last=last),
+            prompts.CLAIM_SAW,
         ]
         schema = prompts.SPEAK_SCHEMA
     else:

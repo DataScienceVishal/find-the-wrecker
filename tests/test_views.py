@@ -134,6 +134,7 @@ def test_a_prompt_has_its_five_blocks_in_order():
     positions = [text.index(title) for title in titles]
     assert positions == sorted(positions)
     assert "Claims may be about ticks 1 to 4." in text
+    assert "a body is not someone you saw" in text
 
 
 def test_a_view_does_not_change_when_the_meeting_goes_on():

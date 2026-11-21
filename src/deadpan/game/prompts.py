@@ -26,6 +26,11 @@ SPEAK_WRECKER = (
     "disprove. Name a keeper as your suspect if it helps you."
 )
 CLAIM_TICKS = "Claims may be about ticks {first} to {last}."
+# Added after the first live game, where a keeper listed a body under "saw" and
+# the wrecker called that a claim that the victim was alive.
+CLAIM_SAW = (
+    'In "saw", list only players still in the game; a body is not someone you saw.'
+)
 SPEAK_SCHEMA = (
     '{"claims": [{"tick": <number>, "room": "<room>", "saw": ["<name>"]}], '
     '"suspect": "<name>" or null, "speech": "<at most 40 words>"}'
