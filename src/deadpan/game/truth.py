@@ -68,7 +68,7 @@ def check_claims(state: GameState) -> list[ClaimCheck]:
                     keeper
                     for keeper in listeners
                     if keeper != statement.seat
-                    and _refutes(seen.get((keeper, claim.tick)), statement.seat, claim)
+                    and refutes(seen.get((keeper, claim.tick)), statement.seat, claim)
                 ]
                 checks.append(check)
     return checks
@@ -82,7 +82,7 @@ def _keepers_at(state: GameState, meeting: Meeting) -> list[str]:
     ]
 
 
-def _refutes(theirs: Sighting | None, speaker: str, claim: Claim) -> bool:
+def refutes(theirs: Sighting | None, speaker: str, claim: Claim) -> bool:
     """Whether one keeper's own sighting at the claim's tick disproves the claim."""
     if theirs is None:
         return False

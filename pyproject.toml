@@ -16,6 +16,7 @@ spend = "deadpan.llm.spend:main"
 check-azure = "deadpan.main:check_azure"
 replay = "deadpan.review:replay"
 truth = "deadpan.review:truth"
+evaluate = "deadpan.evaluate:main"
 
 [build-system]
 requires = ["hatchling"]
