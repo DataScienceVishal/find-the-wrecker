@@ -5,12 +5,14 @@ description = "A hidden-role game played by LLM agents on a CrewAI Flow"
 authors = [{ name = "Vishal", email = "vishalkhan251@gmail.com" }]
 requires-python = ">=3.10,<3.14"
 dependencies = [
-    "crewai==1.15.37"
+    "crewai==1.15.37",
+    "openai>=1.40",
 ]
 
 [project.scripts]
 kickoff = "deadpan.main:kickoff"
 plot = "deadpan.main:plot"
+spend = "deadpan.llm.spend:main"
 
 [build-system]
 requires = ["hatchling"]
@@ -30,3 +32,6 @@ dev = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q --disable-socket --allow-unix-socket"
+# CrewAI 1.15.37 warns about its own deprecated Agent fields each time an
+# Agent is built. None of these warnings comes from code in this repo.
+filterwarnings = ["ignore::DeprecationWarning:crewai"]

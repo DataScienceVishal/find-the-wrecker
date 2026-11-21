@@ -1,0 +1,199 @@
+"""The only place in the repo that talks to an LLM.
+
+Every LLM call goes through this module. `get_provider()` returns an
+AzureProvider when the Azure settings are present and raises when they are not,
+so nothing downstream ever receives a reply that Azure did not write. The test
+suite never calls Azure: its replies come from the stand-in provider in
+tests/stand_in.py, and sockets are blocked while the tests run.
+
+Copied from catch-rate's src/llm/adapter.py, which carries the reasons behind
+each setting.
+"""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+from typing import Protocol, runtime_checkable
+
+from deadpan.llm.budget import SpendLedger
+
+# gpt-5-mini and the other reasoning deployments reject a non-default
+# temperature with HTTP 400, and they want max_completion_tokens rather than
+# max_tokens.
+REASONING_PREFIXES = ("gpt-5", "o1", "o3", "o4")
+
+
+@dataclass(frozen=True)
+class Message:
+    role: str
+    content: str
+
+
+@dataclass(frozen=True)
+class Completion:
+    text: str
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    model: str = ""
+    finish_reason: str = ""
+
+    @property
+    def total_tokens(self) -> int:
+        return self.prompt_tokens + self.completion_tokens
+
+
+class UnusableReply(RuntimeError):
+    """Azure answered and billed for it, but the reply holds no answer to act on.
+
+    Either Azure ended it, at the output ceiling or with its content filter, or it
+    came back empty.
+    """
+
+
+class ReasoningBudgetExhausted(UnusableReply):
+    """The deployment hit its token limit before writing any visible text.
+
+    The fix is a larger limit, and asking again at the same limit pays for the
+    same failure twice.
+    """
+
+
+def unusable(completion: Completion, max_output_tokens: int) -> UnusableReply | None:
+    """Why a reply cannot stand as the LLM's answer, or None when it can.
+
+    A reply Azure cut counts even when its text would parse, because Azure, not the
+    LLM, decided where it ended.
+    """
+    shown = len(completion.text)
+    if completion.finish_reason == "content_filter":
+        return UnusableReply(
+            "Azure's content filter stopped the reply (finish_reason 'content_filter') "
+            f"after {shown} characters of visible text."
+        )
+    if completion.finish_reason == "length" and not completion.text.strip():
+        return ReasoningBudgetExhausted(
+            "Azure returned no visible text and finish_reason 'length' after "
+            f"{completion.completion_tokens} completion tokens, with "
+            f"max_completion_tokens set to {max_output_tokens}. A reasoning deployment "
+            "spends hidden reasoning out of max_completion_tokens, so the whole "
+            "allowance went on reasoning before any answer was written."
+        )
+    if completion.finish_reason == "length":
+        return UnusableReply(
+            f"Azure cut the reply at the {max_output_tokens:,}-token output ceiling "
+            f"(finish_reason 'length') after {shown} characters of visible text."
+        )
+    if not completion.text.strip():
+        return UnusableReply(
+            "Azure returned no visible text, with finish_reason "
+            f"{completion.finish_reason!r}."
+        )
+    return None
+
+
+# pydantic validates AdapterLLM.adapter with isinstance, and building that
+# validator fails unless the protocol is runtime_checkable.
+@runtime_checkable
+class Provider(Protocol):
+    def complete(self, messages: list[Message], **kwargs) -> Completion: ...
+
+
+@dataclass
+class Settings:
+    endpoint: str = field(
+        default_factory=lambda: os.getenv("AZURE_OPENAI_ENDPOINT", "")
+    )
+    api_key: str = field(default_factory=lambda: os.getenv("AZURE_OPENAI_API_KEY", ""))
+    api_version: str = field(
+        default_factory=lambda: os.getenv("AZURE_OPENAI_API_VERSION", "2024-10-21")
+    )
+    model: str = field(default_factory=lambda: os.getenv("LLM_MODEL", "gpt-5-mini"))
+    max_output_tokens: int = field(
+        default_factory=lambda: int(os.getenv("LLM_MAX_OUTPUT_TOKENS", "2000"))
+    )
+    temperature: float = field(
+        default_factory=lambda: float(os.getenv("LLM_TEMPERATURE", "0.3"))
+    )
+    reasoning_effort: str = field(
+        default_factory=lambda: os.getenv("LLM_REASONING_EFFORT", "low")
+    )
+
+    @property
+    def is_reasoning_model(self) -> bool:
+        return self.model.lower().startswith(REASONING_PREFIXES)
+
+    @property
+    def missing(self) -> list[str]:
+        required = {
+            "AZURE_OPENAI_ENDPOINT": self.endpoint,
+            "AZURE_OPENAI_API_KEY": self.api_key,
+        }
+        return [name for name, value in required.items() if not value]
+
+
+class AzureProvider:
+    """Azure OpenAI, single deployment."""
+
+    def __init__(
+        self, settings: Settings | None = None, ledger: SpendLedger | None = None
+    ):
+        self.settings = settings or Settings()
+        if self.settings.missing:
+            raise RuntimeError(
+                f"Cannot call Azure: {', '.join(self.settings.missing)} not set. "
+                "Scripted games need no Azure; only --agents does."
+            )
+        self.ledger = ledger or SpendLedger()
+        from openai import AzureOpenAI
+
+        # openai's default wait is 600 s a try, three tries in all. 300 s halves
+        # that, and stays long enough not to cut off a reply Azure is still writing
+        # and would bill anyway.
+        self._client = AzureOpenAI(
+            azure_endpoint=self.settings.endpoint,
+            api_key=self.settings.api_key,
+            api_version=self.settings.api_version,
+            timeout=300.0,
+            max_retries=2,
+        )
+
+    def _payload(self, messages: list[Message], **kwargs) -> dict:
+        s = self.settings
+        payload: dict = {
+            "model": s.model,
+            "messages": [{"role": m.role, "content": m.content} for m in messages],
+        }
+        limit = kwargs.get("max_output_tokens", s.max_output_tokens)
+        if s.is_reasoning_model:
+            payload["max_completion_tokens"] = limit
+            if s.reasoning_effort:
+                payload["reasoning_effort"] = s.reasoning_effort
+        else:
+            payload["max_tokens"] = limit
+            payload["temperature"] = kwargs.get("temperature", s.temperature)
+        return payload
+
+    def complete(self, messages: list[Message], **kwargs) -> Completion:
+        self.ledger.check()
+        response = self._client.chat.completions.create(
+            **self._payload(messages, **kwargs)
+        )
+        usage = response.usage
+        prompt_tokens = getattr(usage, "prompt_tokens", 0)
+        completion_tokens = getattr(usage, "completion_tokens", 0)
+        self.ledger.record(prompt_tokens, completion_tokens)
+        choice = response.choices[0]
+        # Returned whatever it holds, an empty or cut reply included, because Azure
+        # has billed it. unusable() says what to make of it.
+        return Completion(
+            text=choice.message.content or "",
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            model=self.settings.model,
+            finish_reason=choice.finish_reason or "",
+        )
+
+
+def get_provider(settings: Settings | None = None) -> Provider:
+    return AzureProvider(settings)

@@ -704,6 +704,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "crewai" },
+    { name = "openai" },
 ]
 
 [package.dev-dependencies]
@@ -714,7 +715,10 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "crewai", specifier = "==1.15.37" }]
+requires-dist = [
+    { name = "crewai", specifier = "==1.15.37" },
+    { name = "openai", specifier = ">=1.40" },
+]
 
 [package.metadata.requires-dev]
 dev = [
