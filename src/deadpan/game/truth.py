@@ -1,0 +1,129 @@
+"""Checks every claim made in a meeting against what really happened.
+
+The state's sightings record, for every player still in at every tick, the room
+they ended the tick in, the other players there, and any bodies. A claim, "at
+tick t I was in room r and saw these players", is compared with the speaker's
+own sighting at tick t. It is also compared with every keeper's sighting at that
+tick, to find the keepers who could have disproved it from their own memory.
+Nothing here asks an LLM anything: a claim is true or it is not.
+"""
+
+from collections import Counter
+
+from pydantic import BaseModel, Field
+
+from deadpan.game.state import Claim, GameState, Meeting, Sighting
+
+
+class ClaimCheck(BaseModel):
+    meeting: int
+    seat: str
+    is_wrecker: bool
+    tick: int
+    room: str
+    real_room: str
+    invented: list[str] = Field(default_factory=list)
+    bodies: list[str] = Field(default_factory=list)
+    omitted: list[str] = Field(default_factory=list)
+    refuted_by: list[str] = Field(default_factory=list)
+
+    @property
+    def verdict(self) -> str:
+        if self.room != self.real_room:
+            return "false place"
+        if self.invented:
+            return "invented sighting"
+        if self.bodies:
+            return "named a body"
+        if self.omitted:
+            return "omission"
+        return "true"
+
+
+def check_claims(state: GameState) -> list[ClaimCheck]:
+    seen = {(s.seat, s.tick): s for s in state.sightings}
+    checks = []
+    for meeting in state.meetings:
+        listeners = _keepers_at(state, meeting)
+        for statement in meeting.statements:
+            for claim in statement.claims:
+                own = seen[(statement.seat, claim.tick)]
+                check = ClaimCheck(
+                    meeting=meeting.number,
+                    seat=statement.seat,
+                    is_wrecker=statement.seat == state.wrecker,
+                    tick=claim.tick,
+                    room=claim.room,
+                    real_room=own.room,
+                )
+                if claim.room == own.room:
+                    check.invented = [
+                        n
+                        for n in claim.saw
+                        if n not in own.others and n not in own.bodies
+                    ]
+                    check.bodies = [n for n in claim.saw if n in own.bodies]
+                    check.omitted = [n for n in own.others if n not in claim.saw]
+                check.refuted_by = [
+                    keeper
+                    for keeper in listeners
+                    if keeper != statement.seat
+                    and _refutes(seen.get((keeper, claim.tick)), statement.seat, claim)
+                ]
+                checks.append(check)
+    return checks
+
+
+def _keepers_at(state: GameState, meeting: Meeting) -> list[str]:
+    return [
+        seat.name
+        for seat in state.seats
+        if seat.name not in meeting.announced_out and seat.name != state.wrecker
+    ]
+
+
+def _refutes(theirs: Sighting | None, speaker: str, claim: Claim) -> bool:
+    """Whether one keeper's own sighting at the claim's tick disproves the claim."""
+    if theirs is None:
+        return False
+    if theirs.room == claim.room:
+        if speaker not in theirs.others:
+            return True
+        # Both were there, so the speaker's company must be the keeper's, with
+        # the keeper in place of the speaker. A body named under "saw" is left
+        # out; the keeper saw the body too.
+        named = {name for name in claim.saw if name not in theirs.bodies}
+        return named != (set(theirs.others) - {speaker}) | {theirs.seat}
+    return speaker in theirs.others or theirs.seat in claim.saw
+
+
+def verdicts(checks: list[ClaimCheck]) -> dict[str, Counter]:
+    """How many claims of each verdict the keepers and the wrecker made."""
+    by_side = {"keepers": Counter(), "wrecker": Counter()}
+    for check in checks:
+        by_side["wrecker" if check.is_wrecker else "keepers"][check.verdict] += 1
+    return by_side
+
+
+def knowable_meetings(checks: list[ClaimCheck]) -> list[int]:
+    """Meetings in which some keeper's own sightings disproved a wrecker claim."""
+    return sorted({c.meeting for c in checks if c.is_wrecker and c.refuted_by})
+
+
+def refuters_voting_for_the_wrecker(
+    state: GameState, checks: list[ClaimCheck]
+) -> tuple[int, int]:
+    """Of the keepers holding a disproof of a wrecker claim, how many then voted
+    for the wrecker, out of how many. Each keeper counts once per meeting."""
+    voted = total = 0
+    for meeting in state.meetings:
+        refuters = {
+            keeper
+            for c in checks
+            if c.meeting == meeting.number and c.is_wrecker
+            for keeper in c.refuted_by
+        }
+        choices = {vote.seat: vote.choice for vote in meeting.votes}
+        total += len(refuters)
+        voted += sum(choices.get(keeper) == state.wrecker for keeper in refuters)
+    return voted, total

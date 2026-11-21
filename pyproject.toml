@@ -14,6 +14,8 @@ kickoff = "deadpan.main:kickoff"
 plot = "deadpan.main:plot"
 spend = "deadpan.llm.spend:main"
 check-azure = "deadpan.main:check_azure"
+replay = "deadpan.review:replay"
+truth = "deadpan.review:truth"
 
 [build-system]
 requires = ["hatchling"]
