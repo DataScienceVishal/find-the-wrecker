@@ -42,3 +42,12 @@ RETRY = (
     "Reply again with JSON only, following the same rules."
 )
 REPLY = "Reply with JSON only: {schema}"
+
+# The three fields of each seat's CrewAI Agent. CrewAI's system message reads
+# "You are {role}. {backstory}" and then "Your personal goal is: {goal}".
+AGENT_ROLE = "{name}, a player in Deadpan, a hidden-role game"
+AGENT_GOAL = "Help your side win: report what you saw, and judge what the others report"
+AGENT_BACKSTORY = (
+    "You have played many games like this one. You reply only in the JSON format "
+    "the turn asks for, and you write nothing outside it."
+)

@@ -85,9 +85,9 @@ def _check_strike(state: GameState, seat: str, here: str, target: object) -> Che
 def check_statement(
     state: GameState, board: Board, seat: str, reply: object
 ) -> Checked:
-    if not isinstance(reply, dict):
-        return None, "The reply must be an object with claims, suspect and speech."
-    claims = reply.get("claims", [])
+    if not isinstance(reply, dict) or "claims" not in reply:
+        return None, 'The reply needs a "claims" list, even an empty one.'
+    claims = reply["claims"]
     if not isinstance(claims, list):
         return None, "claims must be a list."
     if len(claims) > MAX_CLAIMS:

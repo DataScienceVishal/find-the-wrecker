@@ -1,6 +1,6 @@
 """Whole games, through the CrewAI Flow and without it.
 
-This is the only test file that imports CrewAI, through deadpan.main.
+This file and test_agents.py import CrewAI, through deadpan.main.
 """
 
 import random

@@ -130,6 +130,8 @@ STATEMENT_TABLE = [
         id="one claim",
     ),
     pytest.param({}, statement(), ok(statement()), id="say nothing"),
+    pytest.param({}, {"suspect": "Bram"}, rejected('"claims"'), id="no claims field"),
+    pytest.param({}, "It was Bram.", rejected('"claims"'), id="not an object"),
     pytest.param(
         {}, statement([{"tick": 4, "room": "Store", "saw": []}]),
         rejected("ticks 5 to 9"), id="a tick before the last meeting",

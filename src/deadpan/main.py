@@ -6,6 +6,7 @@ that the two agree.
 """
 
 import argparse
+from pathlib import Path
 from typing import Literal
 
 from crewai.flow import Flow, listen, router, start
@@ -14,7 +15,11 @@ from deadpan.game.board import Board, load_board
 from deadpan.game.rules import deal
 from deadpan.game.state import GameConfig, GameState
 from deadpan.game.table import render_game
+from deadpan.game.transcript import save_transcript
 from deadpan.game.turns import play_until_meeting, run_meeting
+from deadpan.llm.adapter import AzureProvider
+from deadpan.llm.bridge import AdapterLLM
+from deadpan.players.agent import AgentPlayer
 from deadpan.players.base import Player
 from deadpan.players.scripted import ScriptedPlayer
 
@@ -62,16 +67,59 @@ class DeadpanFlow(Flow[GameState]):
 
 
 def kickoff():
-    parser = argparse.ArgumentParser(
-        description="Play one game of Deadpan with scripted players."
-    )
+    parser = argparse.ArgumentParser(description="Play one game of Deadpan.")
     parser.add_argument("--seed", type=int, default=0)
-    seed = parser.parse_args().seed
+    parser.add_argument(
+        "--agents",
+        action="store_true",
+        help="LLM agents speak and vote in meetings. This calls Azure OpenAI and costs money.",
+    )
+    args = parser.parse_args()
     config = GameConfig()
     board = load_board(config.map_path)
-    players = {name: ScriptedPlayer(name, seed, board) for name in config.names}
+    walkers = {name: ScriptedPlayer(name, args.seed, board) for name in config.names}
+    if not args.agents:
+        flow = DeadpanFlow(board=board, players=walkers, suppress_flow_events=True)
+        flow.kickoff(inputs={"seed": args.seed})
+        return
+    play_with_agents(args.seed, board, walkers)
+
+
+def play_with_agents(seed: int, board: Board, walkers: dict[str, Player]) -> None:
+    provider = AzureProvider()
+    before = provider.ledger.project_total()
+    players = {
+        name: AgentPlayer(
+            name, walker, AdapterLLM(model=provider.settings.model, adapter=provider)
+        )
+        for name, walker in walkers.items()
+    }
     flow = DeadpanFlow(board=board, players=players, suppress_flow_events=True)
-    flow.kickoff(inputs={"seed": seed})
+    try:
+        flow.kickoff(inputs={"seed": seed})
+    finally:
+        # Saved even when the game stops part way, because the calls made so far
+        # have been paid for.
+        after = provider.ledger.project_total()
+        spent = {
+            "calls": after.calls - before.calls,
+            "prompt_tokens": after.prompt_tokens - before.prompt_tokens,
+            "completion_tokens": after.completion_tokens - before.completion_tokens,
+        }
+        if after.usd is not None:
+            spent["usd"] = round(after.usd - before.usd, 6)
+        path = save_transcript(
+            flow.state,
+            Path("transcripts"),
+            "agents",
+            {
+                "model": provider.settings.model,
+                "finished": flow.state.winner is not None,
+                "spend": spent,
+            },
+        )
+        print(f"Transcript: {path}")
+        print(f"This game: {spent}")
 
 
 def plot():
