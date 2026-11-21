@@ -112,7 +112,9 @@ def _known_out(state: GameState, phase: Phase) -> dict[str, str]:
 def _meeting_now(state: GameState, phase: Phase) -> Meeting | None:
     if phase == "act" or state.pending is None:
         return None
-    return state.pending.model_copy(update={"votes": []})
+    # Deep, because the meeting's statement list keeps growing after this
+    # view is built, and a shallow copy would grow with it.
+    return state.pending.model_copy(update={"votes": []}, deep=True)
 
 
 def render(view: View) -> str:

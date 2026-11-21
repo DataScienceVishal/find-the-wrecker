@@ -1,4 +1,6 @@
-from deadpan.game.board import parse_board
+from pathlib import Path
+
+from deadpan.game.board import load_board, parse_board
 from deadpan.game.state import GameState, JobProgress, Seat
 
 SMALL_MAP = {
@@ -70,3 +72,18 @@ def make_state(**changes) -> GameState:
     }
     fields.update(changes)
     return GameState(**fields)
+
+
+ISLAND = load_board(Path(__file__).parent.parent / "data" / "maps" / "island.json")
+
+
+class RecordingPlayer:
+    """Wraps another player and keeps every view it is shown."""
+
+    def __init__(self, inner):
+        self.inner = inner
+        self.views = []
+
+    def take_turn(self, view):
+        self.views.append(view)
+        return self.inner.take_turn(view)
