@@ -7,6 +7,7 @@ EXPECTED = {
     "CREWAI_DISABLE_TRACKING": "true",
     "CREWAI_TRACING_ENABLED": "false",
     "CREWAI_DISABLE_VERSION_CHECK": "true",
+    "PYTHON_DOTENV_DISABLED": "true",
 }
 
 

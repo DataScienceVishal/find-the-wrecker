@@ -8,7 +8,9 @@ that the two agree.
 import argparse
 from pathlib import Path
 from typing import Literal
+from urllib.parse import urlparse
 
+import openai
 from crewai.flow import Flow, listen, router, start
 
 from deadpan.game.board import Board, load_board
@@ -17,8 +19,9 @@ from deadpan.game.state import GameConfig, GameState
 from deadpan.game.table import render_game
 from deadpan.game.transcript import save_transcript
 from deadpan.game.turns import play_until_meeting, run_meeting
-from deadpan.llm.adapter import AzureProvider
+from deadpan.llm.adapter import AzureProvider, Settings
 from deadpan.llm.bridge import AdapterLLM
+from deadpan.llm.budget import BudgetExceeded
 from deadpan.players.agent import AgentPlayer
 from deadpan.players.base import Player
 from deadpan.players.scripted import ScriptedPlayer
@@ -82,11 +85,61 @@ def kickoff():
         flow = DeadpanFlow(board=board, players=walkers, suppress_flow_events=True)
         flow.kickoff(inputs={"seed": args.seed})
         return
-    play_with_agents(args.seed, board, walkers)
+    try:
+        provider = AzureProvider()
+    except RuntimeError as missing:
+        raise SystemExit(str(missing)) from None
+    play_with_agents(args.seed, board, walkers, provider, Path("transcripts"))
 
 
-def play_with_agents(seed: int, board: Board, walkers: dict[str, Player]) -> None:
-    provider = AzureProvider()
+# What a refused call usually means, by HTTP status, in the words a fix needs.
+AZURE_HINTS = {
+    400: (
+        "Azure rejected the request itself. A newer AZURE_OPENAI_API_VERSION, or "
+        "LLM_REASONING_EFFORT set to nothing, usually fixes it."
+    ),
+    401: "The key does not fit the endpoint. Check AZURE_OPENAI_API_KEY.",
+    404: (
+        "Azure has nothing at that address. AZURE_OPENAI_ENDPOINT should be only "
+        "https://<resource>.openai.azure.com, with nothing after .com. LLM_MODEL must "
+        "be the deployment's name in Azure, and the API version must be one the "
+        "resource supports."
+    ),
+    429: "Azure is limiting the rate of calls. Wait a minute, then run it again.",
+}
+
+
+def describe_endpoint(settings: Settings) -> str:
+    """Where a call goes, without the resource's own name or the key."""
+    parts = urlparse(settings.endpoint)
+    domain = parts.netloc.split(".", 1)[-1]
+    return (
+        f"a host ending .{domain}, path {parts.path or '/'!r}, deployment "
+        f"{settings.model!r}, API version {settings.api_version!r}"
+    )
+
+
+def explain_failure(error: Exception, settings: Settings) -> str:
+    if isinstance(error, BudgetExceeded):
+        return f"The spending cap stopped the game. {error}"
+    status = getattr(error, "status_code", None)
+    answered = f"{status or 'nothing'} ({type(error).__name__})"
+    lines = [
+        f"The game stopped: Azure answered {answered}.",
+        f"The call went to {describe_endpoint(settings)}.",
+    ]
+    if status in AZURE_HINTS:
+        lines.append(AZURE_HINTS[status])
+    return "\n".join(lines)
+
+
+def play_with_agents(
+    seed: int,
+    board: Board,
+    walkers: dict[str, Player],
+    provider: AzureProvider,
+    transcripts: Path,
+) -> GameState:
     before = provider.ledger.project_total()
     players = {
         name: AgentPlayer(
@@ -95,11 +148,12 @@ def play_with_agents(seed: int, board: Board, walkers: dict[str, Player]) -> Non
         for name, walker in walkers.items()
     }
     flow = DeadpanFlow(board=board, players=players, suppress_flow_events=True)
+    failure = None
     try:
         flow.kickoff(inputs={"seed": seed})
+    except (openai.APIError, BudgetExceeded) as error:
+        failure = error
     finally:
-        # Saved even when the game stops part way, because the calls made so far
-        # have been paid for.
         after = provider.ledger.project_total()
         spent = {
             "calls": after.calls - before.calls,
@@ -108,18 +162,35 @@ def play_with_agents(seed: int, board: Board, walkers: dict[str, Player]) -> Non
         }
         if after.usd is not None:
             spent["usd"] = round(after.usd - before.usd, 6)
-        path = save_transcript(
-            flow.state,
-            Path("transcripts"),
-            "agents",
-            {
-                "model": provider.settings.model,
-                "finished": flow.state.winner is not None,
-                "spend": spent,
-            },
-        )
-        print(f"Transcript: {path}")
+        finished = flow.state.winner is not None
+        # A game that made paid calls is kept even when it stopped part way.
+        # One that never got a reply has nothing worth keeping.
+        if spent["calls"] or finished:
+            path = save_transcript(
+                flow.state,
+                transcripts,
+                "agents",
+                {
+                    "model": provider.settings.model,
+                    "finished": finished,
+                    "spend": spent,
+                },
+            )
+            print(f"Transcript: {path}")
         print(f"This game: {spent}")
+    if failure is not None:
+        raise SystemExit(explain_failure(failure, provider.settings))
+    return flow.state
+
+
+def check_azure():
+    """`uv run --env-file .env check-azure`: where calls would go. It calls nothing."""
+    settings = Settings()
+    print(f"Calls would go to {describe_endpoint(settings)}.")
+    if settings.missing:
+        print(f"Not set: {', '.join(settings.missing)}.")
+    else:
+        print("The endpoint and the key are both set. The key is not shown.")
 
 
 def plot():

@@ -1,7 +1,10 @@
 """LLM seats, played against a stand-in for Azure. No test here makes an API call."""
 
+import json
 from functools import partial
 
+import httpx
+import openai
 import pytest
 from helpers import ISLAND, NAMES, SMALL_BOARD, make_state
 from stand_in import StandInProvider, empty_reply, in_order, plays_safe
@@ -10,8 +13,10 @@ from deadpan.game.referee import check_statement
 from deadpan.game.rules import resolve_tick, start_meeting
 from deadpan.game.turns import ask
 from deadpan.game.views import render, view_for
+from deadpan.llm.adapter import Settings
 from deadpan.llm.bridge import AdapterLLM
-from deadpan.main import DeadpanFlow
+from deadpan.llm.budget import SpendLedger
+from deadpan.main import DeadpanFlow, describe_endpoint, play_with_agents
 from deadpan.players.agent import AgentPlayer, parse_reply
 from deadpan.players.scripted import CannedPlayer, ScriptedPlayer
 
@@ -131,3 +136,69 @@ def test_a_whole_game_with_agent_seats_through_the_flow():
             assert messages[0].content.startswith(f"You are {name}, a player")
             if name != state.wrecker:
                 assert "the wrecker. You have taken out" not in messages[1].content
+
+
+class FakeAzure:
+    """Stands where AzureProvider would, settings and ledger included, but every
+    reply comes from the stand-in."""
+
+    def __init__(self, answer, ledger_path):
+        self.settings = Settings(
+            endpoint="https://my-resource.openai.azure.com/openai/v1/", api_key="test"
+        )
+        self.ledger = SpendLedger(path=ledger_path)
+        self.stand_in = StandInProvider(answer)
+
+    def complete(self, messages, **kwargs):
+        return self.stand_in.complete(messages, **kwargs)
+
+
+def refused(messages):
+    request = httpx.Request("POST", "https://example.invalid/chat/completions")
+    response = httpx.Response(404, request=request)
+    return openai.NotFoundError("Resource not found", response=response, body=None)
+
+
+def walkers(seed):
+    return {name: ScriptedPlayer(name, seed, ISLAND) for name in NAMES}
+
+
+def test_describing_the_endpoint_leaves_out_the_resource_name():
+    settings = Settings(
+        endpoint="https://my-resource.openai.azure.com/openai/v1/", api_key="test"
+    )
+    text = describe_endpoint(settings)
+    assert "a host ending .openai.azure.com" in text
+    assert "path '/openai/v1/'" in text
+    assert "my-resource" not in text
+
+
+def test_a_refused_call_stops_the_game_with_a_hint_and_no_transcript(tmp_path):
+    provider = FakeAzure(refused, tmp_path / "ledger.json")
+    with pytest.raises(SystemExit) as stopped:
+        play_with_agents(7, ISLAND, walkers(7), provider, tmp_path / "transcripts")
+    message = str(stopped.value)
+    assert "Azure answered 404 (NotFoundError)" in message
+    assert "nothing after .com" in message
+    assert not (tmp_path / "transcripts").exists()
+
+
+def test_a_finished_game_keeps_its_transcript(tmp_path):
+    provider = FakeAzure(plays_safe, tmp_path / "ledger.json")
+    state = play_with_agents(7, ISLAND, walkers(7), provider, tmp_path / "transcripts")
+    [saved] = (tmp_path / "transcripts").iterdir()
+    record = json.loads(saved.read_text())
+    assert record["finished"] is True
+    assert record["state"]["winner"] == state.winner
+
+
+def test_check_azure_shows_where_calls_go_and_never_the_key(monkeypatch, capsys):
+    from deadpan.main import check_azure
+
+    monkeypatch.setenv("AZURE_OPENAI_ENDPOINT", "https://my-resource.openai.azure.com/")
+    monkeypatch.setenv("AZURE_OPENAI_API_KEY", "secret-key-value")
+    check_azure()
+    printed = capsys.readouterr().out
+    assert "a host ending .openai.azure.com, path '/'" in printed
+    assert "secret-key-value" not in printed
+    assert "my-resource" not in printed
