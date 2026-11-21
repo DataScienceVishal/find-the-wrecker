@@ -100,10 +100,10 @@ AZURE_HINTS = {
     ),
     401: "The key does not fit the endpoint. Check AZURE_OPENAI_API_KEY.",
     404: (
-        "Azure has nothing at that address. AZURE_OPENAI_ENDPOINT should be only "
-        "https://<resource>.openai.azure.com, with nothing after .com. LLM_MODEL must "
-        "be the deployment's name in Azure, and the API version must be one the "
-        "resource supports."
+        "Azure has nothing at that address. AZURE_OPENAI_ENDPOINT should be "
+        "https://<resource>.openai.azure.com, either alone or followed by /openai/v1/ "
+        "for Azure's v1 API. LLM_MODEL must be the deployment's name in Azure, and "
+        "without /openai/v1/ the API version must be one the resource supports."
     ),
     429: "Azure is limiting the rate of calls. Wait a minute, then run it again.",
 }
@@ -113,9 +113,13 @@ def describe_endpoint(settings: Settings) -> str:
     """Where a call goes, without the resource's own name or the key."""
     parts = urlparse(settings.endpoint)
     domain = parts.netloc.split(".", 1)[-1]
+    if settings.uses_v1_api:
+        version = "Azure's v1 API, which needs no API version"
+    else:
+        version = f"API version {settings.api_version!r}"
     return (
         f"a host ending .{domain}, path {parts.path or '/'!r}, deployment "
-        f"{settings.model!r}, API version {settings.api_version!r}"
+        f"{settings.model!r}, {version}"
     )
 
 

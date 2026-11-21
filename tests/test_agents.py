@@ -170,6 +170,7 @@ def test_describing_the_endpoint_leaves_out_the_resource_name():
     text = describe_endpoint(settings)
     assert "a host ending .openai.azure.com" in text
     assert "path '/openai/v1/'" in text
+    assert "Azure's v1 API, which needs no API version" in text
     assert "my-resource" not in text
 
 
@@ -179,7 +180,7 @@ def test_a_refused_call_stops_the_game_with_a_hint_and_no_transcript(tmp_path):
         play_with_agents(7, ISLAND, walkers(7), provider, tmp_path / "transcripts")
     message = str(stopped.value)
     assert "Azure answered 404 (NotFoundError)" in message
-    assert "nothing after .com" in message
+    assert "followed by /openai/v1/" in message
     assert not (tmp_path / "transcripts").exists()
 
 

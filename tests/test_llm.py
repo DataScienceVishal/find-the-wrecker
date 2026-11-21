@@ -7,6 +7,7 @@ payload is checked before anything would be sent.
 import json
 
 import pytest
+from openai import AzureOpenAI, OpenAI
 from stand_in import StandInProvider, empty_reply, in_order
 
 from deadpan.llm.adapter import (
@@ -43,6 +44,22 @@ def test_an_older_deployment_gets_max_tokens_and_a_temperature(tmp_path):
     assert "max_completion_tokens" not in payload
     assert payload["max_tokens"] == Settings().max_output_tokens
     assert "temperature" in payload
+
+
+def test_a_v1_endpoint_uses_the_plain_openai_client(tmp_path):
+    settings = Settings(
+        endpoint="https://example.openai.azure.com/openai/v1/", api_key="test"
+    )
+    provider = AzureProvider(settings, SpendLedger(path=tmp_path / "ledger.json"))
+    assert type(provider._client) is OpenAI
+    assert (
+        str(provider._client.base_url) == "https://example.openai.azure.com/openai/v1/"
+    )
+
+
+def test_a_bare_endpoint_uses_the_azure_client(tmp_path):
+    provider = provider_for("gpt-5-mini", tmp_path / "ledger.json")
+    assert isinstance(provider._client, AzureOpenAI)
 
 
 def test_missing_settings_stop_before_any_call():

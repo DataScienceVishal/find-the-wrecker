@@ -15,6 +15,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass, field
 from typing import Protocol, runtime_checkable
+from urllib.parse import urlparse
 
 from deadpan.llm.budget import SpendLedger
 
@@ -124,6 +125,12 @@ class Settings:
         return self.model.lower().startswith(REASONING_PREFIXES)
 
     @property
+    def uses_v1_api(self) -> bool:
+        """True for an endpoint ending /openai/v1: Azure's newer API, which takes
+        the plain OpenAI client and needs no API version."""
+        return urlparse(self.endpoint).path.rstrip("/").endswith("/openai/v1")
+
+    @property
     def missing(self) -> list[str]:
         required = {
             "AZURE_OPENAI_ENDPOINT": self.endpoint,
@@ -145,18 +152,28 @@ class AzureProvider:
                 "Scripted games need no Azure; only --agents does."
             )
         self.ledger = ledger or SpendLedger()
-        from openai import AzureOpenAI
+        from openai import AzureOpenAI, OpenAI
 
         # openai's default wait is 600 s a try, three tries in all. 300 s halves
         # that, and stays long enough not to cut off a reply Azure is still writing
         # and would bill anyway.
-        self._client = AzureOpenAI(
-            azure_endpoint=self.settings.endpoint,
-            api_key=self.settings.api_key,
-            api_version=self.settings.api_version,
-            timeout=300.0,
-            max_retries=2,
-        )
+        if self.settings.uses_v1_api:
+            # AzureOpenAI would add its own /openai/deployments/... path after
+            # /openai/v1/, an address Azure answers with 404.
+            self._client = OpenAI(
+                base_url=self.settings.endpoint,
+                api_key=self.settings.api_key,
+                timeout=300.0,
+                max_retries=2,
+            )
+        else:
+            self._client = AzureOpenAI(
+                azure_endpoint=self.settings.endpoint,
+                api_key=self.settings.api_key,
+                api_version=self.settings.api_version,
+                timeout=300.0,
+                max_retries=2,
+            )
 
     def _payload(self, messages: list[Message], **kwargs) -> dict:
         s = self.settings
