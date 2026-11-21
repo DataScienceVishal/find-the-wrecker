@@ -18,6 +18,7 @@ class Board(BaseModel):
     rooms: dict[str, list[str]]
     jobs: list[Job]
 
+
 def parse_board(raw: dict) -> Board:
     board = Board.model_validate(raw)
 
@@ -35,16 +36,16 @@ def parse_board(raw: dict) -> Board:
     reached = {board.start}
     queue = deque([board.start])
 
-    reached = {board.start}          # 1
-    queue = deque([board.start])     # 2
-    while queue:                     # 3
-        room = queue.popleft()       # 4
-        for nxt in exits(board, room):   # 5
-            if nxt not in reached:       # 6
-                reached.add(nxt)         # 7
-                queue.append(nxt)        # 8
-    for room in board.rooms:             # 9
-        if room not in reached:          # 10
+    reached = {board.start}  # 1
+    queue = deque([board.start])  # 2
+    while queue:  # 3
+        room = queue.popleft()  # 4
+        for nxt in exits(board, room):  # 5
+            if nxt not in reached:  # 6
+                reached.add(nxt)  # 7
+                queue.append(nxt)  # 8
+    for room in board.rooms:  # 9
+        if room not in reached:  # 10
             raise ValueError(f"{room} cannot be reached from {board.start}.")
 
     seen = set()
@@ -56,21 +57,24 @@ def parse_board(raw: dict) -> Board:
         seen.add(job.id)
         if job.ticks not in (1, 2):
             raise ValueError(f"Job {job.id} needs 1 or 2 ticks, not {job.ticks}.")
-        
+
     return board
+
 
 def load_board(path):
     text = Path(path).read_text()
     return parse_board(json.loads(text))
 
+
 def exits(board, room):
     return sorted(board.rooms[room])
+
 
 def path(board, a, b):
     if a == b:
         return [a]
     queue = deque([a])
-    came_from = {a:None}
+    came_from = {a: None}
     while queue:
         room = queue.popleft()
         for nxt in exits(board, room):
@@ -84,4 +88,3 @@ def path(board, a, b):
                 return list(reversed(route))
             queue.append(nxt)
     raise ValueError(f"There is no route from {a} to {b}.")
-    
