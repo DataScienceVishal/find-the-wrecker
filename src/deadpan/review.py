@@ -5,6 +5,7 @@ Neither calls an LLM. Both work from a transcript alone.
 
 import argparse
 import json
+from collections import Counter
 from pathlib import Path
 
 from deadpan.game.board import Board, load_board
@@ -92,6 +93,41 @@ def _detail(check: ClaimCheck) -> str:
     return text
 
 
+class Tally:
+    """Claim verdicts and the knowable-lie counts, added up over one or more games."""
+
+    def __init__(self) -> None:
+        self.by_side = {"keepers": Counter(), "wrecker": Counter()}
+        self.meetings = self.knowable = self.voted = self.holding = 0
+
+    def add(self, state: GameState, checks: list[ClaimCheck]) -> None:
+        for side, counts in verdicts(checks).items():
+            self.by_side[side] += counts
+        self.meetings += len(state.meetings)
+        self.knowable += len(knowable_meetings(checks))
+        voted, holding = refuters_voting_for_the_wrecker(state, checks)
+        self.voted += voted
+        self.holding += holding
+
+    def lines(self) -> list[str]:
+        lines = []
+        for side in ("keepers", "wrecker"):
+            counts = ", ".join(
+                f"{n} {verdict}" for verdict, n in self.by_side[side].most_common()
+            )
+            lines.append(f"Claims by the {side}: {counts or 'none'}.")
+        lines.append(
+            "Meetings where a keeper's own sightings disproved a wrecker claim: "
+            f"{self.knowable} of {self.meetings}."
+        )
+        if self.holding:
+            lines.append(
+                "Keepers holding such a disproof who voted for the wrecker: "
+                f"{self.voted} of {self.holding}."
+            )
+        return lines
+
+
 def truth_text(state: GameState) -> str:
     checks = check_claims(state)
     lines = [f"Seed {state.seed}. The wrecker, marked *, is {state.wrecker}."]
@@ -102,31 +138,25 @@ def truth_text(state: GameState) -> str:
             lines.append(
                 f"  {seat:<6} tick {c.tick:<3} {c.room:<12} {c.verdict}{_detail(c)}"
             )
-    by_side = verdicts(checks)
-    lines.append("")
-    for side in ("keepers", "wrecker"):
-        counts = ", ".join(
-            f"{n} {verdict}" for verdict, n in by_side[side].most_common()
-        )
-        lines.append(f"Claims by the {side}: {counts or 'none'}.")
-    knowable = knowable_meetings(checks)
-    voted, holding = refuters_voting_for_the_wrecker(state, checks)
-    lines.append(
-        f"Meetings where a keeper's own sightings disproved a wrecker claim: "
-        f"{len(knowable)} of {len(state.meetings)}."
-    )
-    if holding:
-        lines.append(
-            f"Keepers holding such a disproof who voted for the wrecker: {voted} of {holding}."
-        )
-    return "\n".join(lines)
+    tally = Tally()
+    tally.add(state, checks)
+    return "\n".join([*lines, "", *tally.lines()])
+
+
+def totals_text(states: list[GameState]) -> str:
+    tally = Tally()
+    for state in states:
+        tally.add(state, check_claims(state))
+    return "\n".join([f"All {len(states)} games together:", *tally.lines()])
 
 
 def truth():
     parser = argparse.ArgumentParser(
-        description="Check every claim in a recorded game against what happened."
+        description="Check every claim in recorded games against what happened."
     )
-    parser.add_argument("transcript", type=Path)
+    parser.add_argument("transcripts", type=Path, nargs="+")
     args = parser.parse_args()
-    _, state = load_transcript(args.transcript)
-    print(truth_text(state))
+    states = [load_transcript(path)[1] for path in args.transcripts]
+    print("\n\n".join(truth_text(state) for state in states))
+    if len(states) > 1:
+        print("\n" + totals_text(states))

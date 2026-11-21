@@ -47,3 +47,18 @@ def test_a_transcript_from_before_turns_were_kept_still_replays():
     assert "10 calls, 7,372 tokens in, 4,152 out, 0.0101 USD" in text
     assert "Bram was sent ashore, and was a keeper." in text
     assert "saved before they were recorded" in text
+
+
+def test_totals_add_up_the_games(tmp_path):
+    from deadpan.game.truth import check_claims, verdicts
+    from deadpan.review import totals_text
+
+    _, first = saved_scripted_game(tmp_path)
+    _, second = saved_scripted_game(tmp_path)
+    states = [load_transcript(first)[1], load_transcript(second)[1]]
+    keeper_true = sum(verdicts(check_claims(s))["keepers"]["true"] for s in states)
+    meetings = sum(len(s.meetings) for s in states)
+    text = totals_text(states)
+    assert text.startswith("All 2 games together:")
+    assert f"Claims by the keepers: {keeper_true} true" in text
+    assert f"of {meetings}." in text
