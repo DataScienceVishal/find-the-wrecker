@@ -42,3 +42,98 @@ class Sighting(BaseModel):
     room: str
     others: list[str] = Field(default_factory=list)
     bodies: list[str] = Field(default_factory=list)
+
+
+class Claim(BaseModel):
+    tick: int
+    room: str
+    saw: list[str] = Field(default_factory=list)
+
+
+class Statement(BaseModel):
+    seat: str
+    round: int
+    claims: list[Claim] = Field(default_factory=list)
+    suspect: str | None = None
+    speech: str = ""
+    fallback: bool = False
+
+
+class Vote(BaseModel):
+    seat: str
+    choice: str
+    reason: str = ""
+    fallback: bool = False
+
+
+class Meeting(BaseModel):
+    number: int
+    tick: int
+    called_by: str
+    cause: Literal["body", "bell"]
+    body: str | None = None
+    body_room: str | None = None
+    announced_out: list[str] = Field(default_factory=list)
+    statements: list[Statement] = Field(default_factory=list)
+    votes: list[Vote] = Field(default_factory=list)
+    ejected: str | None = None
+
+
+class Violation(BaseModel):
+    seat: str
+    phase: Literal["act", "speak", "vote"]
+    tick: int
+    raw: str
+    reason: str
+    fell_back: bool = False
+
+
+class GameConfig(BaseModel):
+    names: list[str] = Field(
+        default_factory=lambda: ["Ada", "Bram", "Cleo", "Dev", "Esme", "Finn"]
+    )
+    jobs_per_keeper: int = 3
+    first_strike: int = 3
+    cooldown: int = 4
+    dawn: int = 40
+    discussion_rounds: int = 1
+    map_path: str = "data/maps/island.json"
+
+
+class GameState(BaseModel):
+    seed: int = 0
+    config: GameConfig = Field(default_factory=GameConfig)
+    seats: list[Seat] = Field(default_factory=list)
+    wrecker: str = ""
+    jobs: dict[str, list[JobProgress]] = Field(default_factory=dict)
+    cover: list[str] = Field(default_factory=list)
+    # Ticks already played: an action chosen now happens in tick + 1.
+    tick: int = 0
+    positions: dict[str, str] = Field(default_factory=dict)
+    # The truth, including players whose bodies nobody has found yet,
+    # so a player's view must never be built from it directly.
+    out: dict[str, Literal["taken", "ejected"]] = Field(default_factory=dict)
+    bodies: dict[str, list[str]] = Field(default_factory=dict)
+    # The first tick in which the wrecker may strike.
+    ready_at: int = 0
+    bells_rung: list[str] = Field(default_factory=list)
+    trail: list[TrailEntry] = Field(default_factory=list)
+    strikes: list[Strike] = Field(default_factory=list)
+    sightings: list[Sighting] = Field(default_factory=list)
+    meetings: list[Meeting] = Field(default_factory=list)
+    violations: list[Violation] = Field(default_factory=list)
+    pending: Meeting | None = None
+    winner: Literal["keepers", "wrecker"] | None = None
+    reason: Literal["", "sent ashore", "jobs", "dawn", "parity"] = ""
+
+    def still_in(self) -> list[str]:
+        return [seat.name for seat in self.seats if seat.name not in self.out]
+
+    def role_of(self, name: str) -> str:
+        for seat in self.seats:
+            if seat.name == name:
+                return seat.role
+        raise ValueError(f"{name} is not a player in this game.")
+
+    def last_meeting_tick(self) -> int:
+        return self.meetings[-1].tick if self.meetings else 0
