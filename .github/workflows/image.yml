@@ -10,7 +10,7 @@
 # Each action is pinned to a commit, with its version beside it. This job can
 # push the image that runs with the Azure key, so a tag moved upstream must
 # not change what runs here.
-name: Server image
+name: Tests and server image
 
 on:
   push:
