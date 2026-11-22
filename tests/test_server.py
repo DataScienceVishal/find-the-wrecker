@@ -20,6 +20,7 @@ from deadpan.server.app import (
     count_streaming,
     create_app,
     prepare_data_dir,
+    serve,
 )
 from deadpan.server.broadcast import NO_WAIT, Broadcast
 from deadpan.server.guards import DailyBook, StreamLimits
@@ -242,17 +243,20 @@ def test_settings_come_from_the_environment(monkeypatch):
 
 
 @pytest.mark.parametrize(
-    ("name", "value"),
+    ("name", "value", "read"),
     [
-        ("DEADPAN_PLAYERS", "robots"),
-        ("LIVE_GAMES_ENABLED", "maybe"),
-        ("LIVE_GAMES_PER_DAY", "ten"),
+        ("DEADPAN_PLAYERS", "robots", ServerSettings.from_env),
+        ("LIVE_GAMES_ENABLED", "maybe", ServerSettings.from_env),
+        ("LIVE_GAMES_PER_DAY", "ten", ServerSettings.from_env),
+        # serve() reads PORT for uvicorn, before there is any app, and fails
+        # while it builds its argument parser.
+        ("PORT", "ten", serve),
     ],
 )
-def test_a_bad_setting_stops_the_server_with_its_name(monkeypatch, name, value):
+def test_a_bad_setting_stops_the_server_with_its_name(monkeypatch, name, value, read):
     monkeypatch.setenv(name, value)
     with pytest.raises(ValueError, match=name):
-        ServerSettings.from_env()
+        read()
 
 
 def test_without_the_share_the_server_uses_a_temporary_folder(tmp_path, caplog):

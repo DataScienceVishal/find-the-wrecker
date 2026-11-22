@@ -335,7 +335,7 @@ def serve() -> None:
     """`uv run serve`: the live server, on 127.0.0.1:8000 unless told otherwise."""
     parser = argparse.ArgumentParser(description="Run the Find the Wrecker server.")
     parser.add_argument("--host", default="127.0.0.1")
-    parser.add_argument("--port", type=int, default=int(os.getenv("PORT", "8000")))
+    parser.add_argument("--port", type=int, default=env_number("PORT", int, 8000))
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO)
     uvicorn.run(
