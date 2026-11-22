@@ -1,9 +1,9 @@
-# Builds the live server's image and publishes it to GHCR, the way the twin's
-# backend image is built.
+# Builds the live server's image and publishes it to GHCR, the way the backend
+# image of the AI Digital Twin (ai-professional-twin) is built.
 #
 # Azure's own build service (ACR Tasks) is not permitted on the student
 # subscription, so the image is built here, on GitHub's x64 runners, which is
-# what Container Apps runs. This workflow only publishes the image. Rolling it
+# what Container Apps runs. This workflow stops at publishing the image. Rolling it
 # out is a manual `az containerapp update`, which keeps Azure credentials out
 # of GitHub.
 #
@@ -36,6 +36,10 @@ jobs:
 
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        # By default checkout leaves the job's token, which may push packages,
+        # in .git/config while the tests import every locked package.
+        with:
+          persist-credentials: false
 
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
         with:
@@ -73,8 +77,8 @@ jobs:
           tags: |
             ${{ steps.image.outputs.name }}:latest
             ${{ steps.image.outputs.name }}:${{ github.sha }}
-          # The dependencies only change when uv.lock does, and crewai is pinned
-          # at 1.15.37, so most builds reuse that layer.
+          # The dependency layer is rebuilt only when pyproject.toml or uv.lock
+          # changes, so most builds reuse it.
           cache-from: type=gha
           cache-to: type=gha,mode=max
 

@@ -1,9 +1,11 @@
-# Secrets must never reach the image. GitHub Actions builds from a clean
-# checkout, where .env does not exist, but a local `docker build .` would send
-# it in the build context, and the key would end up in a registry layer.
+# GitHub Actions builds from a clean checkout, where .env does not exist, but a
+# local `docker build .` would send it in the build context, and the key would
+# end up in a registry layer. app.yaml is the README's deploy file, which holds
+# the endpoint and the subscription's ids.
 .env
 .env.*
 !.env.example
+app.yaml
 
 # Not needed at runtime: build and test artefacts (the image installs with
 # `uv sync --no-dev`), git history and notes. transcripts/ and data/ stay: the

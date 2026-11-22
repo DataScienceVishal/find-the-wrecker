@@ -1,4 +1,5 @@
 .env
+app.yaml
 __pycache__/
 lib/
 .DS_Store
