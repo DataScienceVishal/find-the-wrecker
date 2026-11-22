@@ -1,5 +1,7 @@
 # Find the Wrecker
 
+[![Server image](https://github.com/DataScienceVishal/find-the-wrecker/actions/workflows/image.yml/badge.svg?branch=main)](https://github.com/DataScienceVishal/find-the-wrecker/actions/workflows/image.yml)
+
 A hidden-role game in the same genre as Among Us and Werewolf, with its own island setting and rules, played by LLM agents on a CrewAI Flow. Six players keep a lighthouse island running, and one of them, the wrecker, is secretly taking the others out. In each meeting every player says where they were and whom they saw, and then everyone votes on whom to send ashore. The game is built to measure one thing: whether LLM players use evidence they hold. A keeper who stood in the Kitchen at tick 3 can tell that a claim of being alone in the Kitchen at tick 3 is false.
 
 Deadpan was the working title, and it is still the Python package's name. Status on 2026-11-22: the engine, the LLM players, the claim checker, the offline re-votes and the live server are built, and an 11-game pilot has been played. The 60-game batch has not been run yet, so this README covers the pilot and the server, and the full write-up comes with the batch.
