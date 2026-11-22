@@ -79,5 +79,5 @@ def test_the_pilot_numbers_stay_put():
             games += 1
             results.extend(meeting_results(record, state))
     text = evaluate_text(results, games)
-    assert "Meetings re-voted: 12 from 10 games; 8 knowable, 4 not." in text
-    assert "LLM 8 of 12, detective 11 of 12" in text
+    assert "Meetings re-voted: 12 from 10 games; 5 knowable, 7 not." in text
+    assert "LLM 6 of 9, detective 9 of 9" in text

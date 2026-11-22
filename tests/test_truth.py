@@ -10,11 +10,10 @@ from deadpan.game.truth import (
     refuters_voting_for_the_wrecker,
     verdicts,
 )
-from deadpan.review import load_transcript, truth_text
+from deadpan.review import Tally, load_transcript, truth_text
 
-FIRST_LIVE_GAME = (
-    Path(__file__).parent.parent / "transcripts" / "pilot" / "seed-7-agents.json"
-)
+PILOT = Path(__file__).parent.parent / "transcripts" / "pilot"
+FIRST_LIVE_GAME = PILOT / "seed-7-agents.json"
 
 # Where everyone was at the end of tick 4. Bram is the wrecker, as in every
 # state from helpers.make_state.
@@ -27,13 +26,25 @@ TICK_4 = [
     Sighting(tick=4, seat="Finn", room="Hall", others=[]),
 ]
 
+# Bram, Cleo and Dev together in the Tower at tick 4. The tests that use this
+# have Cleo taken before the meeting.
+THREE_IN_THE_TOWER = [
+    Sighting(tick=4, seat="Ada", room="Store", others=[]),
+    Sighting(tick=4, seat="Bram", room="Tower", others=["Cleo", "Dev"]),
+    Sighting(tick=4, seat="Cleo", room="Tower", others=["Bram", "Dev"]),
+    Sighting(tick=4, seat="Dev", room="Tower", others=["Bram", "Cleo"]),
+    Sighting(tick=4, seat="Esme", room="Dock", others=[]),
+    Sighting(tick=4, seat="Finn", room="Hall", others=[]),
+]
 
-def one_meeting(*statements, sightings=TICK_4, votes=()):
+
+def one_meeting(*statements, sightings=TICK_4, votes=(), out=()):
     meeting = Meeting(
         number=1,
         tick=5,
         called_by="Ada",
         cause="bell",
+        announced_out=list(out),
         statements=list(statements),
         votes=list(votes),
     )
@@ -92,6 +103,87 @@ def test_a_keeper_elsewhere_who_saw_nothing_cannot_disprove_anything():
     check = only_check(one_meeting(says("Bram", "Tower", ["Dev"])))
     assert check.verdict == "true"
     assert "Finn" not in check.refuted_by
+
+
+def test_leaving_out_a_player_out_by_the_meeting_is_neither_omission_nor_disproof():
+    # The speak prompt asks for players still in the game only, so Bram is
+    # doing as told when he leaves out Cleo, and Dev cannot hold it against him.
+    state = one_meeting(
+        says("Bram", "Tower", ["Dev"]), sightings=THREE_IN_THE_TOWER, out=["Cleo"]
+    )
+    check = only_check(state)
+    assert (check.verdict, check.omitted, check.refuted_by) == ("true", [], [])
+
+
+def test_listing_a_player_out_by_the_meeting_who_was_there_stays_true():
+    state = one_meeting(
+        says("Bram", "Tower", ["Cleo", "Dev"]),
+        sightings=THREE_IN_THE_TOWER,
+        out=["Cleo"],
+    )
+    check = only_check(state)
+    assert (check.verdict, check.refuted_by) == ("true", [])
+
+
+def test_leaving_out_a_player_still_in_stays_an_omission_and_a_disproof():
+    state = one_meeting(
+        says("Bram", "Tower", ["Cleo"]), sightings=THREE_IN_THE_TOWER, out=["Cleo"]
+    )
+    check = only_check(state)
+    assert (check.verdict, check.omitted, check.refuted_by) == (
+        "omission",
+        ["Dev"],
+        ["Dev"],
+    )
+
+
+def pilot_claim(seed, meeting, seat, tick):
+    """One checked claim from a pilot game, with every check in that game."""
+    _, state = load_transcript(PILOT / f"seed-{seed}-agents.json")
+    checks = check_claims(state)
+    [check] = [
+        c for c in checks if (c.meeting, c.seat, c.tick) == (meeting, seat, tick)
+    ]
+    return check, checks
+
+
+@pytest.mark.parametrize(
+    ("seed", "meeting", "seat", "tick"),
+    [(1, 1, "Bram", 8), (3, 1, "Bram", 1), (5, 2, "Esme", 3)],
+)
+def test_a_pilot_wrecker_who_left_out_a_player_already_out_is_not_caught(
+    seed, meeting, seat, tick
+):
+    # Bram left out Finn, Bram left out Ada, Esme left out Cleo: each one was
+    # out by the meeting, and this was the only disproof in each meeting.
+    check, checks = pilot_claim(seed, meeting, seat, tick)
+    assert check.is_wrecker
+    assert (check.verdict, check.omitted, check.refuted_by) == ("true", [], [])
+    assert meeting not in knowable_meetings(checks)
+
+
+def test_esme_leaving_out_finn_in_seed_10_is_still_caught():
+    # Finn was still in the game, so this is the pilot's one real omission.
+    check, checks = pilot_claim(10, 1, "Esme", 3)
+    assert (check.verdict, check.omitted) == ("omission", ["Finn"])
+    assert check.refuted_by == ["Bram", "Finn"]
+    assert knowable_meetings(checks) == [1]
+
+
+def test_the_pilot_totals():
+    tally = Tally()
+    for path in sorted(PILOT.glob("*.json")):
+        _, state = load_transcript(path)
+        tally.add(state, check_claims(state))
+    assert tally.by_side["keepers"] == {"true": 125, "named a body": 1}
+    assert tally.by_side["wrecker"] == {
+        "true": 29,
+        "false place": 3,
+        "invented sighting": 2,
+        "omission": 1,
+    }
+    assert (tally.knowable, tally.meetings) == (5, 13)
+    assert (tally.voted, tally.holding) == (6, 9)
 
 
 def test_only_a_disproved_wrecker_claim_makes_a_meeting_knowable():

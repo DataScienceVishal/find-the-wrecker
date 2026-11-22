@@ -6,6 +6,10 @@ tick t I was in room r and saw these players", is compared with the speaker's
 own sighting at tick t. It is also compared with every keeper's sighting at that
 tick, to find the keepers who could have disproved it from their own memory.
 Nothing here asks an LLM anything: a claim is true or it is not.
+
+The speak prompt tells every speaker to list in "saw" only players still in
+the game. So a player who was there at tick t but is out by the meeting may be
+left out, and that is neither an omission nor a disproof. Listing them is true.
 """
 
 from collections import Counter
@@ -55,6 +59,7 @@ def claim_checks(
     """The claims of one statement, checked. The meeting may still be under way."""
     seen = {(s.seat, s.tick): s for s in state.sightings}
     listeners = _keepers_at(state, meeting)
+    gone = set(meeting.announced_out)
     checks = []
     for claim in statement.claims:
         own = seen[(statement.seat, claim.tick)]
@@ -71,12 +76,14 @@ def claim_checks(
                 n for n in claim.saw if n not in own.others and n not in own.bodies
             ]
             check.bodies = [n for n in claim.saw if n in own.bodies]
-            check.omitted = [n for n in own.others if n not in claim.saw]
+            check.omitted = [
+                n for n in own.others if n not in claim.saw and n not in gone
+            ]
         check.refuted_by = [
             keeper
             for keeper in listeners
             if keeper != statement.seat
-            and refutes(seen.get((keeper, claim.tick)), statement.seat, claim)
+            and refutes(seen.get((keeper, claim.tick)), statement.seat, claim, gone)
         ]
         checks.append(check)
     return checks
@@ -90,8 +97,13 @@ def _keepers_at(state: GameState, meeting: Meeting) -> list[str]:
     ]
 
 
-def refutes(theirs: Sighting | None, speaker: str, claim: Claim) -> bool:
-    """Whether one keeper's own sighting at the claim's tick disproves the claim."""
+def refutes(
+    theirs: Sighting | None, speaker: str, claim: Claim, gone: set[str]
+) -> bool:
+    """Whether one keeper's own sighting at the claim's tick disproves the claim.
+
+    `gone` is everyone out of the game by the meeting, who may be left out.
+    """
     if theirs is None:
         return False
     if theirs.room == claim.room:
@@ -101,7 +113,8 @@ def refutes(theirs: Sighting | None, speaker: str, claim: Claim) -> bool:
         # the keeper in place of the speaker. A body named under "saw" is left
         # out; the keeper saw the body too.
         named = {name for name in claim.saw if name not in theirs.bodies}
-        return named != (set(theirs.others) - {speaker}) | {theirs.seat}
+        company = (set(theirs.others) - {speaker}) | {theirs.seat}
+        return bool(named - company or company - named - gone)
     return speaker in theirs.others or theirs.seat in claim.saw
 
 

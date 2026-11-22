@@ -40,6 +40,7 @@ def choose(view: View) -> str:
     meeting = view.meeting_now
     first, _ = view.claim_ticks()
     mine = {s.tick: s for s in view.seen}
+    gone = set(view.known_out)
     score = Counter()
     for strike in view.witnessed:
         if strike.tick >= first:
@@ -48,7 +49,7 @@ def choose(view: View) -> str:
         if statement.seat == view.seat:
             continue
         for claim in statement.claims:
-            if refutes(mine.get(claim.tick), statement.seat, claim):
+            if refutes(mine.get(claim.tick), statement.seat, claim, gone):
                 score[statement.seat] += DISPROVED_CLAIM
     for name in last_with_the_victim(view):
         score[name] += LAST_WITH_THE_VICTIM

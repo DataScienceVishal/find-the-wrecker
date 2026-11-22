@@ -40,6 +40,25 @@ def test_it_votes_for_a_player_its_own_sightings_disprove():
     assert vote == "Bram"
 
 
+def test_it_does_not_count_leaving_out_a_player_already_out():
+    # Ada saw Bram and Cleo with her in the Store. Cleo was taken before the
+    # meeting, and the speak prompt asks for players still in the game.
+    vote = ada_votes(
+        statements=[claims("Bram", Claim(tick=4, room="Store", saw=["Ada"]))],
+        sightings=[Sighting(tick=4, seat="Ada", room="Store", others=["Bram", "Cleo"])],
+        out=["Cleo"],
+    )
+    assert vote == "skip"
+
+
+def test_it_counts_leaving_out_a_player_still_in():
+    vote = ada_votes(
+        statements=[claims("Bram", Claim(tick=4, room="Store", saw=["Ada"]))],
+        sightings=[Sighting(tick=4, seat="Ada", room="Store", others=["Bram", "Dev"])],
+    )
+    assert vote == "Bram"
+
+
 def test_it_skips_with_no_evidence():
     vote = ada_votes(statements=[claims("Bram", Claim(tick=4, room="Store"))])
     assert vote == "skip"

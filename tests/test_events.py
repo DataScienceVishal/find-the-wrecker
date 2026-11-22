@@ -111,6 +111,30 @@ def test_an_omission_names_who_was_left_out():
     )
 
 
+def test_a_player_taken_before_the_meeting_may_be_left_out():
+    # Everyone waits in Hall in tick 1, and Bram takes Ada there in tick 2,
+    # in front of everyone. Cleo's tick 1 claim leaves Ada out, as the speak
+    # prompt asks, so viewers see it marked true.
+    state = make_state()
+    waits = {name: {"do": "wait"} for name in NAMES}
+    resolve_tick(state, SMALL_BOARD, waits)
+    resolve_tick(
+        state, SMALL_BOARD, dict(waits, Bram={"do": "eliminate", "target": "Ada"})
+    )
+    start_meeting(state)
+    assert state.pending.announced_out == ["Ada"]
+    still_in = ["Bram", "Dev", "Esme", "Finn"]
+    statement = Statement(
+        seat="Cleo", round=1, claims=[Claim(tick=1, room="Hall", saw=still_in)]
+    )
+    [claim] = statement_event(state, statement)["claims"]
+    assert (claim["verdict"], claim["left_out"], claim["refuted_by"]) == (
+        "true",
+        [],
+        [],
+    )
+
+
 def test_the_result_shows_every_vote_and_the_count():
     meeting = Meeting(
         number=1,
