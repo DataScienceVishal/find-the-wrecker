@@ -1,7 +1,8 @@
 """The guards on live games, and the pool of recorded games shown instead.
 
 The guards are checked in the order blocked() lists them, which is the order
-the README gives, and the first that refuses gives the reason. `/status` shows that reason in full; viewers get a shorter notice.
+the README gives, and the first that refuses gives the reason. `/status` shows
+that reason in full; viewers get a shorter notice.
 """
 
 import logging
@@ -16,7 +17,7 @@ from deadpan.game.board import Board
 from deadpan.game.rules import deal
 from deadpan.game.state import GameConfig, GameState
 from deadpan.game.turns import Observer
-from deadpan.llm.adapter import AzureProvider
+from deadpan.llm.adapter import AzureProvider, LedgerUnwritable
 from deadpan.llm.budget import BudgetExceeded, SpendLedger
 from deadpan.main import DeadpanFlow, explain_failure, play_agent_game
 from deadpan.players.recorded import play_again, replays_exactly
@@ -37,6 +38,10 @@ NO_PRICES = (
 NO_SHARE = "the spend ledger is not on persistent storage"
 SPENT = "the spend ceiling is reached"
 NO_LEDGER = "the spend ledger cannot be read"
+UNWRITABLE = (
+    "the spend ledger could not book a call, so live games stay off until the "
+    "server restarts"
+)
 
 # A game stopped by a failed call has still taken one of the day's live games,
 # so with no wait a broken endpoint would use the whole day up in minutes.
@@ -61,6 +66,7 @@ NOTICES = {
 
 AZURE_FAILED = "The live game stopped early: a call to Azure failed."
 BUDGET_SPENT = "The live game stopped: live games have used their budget."
+LEDGER_FAILED = "The live game stopped: the spend ledger could not be written."
 
 
 class GameStopped(Exception):
@@ -179,6 +185,7 @@ class Programme:
         self.rng = rng
         self.clock = clock
         self._azure_failed_at: float | None = None
+        self._ledger_failed = False
 
     def blocked(self) -> str | None:
         """Why a live game may not start now, or None when one may."""
@@ -194,6 +201,12 @@ class Programme:
             return NO_SHARE
         if self.book.games_left() == 0:
             return USED_UP
+        # The adapter refuses every call once the ledger has failed to book one,
+        # and a ledger that reads fine passes check() below, so without this a
+        # live game would start and stop at its first ask, each one using up
+        # one of the day's games.
+        if self._ledger_failed:
+            return UNWRITABLE
         try:
             self.ledger.check()
         except BudgetExceeded:
@@ -285,6 +298,14 @@ class Programme:
             )
             if game.transcript is not None:
                 self.pool.add(game.transcript)
+            # Before the BudgetExceeded branch, since LedgerUnwritable is one.
+            if isinstance(game.failure, LedgerUnwritable):
+                self._ledger_failed = True
+                log.warning(
+                    "%s\nNo live game starts until the server restarts.",
+                    game.failure,
+                )
+                raise GameStopped(LEDGER_FAILED) from game.failure
             if isinstance(game.failure, BudgetExceeded):
                 log.warning("A live game stopped at the ceiling: %s", game.failure)
                 raise GameStopped(BUDGET_SPENT) from game.failure

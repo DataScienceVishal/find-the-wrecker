@@ -9,6 +9,7 @@ from helpers import ISLAND
 from stand_in import FakeAzure, plays_safe, refused
 
 from deadpan.game.turns import SILENT
+from deadpan.llm.adapter import LedgerUnwritable
 from deadpan.llm.budget import BudgetExceeded, SpendLedger
 from deadpan.server.games import (
     COOL_DOWN_SECONDS,
@@ -19,6 +20,7 @@ from deadpan.server.games import (
     NO_RECORDINGS_NOTICE,
     PAUSED_NOTICE,
     SPENT_NOTICE,
+    UNWRITABLE,
     USED_UP_NOTICE,
     GameStopped,
     Programme,
@@ -150,6 +152,14 @@ def test_with_no_recordings_a_blocked_server_plays_scripted_with_a_notice(tmp_pa
             # A budget stop is the SPENT guard's to catch. This stand-in raises
             # without booking anything, so here that guard has nothing to refuse.
             None,
+        ),
+        (
+            # The ledger read fine but could not be written. The adapter refuses
+            # every later call, so a live game started after this would stop at
+            # its first ask and only use up one of the day's games.
+            lambda messages: LedgerUnwritable("the spend ledger could not book it"),
+            "could not be written",
+            UNWRITABLE,
         ),
     ],
 )
