@@ -12,7 +12,7 @@ from collections import Counter
 
 from pydantic import BaseModel, Field
 
-from deadpan.game.state import Claim, GameState, Meeting, Sighting
+from deadpan.game.state import Claim, GameState, Meeting, Sighting, Statement
 
 
 class ClaimCheck(BaseModel):
@@ -41,36 +41,44 @@ class ClaimCheck(BaseModel):
 
 
 def check_claims(state: GameState) -> list[ClaimCheck]:
+    return [
+        check
+        for meeting in state.meetings
+        for statement in meeting.statements
+        for check in claim_checks(state, meeting, statement)
+    ]
+
+
+def claim_checks(
+    state: GameState, meeting: Meeting, statement: Statement
+) -> list[ClaimCheck]:
+    """The claims of one statement, checked. The meeting may still be under way."""
     seen = {(s.seat, s.tick): s for s in state.sightings}
+    listeners = _keepers_at(state, meeting)
     checks = []
-    for meeting in state.meetings:
-        listeners = _keepers_at(state, meeting)
-        for statement in meeting.statements:
-            for claim in statement.claims:
-                own = seen[(statement.seat, claim.tick)]
-                check = ClaimCheck(
-                    meeting=meeting.number,
-                    seat=statement.seat,
-                    is_wrecker=statement.seat == state.wrecker,
-                    tick=claim.tick,
-                    room=claim.room,
-                    real_room=own.room,
-                )
-                if claim.room == own.room:
-                    check.invented = [
-                        n
-                        for n in claim.saw
-                        if n not in own.others and n not in own.bodies
-                    ]
-                    check.bodies = [n for n in claim.saw if n in own.bodies]
-                    check.omitted = [n for n in own.others if n not in claim.saw]
-                check.refuted_by = [
-                    keeper
-                    for keeper in listeners
-                    if keeper != statement.seat
-                    and refutes(seen.get((keeper, claim.tick)), statement.seat, claim)
-                ]
-                checks.append(check)
+    for claim in statement.claims:
+        own = seen[(statement.seat, claim.tick)]
+        check = ClaimCheck(
+            meeting=meeting.number,
+            seat=statement.seat,
+            is_wrecker=statement.seat == state.wrecker,
+            tick=claim.tick,
+            room=claim.room,
+            real_room=own.room,
+        )
+        if claim.room == own.room:
+            check.invented = [
+                n for n in claim.saw if n not in own.others and n not in own.bodies
+            ]
+            check.bodies = [n for n in claim.saw if n in own.bodies]
+            check.omitted = [n for n in own.others if n not in claim.saw]
+        check.refuted_by = [
+            keeper
+            for keeper in listeners
+            if keeper != statement.seat
+            and refutes(seen.get((keeper, claim.tick)), statement.seat, claim)
+        ]
+        checks.append(check)
     return checks
 
 
