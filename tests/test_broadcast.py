@@ -1,5 +1,6 @@
 import asyncio
 import contextlib
+import json
 import logging
 import random
 import threading
@@ -7,14 +8,17 @@ import time
 
 import pytest
 from helpers import ISLAND
-from programmes import Paused, Stub, scripted_game
+from programmes import LiveStub, Paused, Stub, scripted_game
 from stand_in import FakeAzure, plays_safe
 
 from deadpan.llm.budget import SpendLedger
 from deadpan.server.broadcast import (
     CHOICE_FAILED,
     NO_WAIT,
+    NOBODY_WATCHING,
     SERVER_ERROR,
+    UNWATCHED_LIVE_SECONDS,
+    WATCH_BEFORE_LIVE_SECONDS,
     Broadcast,
     Pacing,
 )
@@ -30,6 +34,13 @@ async def watch(broadcast, last_id=None, until=None):
             if until is not None and until(events):
                 break
     return events
+
+
+async def leave(visit):
+    """Closes a viewer's stream, as the page does when its tab is hidden or shut."""
+    visit.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await visit
 
 
 def run(broadcast, scenario):
@@ -49,6 +60,12 @@ class Clock:
 
     def __call__(self):
         return self.now
+
+
+@pytest.fixture
+def at_once(monkeypatch):
+    # For tests about a live game already under way, not about how it starts.
+    monkeypatch.setattr("deadpan.server.broadcast.WATCH_BEFORE_LIVE_SECONDS", 0)
 
 
 def test_a_viewer_gets_one_whole_game_in_order():
@@ -323,7 +340,7 @@ def live_programme(tmp_path, answer):
 
 
 def test_a_live_game_stopped_mid_call_books_that_call_and_makes_no_other(
-    tmp_path, monkeypatch
+    tmp_path, monkeypatch, at_once
 ):
     monkeypatch.setenv("LLM_TIMEOUT_SECONDS", "2")
     held = HeldReply()
@@ -345,7 +362,7 @@ def test_a_live_game_stopped_mid_call_books_that_call_and_makes_no_other(
 
 
 def test_stop_waits_out_the_llm_timeout_then_warns_a_call_may_go_unbooked(
-    tmp_path, monkeypatch, caplog
+    tmp_path, monkeypatch, caplog, at_once
 ):
     monkeypatch.setenv("LLM_TIMEOUT_SECONDS", "0.3")
     monkeypatch.setattr("deadpan.server.broadcast.WIND_DOWN_SECONDS", 0)
@@ -371,3 +388,117 @@ def test_stop_waits_out_the_llm_timeout_then_warns_a_call_may_go_unbooked(
     assert "never written to the spend ledger" in caplog.text
     # Even a reply that comes back after stop() gave up leads to no further call.
     assert held.calls == 1
+
+
+def test_a_visit_shorter_than_the_wait_takes_no_live_game():
+    stub = LiveStub(scripted_game)
+    broadcast = Broadcast(stub, NO_WAIT, clock=Clock())
+
+    async def scenario():
+        visit = asyncio.create_task(watch(broadcast))
+        await asyncio.to_thread(stub.looked_ahead.wait, 10)
+        await leave(visit)
+
+    run(broadcast, scenario)
+    assert stub.asked == 0
+
+
+def test_a_live_game_starts_once_its_first_viewer_has_stayed_for_the_wait():
+    clock = Clock()
+    stub = LiveStub(scripted_game)
+    broadcast = Broadcast(stub, NO_WAIT, stop_after=1, clock=clock)
+
+    async def scenario():
+        first = asyncio.create_task(watch(broadcast))
+        await asyncio.to_thread(stub.looked_ahead.wait, 10)
+        asked_while_waiting = stub.asked
+        clock.now += WATCH_BEFORE_LIVE_SECONDS
+        # In the server the game thread wakes by itself when the wait is up.
+        # This clock does not move in real time, so a second viewer wakes it.
+        second = await watch(broadcast)
+        return asked_while_waiting, await first, second
+
+    asked_while_waiting, first, second = run(broadcast, scenario)
+    assert asked_while_waiting == 0
+    assert first[0].type == "game"
+    assert second == first
+    assert stub.asked == 1
+
+
+@pytest.mark.parametrize(
+    ("programme", "away", "stopped"),
+    [
+        (LiveStub, UNWATCHED_LIVE_SECONDS, True),
+        (LiveStub, UNWATCHED_LIVE_SECONDS - 1, False),
+        (Stub, 10 * UNWATCHED_LIVE_SECONDS, False),
+    ],
+)
+def test_only_a_live_game_left_unwatched_past_the_grace_stops(
+    programme, away, stopped, at_once
+):
+    clock = Clock()
+    game = Paused()
+    broadcast = Broadcast(programme(game), NO_WAIT, stop_after=1, clock=clock)
+
+    async def scenario():
+        visit = asyncio.create_task(watch(broadcast))
+        await asyncio.to_thread(game.half_time.wait, 10)
+        await leave(visit)
+        clock.now += away
+        game.go_on.set()
+        while broadcast.alive:
+            await asyncio.sleep(0.02)
+        return await watch(broadcast)
+
+    played = run(broadcast, scenario)
+    notices = [e.data["text"] for e in played if e.type == "notice"]
+    assert notices == ([NOBODY_WATCHING] if stopped else [])
+    assert (played[-1].data["reason"] == "stopped") == stopped
+
+
+def test_a_viewer_who_comes_back_starts_the_grace_again(at_once):
+    clock = Clock()
+    game = Paused()
+    broadcast = Broadcast(LiveStub(game), NO_WAIT, stop_after=1, clock=clock)
+    away = UNWATCHED_LIVE_SECONDS - 1
+
+    async def scenario():
+        visit = asyncio.create_task(watch(broadcast))
+        await asyncio.to_thread(game.half_time.wait, 10)
+        await leave(visit)
+        clock.now += away
+        # Back for long enough to catch up, then gone again.
+        await watch(broadcast, until=lambda events: events[-1].type == "tick")
+        clock.now += away
+        game.go_on.set()
+        while broadcast.alive:
+            await asyncio.sleep(0.02)
+        return await watch(broadcast)
+
+    assert run(broadcast, scenario)[-1].data["reason"] != "stopped"
+
+
+def test_an_unwatched_live_game_keeps_what_it_paid_for_and_asks_no_more(
+    tmp_path, monkeypatch, at_once
+):
+    monkeypatch.setenv("LLM_TIMEOUT_SECONDS", "2")
+    clock = Clock()
+    held = HeldReply()
+    programme = live_programme(tmp_path, held)
+    broadcast = Broadcast(programme, NO_WAIT, clock=clock)
+
+    async def scenario():
+        visit = asyncio.create_task(watch(broadcast))
+        await asyncio.to_thread(held.in_flight.wait, 10)
+        await leave(visit)
+        clock.now += UNWATCHED_LIVE_SECONDS
+        held.release.set()
+        while broadcast.showing != "idle":
+            await asyncio.sleep(0.02)
+
+    run(broadcast, scenario)
+    [saved] = (tmp_path / "transcripts").glob("*.json")
+    record = json.loads(saved.read_text(encoding="utf-8"))
+    assert (record["finished"], record["spend"]["calls"]) == (False, 1)
+    assert held.calls == 1
+    assert programme.ledger.project_total().calls == 1

@@ -224,6 +224,13 @@ class Programme:
         mode = "live" if self.blocked() is None else "replay"
         return mode, self.book.games_left()
 
+    def next_calls_llm(self) -> bool:
+        """Whether next_game() would now start a game with the LLM players.
+
+        outlook() cannot tell: it calls a game by scripted players live too.
+        """
+        return self.players == "agents" and self.blocked() is None
+
     @property
     def call_timeout(self) -> float:
         """Seconds the Azure client waits on each attempt at a call."""

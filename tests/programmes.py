@@ -17,10 +17,16 @@ class Stub:
 
     # None of these games calls Azure, so stop() has no call in flight to wait for.
     call_timeout = 0.0
+    calls_llm = False
 
     def __init__(self, *plays):
         self.plays = list(plays)
         self.asked = 0
+        self.looked_ahead = threading.Event()
+
+    def next_calls_llm(self):
+        self.looked_ahead.set()
+        return self.calls_llm
 
     def next_game(self):
         self.asked += 1
@@ -33,11 +39,17 @@ class Stub:
             played_by="scripted",
             opening=game_event("live", "scripted", dealt, ISLAND),
             play=play,
-            calls_llm=False,
+            calls_llm=self.calls_llm,
         )
 
     def outlook(self):
         return "live", 10
+
+
+class LiveStub(Stub):
+    """A Stub whose games the broadcast treats as live games with LLM players."""
+
+    calls_llm = True
 
 
 def scripted_game(observer):

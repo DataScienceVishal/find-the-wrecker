@@ -25,6 +25,7 @@ log = logging.getLogger(__name__)
 
 SERVER_ERROR = "The game stopped because of a problem on the server."
 CHOICE_FAILED = "The server could not choose the next game; it will try again shortly."
+NOBODY_WATCHING = "The live game stopped early: nobody was watching."
 
 Showing = Literal["idle", "live", "replay", "intermission", "closed"]
 
@@ -35,6 +36,16 @@ _END = object()
 # booked in the spend ledger and the game's transcript saved, both on the share.
 # Nothing has timed a write to the share, so this is a judgement.
 WIND_DOWN_SECONDS = 5.0
+
+# A live game is taken from the day's book only once someone has been watching,
+# without a break, for this long, so a visit of a moment, or a script poking
+# /live, uses none of the day's live games.
+WATCH_BEFORE_LIVE_SECONDS = 10
+
+# A live game nobody has watched for this long ends at its next hook. The page
+# closes its stream while its tab is hidden, so this is how long a viewer can
+# look at another tab and still come back to the same game.
+UNWATCHED_LIVE_SECONDS = 60
 
 
 class _Stopping(Exception):
@@ -93,6 +104,12 @@ class Broadcast:
         self._finished = False
         self._stopped = False
         self._think = 0.0
+        self._calls_llm = False
+        # Readings of self.clock(): since when someone has watched, and since
+        # when nobody has. One of the two is always None. A live game waits on
+        # the first before it starts, and is ended by the second.
+        self._watched_since: float | None = None
+        self._empty_since: float | None = clock()
         self._loop: asyncio.AbstractEventLoop | None = None
         self._thread: threading.Thread | None = None
 
@@ -159,6 +176,8 @@ class Broadcast:
             backlog = self._catch_up(last_id)
             ended = self._finished or self._closed_text is not None
             if not ended:
+                if not self._queues:
+                    self._watched_since, self._empty_since = self.clock(), None
                 self._queues.add(queue)
                 self._changed.notify_all()
         try:
@@ -170,7 +189,10 @@ class Broadcast:
                 yield item
         finally:
             with self._changed:
-                self._queues.discard(queue)
+                if queue in self._queues:
+                    self._queues.remove(queue)
+                    if not self._queues:
+                        self._watched_since, self._empty_since = None, self.clock()
                 self._changed.notify_all()
 
     def _catch_up(self, last_id: int | None) -> list[Event]:
@@ -238,6 +260,36 @@ class Broadcast:
         if self._stopped:
             # CrewAI logs this text as an error in the listener it ends.
             raise _Stopping("the server is stopping, so the game ends here")
+        # Read once: a viewer arriving sets it back to None from the event loop.
+        empty_since = self._empty_since
+        if (
+            self._calls_llm
+            and empty_since is not None
+            and self.clock() - empty_since >= UNWATCHED_LIVE_SECONDS
+        ):
+            log.info(
+                "Stopping a live game: nobody has watched it for %d s.",
+                UNWATCHED_LIVE_SECONDS,
+            )
+            raise GameStopped(NOBODY_WATCHING)
+
+    def _choose(self) -> NextGame | None:
+        """The next game, or None if every viewer left while a live one waited."""
+        if self.programme.next_calls_llm() and not self._viewers_stay():
+            return None
+        return self.programme.next_game()
+
+    def _viewers_stay(self) -> bool:
+        """Waits until the room has been watched for WATCH_BEFORE_LIVE_SECONDS,
+        counting from its first viewer. False if everyone leaves first, or the
+        broadcast stops or closes for the day."""
+        with self._changed:
+            while self._queues and not self._stopped and self._closed_text is None:
+                left = self._watched_since + WATCH_BEFORE_LIVE_SECONDS - self.clock()
+                if left <= 0:
+                    return True
+                self._changed.wait(left)
+        return False
 
     def _run(self) -> None:
         played = 0
@@ -250,13 +302,15 @@ class Broadcast:
             if self._stopped or self._closed_text is not None:
                 continue
             try:
-                game = self.programme.next_game()
+                game = self._choose()
             except Exception:
                 log.exception("Choosing the next game failed; trying again shortly.")
                 self._emit("notice", {"text": CHOICE_FAILED})
                 self._wait(
                     lambda: self._closed_text is not None, self.pacing.intermission
                 )
+                continue
+            if game is None:
                 continue
             self._play(game)
             played += 1
@@ -276,6 +330,7 @@ class Broadcast:
         with self._changed:
             self._showing = game.mode
             self._intermission_ends = None
+        self._calls_llm = game.calls_llm
         self._think = 0.0 if game.calls_llm else self.pacing.think
         self._emit("game", game.opening)
         if game.notice:
