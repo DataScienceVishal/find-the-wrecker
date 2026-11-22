@@ -220,6 +220,13 @@ def test_status_reports_the_guards_and_the_address_it_sees(tmp_path):
     }
 
 
+def test_the_address_is_read_from_every_forwarded_header_line(tmp_path):
+    lines = [("x-forwarded-for", "6.6.6.6"), ("x-forwarded-for", "203.0.113.9")]
+    with TestClient(create_app(parts_for(tmp_path))) as client:
+        status = client.get("/status", headers=lines).json()
+    assert status["your_address"] == "203.0.113.9"
+
+
 def test_counting_streaming_time_closes_the_day_and_a_new_day_reopens_it(tmp_path):
     calendar = Calendar()
     book = DailyBook(

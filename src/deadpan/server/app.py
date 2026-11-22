@@ -258,7 +258,7 @@ def _status(parts: ServerParts, address: str) -> dict:
 
 def _address(request: Request) -> str:
     peer = request.client.host if request.client else None
-    return client_address(request.headers, peer)
+    return client_address(request.headers.getlist("x-forwarded-for"), peer)
 
 
 def _last_id(request: Request) -> int | None:

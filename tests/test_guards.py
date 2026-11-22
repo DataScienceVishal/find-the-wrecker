@@ -62,16 +62,17 @@ def test_three_streams_per_address_and_a_limit_in_all():
 
 
 @pytest.mark.parametrize(
-    ("headers", "peer", "address"),
+    ("forwarded", "peer", "address"),
     [
-        ({"x-forwarded-for": "6.6.6.6, 203.0.113.9"}, "10.0.0.4", "203.0.113.9"),
-        ({"x-forwarded-for": "203.0.113.9"}, "10.0.0.4", "203.0.113.9"),
-        ({}, "10.0.0.4", "10.0.0.4"),
-        ({}, None, "unknown"),
+        (["6.6.6.6, 203.0.113.9"], "10.0.0.4", "203.0.113.9"),
+        (["6.6.6.6", "203.0.113.9"], "10.0.0.4", "203.0.113.9"),
+        (["203.0.113.9"], "10.0.0.4", "203.0.113.9"),
+        ([], "10.0.0.4", "10.0.0.4"),
+        ([], None, "unknown"),
     ],
 )
-def test_the_address_is_the_rightmost_forwarded_entry(headers, peer, address):
-    assert client_address(headers, peer) == address
+def test_the_address_is_the_rightmost_forwarded_entry(forwarded, peer, address):
+    assert client_address(forwarded, peer) == address
 
 
 def test_a_slow_write_to_the_share_does_not_hold_up_readers(tmp_path, monkeypatch):

@@ -10,7 +10,7 @@ import os
 import tempfile
 import threading
 from collections import Counter
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -162,15 +162,20 @@ class StreamLimits:
             del self._open[address]
 
 
-def client_address(headers: Mapping[str, str], peer: str | None) -> str:
+def client_address(forwarded: list[str], peer: str | None) -> str:
     """The visitor's address as Azure's ingress reports it.
 
-    The ingress appends the address it saw to X-Forwarded-For, so the rightmost
-    entry is the visitor's. Anything to its left came from the client, and
-    anyone can write anything there.
+    `forwarded` is every X-Forwarded-For line in the request, in order. The
+    ingress appends the address it saw, so the rightmost entry across all of
+    them is the visitor's. Anything to its left came from the client, and
+    anyone can write anything there, a whole header line of their own included.
     """
-    forwarded = headers.get("x-forwarded-for", "")
-    entries = [entry.strip() for entry in forwarded.split(",") if entry.strip()]
+    entries = [
+        entry.strip()
+        for line in forwarded
+        for entry in line.split(",")
+        if entry.strip()
+    ]
     if entries:
         return entries[-1]
     return peer or "unknown"
