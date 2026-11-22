@@ -1,9 +1,10 @@
 """A recorded game played again: every seat hands back what it did the first time.
 
 The engine runs exactly as it does live, so a replay fires the same observer
-calls as the original game, and the live server's events cannot differ between
-the two. The one field a replay cannot reproduce is the violation log, which
-holds replies the referee rejected; a replay only sends replies that were used.
+calls as the original game, and nothing the server builds from those calls can
+differ between the two. The one field a replay cannot reproduce is the
+violation log, which holds replies the referee rejected; a replay only sends
+replies that were used.
 """
 
 from deadpan.game.board import Board
@@ -18,9 +19,10 @@ class RecordedPlayer:
     """Answers each turn with this seat's recorded move, statement or vote.
 
     Where the recorded game fell back, it answers UNUSABLE to the first ask and
-    to the retry, so the engine falls back in the same place. A turn the record
-    holds nothing for gets UNUSABLE too: a game that drifts from its record then
-    ends unequal to it instead of raising.
+    to the retry, so the engine falls back in the same place. A statement or vote
+    the record holds nothing for gets UNUSABLE too, and a missing move becomes a
+    wait, so a game that drifts from its record ends unequal to it instead of
+    raising.
     """
 
     def __init__(self, name: str, record: GameState):
@@ -86,6 +88,6 @@ def replays_exactly(record: GameState, board: Board) -> bool:
     """Whether a finished game plays again into itself, its violation log aside."""
     if record.winner is None:
         return False
-    left_out = {"id", "violations"}
+    left_out = {"violations"}
     again = play_again(record, board)
     return again.model_dump(exclude=left_out) == record.model_dump(exclude=left_out)
