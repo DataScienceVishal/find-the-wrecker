@@ -19,6 +19,7 @@ on:
       - 'src/**'
       - 'data/**'
       - 'transcripts/**'
+      - 'tests/**'
       - 'pyproject.toml'
       - 'uv.lock'
       - 'Dockerfile'
