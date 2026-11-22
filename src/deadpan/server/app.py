@@ -308,8 +308,9 @@ def create_app(parts: ServerParts | None = None) -> FastAPI:
                 with contextlib.suppress(asyncio.CancelledError):
                     await task
             # With no stream open nothing sets `stopping`, so this stop is
-            # still needed.
-            parts.broadcast.stop()
+            # still needed. It goes to a thread as well, so that its wait for
+            # the game thread does not hold up the loop.
+            await asyncio.to_thread(parts.broadcast.stop)
             if parts.temporary_folder is not None:
                 _remove_temporary(parts.temporary_folder)
 

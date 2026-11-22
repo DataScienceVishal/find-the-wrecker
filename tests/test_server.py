@@ -3,6 +3,7 @@ import json
 import logging
 import re
 import tempfile
+import threading
 from pathlib import Path
 
 import anyio
@@ -320,6 +321,25 @@ def test_the_server_is_wired_from_its_settings(tmp_path, monkeypatch):
     assert scripted.recorded_games() == 11
     llm = ServerParts.from_settings(ServerSettings(data_dir=tmp_path))
     assert "Azure settings" in llm.blocked()
+
+
+class Threads:
+    """Stands in for the broadcast where only the threads that start and stop
+    it matter."""
+
+    def start(self, loop):
+        self.started_on = threading.current_thread()
+
+    def stop(self):
+        self.stopped_on = threading.current_thread()
+
+
+def test_the_lifespan_stops_the_broadcast_off_the_event_loop(tmp_path):
+    parts = parts_for(tmp_path)
+    parts.broadcast = Threads()
+    with TestClient(create_app(parts)):
+        pass
+    assert parts.broadcast.stopped_on is not parts.broadcast.started_on
 
 
 def test_a_stream_open_when_the_server_stops_is_finished_not_dropped(
