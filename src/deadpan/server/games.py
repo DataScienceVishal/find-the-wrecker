@@ -6,6 +6,7 @@ the reason. `/status` shows that reason in full; viewers get a shorter notice.
 
 import logging
 import random
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -37,13 +38,26 @@ NO_SHARE = "the spend ledger is not on persistent storage"
 SPENT = "the spend ceiling is reached"
 NO_LEDGER = "the spend ledger cannot be read"
 
+# A game stopped by a failed call has still taken one of the day's live games,
+# so with no wait a broken endpoint would use the whole day up in minutes.
+COOL_DOWN_SECONDS = 15 * 60
+COOLING_DOWN = f"a call to Azure failed less than {COOL_DOWN_SECONDS // 60} minutes ago"
+
 USED_UP_NOTICE = "Today's live games are used up; this is a recorded game."
 SPENT_NOTICE = "Live games have used their budget; this is a recorded game."
+COOLING_DOWN_NOTICE = (
+    f"Live games pause for {COOL_DOWN_SECONDS // 60} minutes after a call to Azure "
+    "fails; this is a recorded game."
+)
 PAUSED_NOTICE = "Live games are paused; this is a recorded game."
 NO_RECORDINGS_NOTICE = (
     "No recorded games are available; this game is played by scripted players."
 )
-NOTICES = {USED_UP: USED_UP_NOTICE, SPENT: SPENT_NOTICE}
+NOTICES = {
+    USED_UP: USED_UP_NOTICE,
+    SPENT: SPENT_NOTICE,
+    COOLING_DOWN: COOLING_DOWN_NOTICE,
+}
 
 AZURE_FAILED = "The live game stopped early: a call to Azure failed."
 BUDGET_SPENT = "The live game stopped: live games have used their budget."
@@ -147,6 +161,7 @@ class Programme:
         persistent: bool,
         transcripts: Path,
         rng: random.Random,
+        clock: Callable[[], float] = time.monotonic,
     ):
         self.players = players
         self.live_enabled = live_enabled
@@ -158,6 +173,8 @@ class Programme:
         self.persistent = persistent
         self.transcripts = transcripts
         self.rng = rng
+        self.clock = clock
+        self._azure_failed_at: float | None = None
 
     def blocked(self) -> str | None:
         """Why a live game may not start now, or None when one may."""
@@ -182,6 +199,13 @@ class Programme:
             # without a ledger that can be trusted, but recorded games go on.
             log.warning("The spend ledger cannot be read: %s", problem)
             return NO_LEDGER
+        # Checked last, so that when the day is used up or the budget spent,
+        # /status names that rather than a wait that will be over in minutes.
+        if (
+            self._azure_failed_at is not None
+            and self.clock() - self._azure_failed_at < COOL_DOWN_SECONDS
+        ):
+            return COOLING_DOWN
         return None
 
     def next_game(self) -> NextGame:
@@ -247,7 +271,12 @@ class Programme:
                 log.warning("A live game stopped at the ceiling: %s", game.failure)
                 raise GameStopped(BUDGET_SPENT) from game.failure
             if game.failure is not None:
-                log.warning(explain_failure(game.failure, provider.settings))
+                self._azure_failed_at = self.clock()
+                log.warning(
+                    "%s\nNo live game starts for the next %d minutes.",
+                    explain_failure(game.failure, provider.settings),
+                    COOL_DOWN_SECONDS // 60,
+                )
                 raise GameStopped(AZURE_FAILED) from game.failure
             return game.state
 

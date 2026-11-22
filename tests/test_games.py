@@ -11,6 +11,9 @@ from stand_in import FakeAzure, plays_safe, refused
 from deadpan.game.turns import SILENT
 from deadpan.llm.budget import BudgetExceeded, SpendLedger
 from deadpan.server.games import (
+    COOL_DOWN_SECONDS,
+    COOLING_DOWN,
+    COOLING_DOWN_NOTICE,
     NO_AZURE,
     NO_LEDGER,
     NO_RECORDINGS_NOTICE,
@@ -138,20 +141,59 @@ def test_with_no_recordings_a_blocked_server_plays_scripted_with_a_notice(tmp_pa
 
 
 @pytest.mark.parametrize(
-    ("answer", "text"),
+    ("answer", "text", "afterwards"),
     [
-        (refused, "a call to Azure failed"),
+        (refused, "a call to Azure failed", COOLING_DOWN),
         (
             lambda messages: BudgetExceeded("deadpan has spent $20.00"),
             "used their budget",
+            # A budget stop is the SPENT guard's to catch. This stand-in raises
+            # without booking anything, so here that guard has nothing to refuse.
+            None,
         ),
     ],
 )
-def test_a_live_game_that_fails_stops_with_a_reason(tmp_path, answer, text):
+def test_a_live_game_that_fails_stops_with_a_reason(tmp_path, answer, text, afterwards):
     ledger = priced(tmp_path / "spend.json")
     chosen = programme(tmp_path, provider=FakeAzure(answer, ledger), ledger=ledger)
     with pytest.raises(GameStopped, match=text):
         chosen.next_game().play(SILENT)
+    assert chosen.blocked() == afterwards
+
+
+def failing_azure(tmp_path, clock):
+    ledger = priced(tmp_path / "spend.json")
+    return programme(
+        tmp_path, provider=FakeAzure(refused, ledger), ledger=ledger, clock=clock
+    )
+
+
+def test_recorded_games_play_through_the_cool_down_after_an_azure_failure(tmp_path):
+    now = 0.0
+    chosen = failing_azure(tmp_path, lambda: now)
+    with pytest.raises(GameStopped):
+        chosen.next_game().play(SILENT)
+    game = chosen.next_game()
+    assert (game.mode, game.notice) == ("replay", COOLING_DOWN_NOTICE)
+    assert chosen.book.games_left() == 9
+    now += COOL_DOWN_SECONDS - 1
+    assert chosen.blocked() == COOLING_DOWN
+    now += 1
+    assert chosen.blocked() is None
+    assert chosen.next_game().mode == "live"
+
+
+def test_another_azure_failure_starts_the_cool_down_again(tmp_path):
+    now = 0.0
+    chosen = failing_azure(tmp_path, lambda: now)
+    with pytest.raises(GameStopped):
+        chosen.next_game().play(SILENT)
+    now += COOL_DOWN_SECONDS
+    with pytest.raises(GameStopped):
+        chosen.next_game().play(SILENT)
+    now += COOL_DOWN_SECONDS - 1
+    assert chosen.blocked() == COOLING_DOWN
+    assert chosen.book.games_left() == 8
 
 
 def test_the_pool_keeps_only_finished_games_that_replay_exactly(tmp_path):
