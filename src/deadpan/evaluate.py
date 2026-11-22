@@ -61,7 +61,7 @@ def revote(
     """Who goes ashore if the keepers vote by `keeper_vote` and the wrecker as it did."""
     votes = []
     for vote in meeting.votes:
-        if vote.seat == state.wrecker or vote.seat not in views:
+        if vote.seat == state.wrecker:
             votes.append(vote)
         else:
             choice = keeper_vote(vote.seat, views[vote.seat])
@@ -97,13 +97,30 @@ def random_odds(
     return ashore["wrecker"] / combinations, ashore["keeper"] / combinations
 
 
-def meeting_results(record: dict, state: GameState) -> list[MeetingResult]:
+def meeting_results(
+    record: dict, state: GameState
+) -> tuple[list[MeetingResult], list[str]]:
+    """Every meeting re-voted, and a note for each meeting left out.
+
+    A meeting is left out when a keeper who voted in it has no recorded vote
+    view. Keeping that keeper's LLM vote would put LLM votes inside the
+    detective and random rows.
+    """
     views_by_meeting = vote_views(record)
     checks = check_claims(state)
-    results = []
+    results, left_out = [], []
     for meeting in state.meetings:
-        views = views_by_meeting.get(meeting.number)
-        if not views:
+        views = views_by_meeting.get(meeting.number, {})
+        missing = [
+            vote.seat
+            for vote in meeting.votes
+            if vote.seat != state.wrecker and vote.seat not in views
+        ]
+        if missing:
+            left_out.append(
+                f"seed {state.seed} meeting {meeting.number}, "
+                f"which has no vote view for {', '.join(missing)}"
+            )
             continue
         refuters = sorted(
             {
@@ -150,7 +167,7 @@ def meeting_results(record: dict, state: GameState) -> list[MeetingResult]:
                 llm_for_wrecker=sum(recorded[k] == state.wrecker for k in keepers),
             )
         )
-    return results
+    return results, left_out
 
 
 def mcnemar_p(b: int, c: int) -> float:
@@ -227,14 +244,20 @@ def main():
     )
     parser.add_argument("transcripts", type=Path, nargs="+")
     args = parser.parse_args()
-    results, games, skipped = [], 0, []
+    results, games, skipped, left_out = [], 0, [], []
     for path in args.transcripts:
         record, state = load_transcript(path)
         if not record.get("turns"):
             skipped.append(path.name)
             continue
         games += 1
-        results.extend(meeting_results(record, state))
+        revoted, missing = meeting_results(record, state)
+        results.extend(revoted)
+        left_out.extend(missing)
+    notes = []
     if skipped:
-        print(f"Skipped, saved before turns were kept: {', '.join(skipped)}.\n")
+        notes.append(f"Skipped, saved before turns were kept: {', '.join(skipped)}.")
+    notes += [f"Left out of the re-vote: {note}." for note in left_out]
+    if notes:
+        print("\n".join(notes) + "\n")
     print(evaluate_text(results, games))

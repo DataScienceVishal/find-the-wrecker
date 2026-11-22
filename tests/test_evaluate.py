@@ -1,3 +1,4 @@
+import sys
 from pathlib import Path
 
 import pytest
@@ -5,6 +6,7 @@ from helpers import ISLAND, NAMES, SMALL_BOARD, make_state
 
 from deadpan.evaluate import (
     evaluate_text,
+    main,
     mcnemar_p,
     meeting_results,
     random_votes,
@@ -13,7 +15,7 @@ from deadpan.evaluate import (
 )
 from deadpan.game.rules import tally
 from deadpan.game.state import GameConfig, Meeting, Vote
-from deadpan.game.transcript import TurnRecorder
+from deadpan.game.transcript import TurnRecorder, save_transcript
 from deadpan.game.truth import check_claims, knowable_meetings
 from deadpan.game.turns import play_game
 from deadpan.game.views import view_for
@@ -46,7 +48,9 @@ def pilot_results():
         record, state = load_transcript(path)
         if record.get("turns"):
             games += 1
-            results.extend(meeting_results(record, state))
+            revoted, left_out = meeting_results(record, state)
+            assert left_out == []
+            results.extend(revoted)
     return results, games
 
 
@@ -110,7 +114,8 @@ def test_keepers_who_all_skip_send_nobody_ashore():
 
 def test_one_result_per_meeting_that_kept_its_turns():
     record, state = first_seed_with_a_meeting()
-    results = meeting_results(record, state)
+    results, left_out = meeting_results(record, state)
+    assert left_out == []
     assert [r.meeting for r in results] == [m.number for m in state.meetings]
     knowable = set(knowable_meetings(check_claims(state)))
     assert {r.meeting for r in results if r.knowable} == knowable
@@ -123,7 +128,7 @@ def test_random_keepers_are_counted_exactly():
     # likely pairs of votes. With Bram's vote for Ada, both voting Bram sends
     # him ashore, and any pair with Cleo voting Ada sends Ada.
     record, state = three_left({"Ada": "skip", "Bram": "Ada", "Cleo": "skip"})
-    [result] = meeting_results(record, state)
+    [result], [] = meeting_results(record, state)
     assert result.random_wrecker == pytest.approx(1 / 9)
     assert result.random_keeper == pytest.approx(3 / 9)
 
@@ -151,7 +156,7 @@ def test_always_skipping_keepers_send_nobody_ashore():
     # Skip outnumbers the wrecker's one vote unless a single keeper is left,
     # and then the two tie, so this row is the floor the detective's sits on.
     record, state = three_left({"Ada": "Bram", "Bram": "Ada", "Cleo": "Bram"})
-    [result] = meeting_results(record, state)
+    [result], [] = meeting_results(record, state)
     assert (result.llm, result.always_skip) == ("wrecker", "nobody")
 
 
@@ -170,6 +175,43 @@ def test_the_llm_keepers_vote_for_the_wrecker_without_a_disproof_too():
     text = evaluate_text(results, games)
     assert "LLM 6 of 9, detective 9 of 9." in text
     assert "LLM keepers with no disproof who voted for the wrecker: 21 of 35." in text
+
+
+def without_a_vote_view(record, state):
+    """The record with one keeper's vote turns in the first meeting removed."""
+    meeting = state.meetings[0]
+    keeper = next(v.seat for v in meeting.votes if v.seat != state.wrecker)
+    dropped = (meeting.number, keeper, "vote")
+    turns = [
+        t for t in record["turns"] if (t["meeting"], t["seat"], t["phase"]) != dropped
+    ]
+    return {"turns": turns}, meeting.number, keeper
+
+
+def test_a_meeting_missing_a_keeper_vote_view_is_left_out_and_named():
+    record, state = first_seed_with_a_meeting()
+    record, number, keeper = without_a_vote_view(record, state)
+    results, left_out = meeting_results(record, state)
+    assert number not in [r.meeting for r in results]
+    assert left_out == [
+        f"seed {state.seed} meeting {number}, which has no vote view for {keeper}"
+    ]
+
+
+def test_evaluate_says_which_meeting_it_left_out_and_why(tmp_path, monkeypatch, capsys):
+    record, state = first_seed_with_a_meeting()
+    record, number, keeper = without_a_vote_view(record, state)
+    path = save_transcript(
+        state, tmp_path, "scripted", {"finished": True}, record["turns"]
+    )
+    monkeypatch.setattr(sys, "argv", ["evaluate", str(path)])
+    main()
+    out = capsys.readouterr().out
+    assert (
+        f"Left out of the re-vote: seed {state.seed} meeting {number}, "
+        f"which has no vote view for {keeper}." in out
+    )
+    assert f"Meetings re-voted: {len(state.meetings) - 1} from 1 games" in out
 
 
 def test_the_pilot_numbers_stay_put():
