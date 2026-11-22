@@ -296,6 +296,10 @@ async def _stream(
     try:
         async with contextlib.aclosing(parts.broadcast.subscribe(last_id)) as events:
             async for event in events:
+                if event.type == "closed":
+                    # As in _closed(): a page that never closes its stream asks
+                    # again in an hour, not every second until midnight.
+                    retry = {"retry": CLOSED_RECONNECT_MS}
                 yield {
                     "id": str(event.id),
                     "event": event.type,

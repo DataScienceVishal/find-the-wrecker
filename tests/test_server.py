@@ -180,6 +180,24 @@ def test_closed_asks_the_browser_to_wait_an_hour_before_it_reconnects(tmp_path):
     assert "retry: 3600000" in lines
 
 
+def test_a_closed_sent_part_way_through_a_stream_also_asks_for_an_hour(tmp_path):
+    game = Paused()
+    parts = parts_for(tmp_path, game=game)
+    # No stop_after here: that would end the streams before the day closes.
+    parts = ServerParts(**{**vars(parts), "broadcast": Broadcast(Stub(game), NO_WAIT)})
+    app = create_app(parts)
+    with TestClient(app) as client:
+        watching, sent = open_live(client, app)
+        assert game.half_time.wait(10)
+        parts.broadcast.close_for_today(CLOSED_FOR_TODAY)
+        game.go_on.set()
+        watching.result(timeout=10)
+    blocks = body_of(sent).replace("\r\n", "\n").split("\n\n")
+    closed = [block for block in blocks if "event: closed" in block]
+    assert closed, "no closed event reached the stream"
+    assert "retry: 3600000" in closed[0].splitlines()
+
+
 @pytest.mark.parametrize(
     "last_id",
     [b"not a number", b"\xb2", b"1" * 4301],
