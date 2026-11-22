@@ -8,6 +8,7 @@ players saw.
 """
 
 import json
+import os
 import subprocess
 from importlib.metadata import version
 from pathlib import Path
@@ -87,6 +88,10 @@ def save_transcript(
 
 
 def _commit() -> str:
+    # The server's image has no git, so its build passes the commit in.
+    built = os.getenv("DEADPAN_COMMIT")
+    if built:
+        return built
     try:
         done = subprocess.run(
             ["git", "rev-parse", "--short", "HEAD"],

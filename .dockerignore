@@ -1,0 +1,19 @@
+# Secrets must never reach the image. GitHub Actions builds from a clean
+# checkout, where .env does not exist, but a local `docker build .` would send
+# it in the build context, and the key would end up in a registry layer.
+.env
+.env.*
+!.env.example
+
+# Build and test artefacts. None is needed at runtime, because the image
+# installs with `uv sync --no-dev`. transcripts/ and data/ stay: the server
+# reads the map and replays the recorded games.
+.venv/
+.git/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.superpowers/
+tests/
+docs/

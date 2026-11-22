@@ -1,6 +1,6 @@
 import json
 
-from helpers import ISLAND, NAMES
+from helpers import ISLAND, NAMES, make_state
 
 from deadpan.game.state import GameConfig
 from deadpan.game.transcript import FORMAT, TurnRecorder, save_transcript
@@ -55,3 +55,9 @@ def test_a_saved_transcript_holds_the_turns_and_is_never_overwritten(tmp_path):
     assert record["format"] == FORMAT
     assert len(record["turns"]) == len(turns)
     assert record["state"]["seed"] == 7
+
+
+def test_the_commit_comes_from_the_environment_when_set(tmp_path, monkeypatch):
+    monkeypatch.setenv("DEADPAN_COMMIT", "abc1234")
+    path = save_transcript(make_state(), tmp_path, "scripted")
+    assert json.loads(path.read_text(encoding="utf-8"))["commit"] == "abc1234"
