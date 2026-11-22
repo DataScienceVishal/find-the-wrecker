@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
+import anyio
 import uvicorn
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -47,6 +48,9 @@ CLOSED_FOR_TODAY = "Live viewing is closed for today. It opens again at midnight
 STREAMING_SAMPLE_SECONDS = 15
 # How soon a browser reconnects after the ingress cuts a stream.
 RECONNECT_MS = 1000
+# Once the server starts to stop, how long a stream is given to end before
+# sse-starlette cancels it, which leaves its response unfinished.
+STOPPING_GRACE_SECONDS = 5
 
 
 @dataclass(frozen=True)
@@ -196,6 +200,19 @@ async def _keep_count(parts: ServerParts) -> None:
             log.exception("Counting streaming time failed; trying again next time.")
 
 
+async def _stop_with_server(broadcast: Broadcast, stopping: anyio.Event) -> None:
+    """Stops the broadcast, which ends every open stream properly, as soon as
+    sse-starlette sets `stopping`.
+
+    uvicorn runs the lifespan's shutdown only after every connection has
+    closed, so a stream left to end there is cut off by sse-starlette first.
+    """
+    await stopping.wait()
+    # In a thread: stop() goes on to wait for the game thread, and the loop has
+    # to keep running meanwhile to hand each stream the end stop() queued.
+    await asyncio.to_thread(broadcast.stop)
+
+
 def _status(parts: ServerParts, address: str) -> dict:
     return {
         "players": parts.settings.players,
@@ -260,17 +277,24 @@ async def _stream(
 def create_app(parts: ServerParts | None = None) -> FastAPI:
     if parts is None:
         parts = ServerParts.from_settings(ServerSettings.from_env())
+    # Every stream's response shares this one event, where sse-starlette's own
+    # examples make one per response, so that a single task can act on it.
+    stopping = anyio.Event()
 
     @contextlib.asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         parts.broadcast.start(asyncio.get_running_loop())
         counting = asyncio.create_task(_keep_count(parts))
+        ending = asyncio.create_task(_stop_with_server(parts.broadcast, stopping))
         try:
             yield
         finally:
-            counting.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await counting
+            for task in (counting, ending):
+                task.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await task
+            # With no stream open nothing sets `stopping`, so this stop is
+            # still needed.
             parts.broadcast.stop()
 
     app = FastAPI(title="Find the Wrecker", lifespan=lifespan)
@@ -298,7 +322,11 @@ def create_app(parts: ServerParts | None = None) -> FastAPI:
         if parts.book.streaming_left() <= 0 or parts.broadcast.closed:
             return EventSourceResponse(_only(_closed(CLOSED_FOR_TODAY)))
         stream = _stream(parts, _address(request), _last_id(request))
-        return EventSourceResponse(stream)
+        return EventSourceResponse(
+            stream,
+            shutdown_event=stopping,
+            shutdown_grace_period=STOPPING_GRACE_SECONDS,
+        )
 
     return app
 

@@ -10,7 +10,8 @@ import pytest
 from fastapi import Request
 from fastapi.testclient import TestClient
 from helpers import Calendar
-from programmes import Stub, scripted_game
+from programmes import Paused, Stub, scripted_game
+from sse_starlette.sse import AppStatus
 
 from deadpan.server.app import (
     CLOSED_FOR_TODAY,
@@ -26,10 +27,10 @@ from deadpan.server.guards import DailyBook, StreamLimits
 REPO = Path(__file__).parent.parent
 
 
-def parts_for(tmp_path, hours=3.0):
+def parts_for(tmp_path, hours=3.0, game=scripted_game):
     return ServerParts(
         settings=ServerSettings(),
-        broadcast=Broadcast(Stub(scripted_game), NO_WAIT, stop_after=1),
+        broadcast=Broadcast(Stub(game), NO_WAIT, stop_after=1),
         book=DailyBook(
             tmp_path / "today.json", games_per_day=10, streaming_hours=hours
         ),
@@ -292,6 +293,25 @@ def test_the_server_is_wired_from_its_settings(tmp_path, monkeypatch):
     assert scripted.recorded_games() == 11
     llm = ServerParts.from_settings(ServerSettings(data_dir=tmp_path))
     assert "Azure settings" in llm.blocked()
+
+
+def test_a_stream_open_when_the_server_stops_is_finished_not_dropped(
+    tmp_path, monkeypatch
+):
+    game = Paused()
+    app = create_app(parts_for(tmp_path, game=game))
+    with TestClient(app) as client:
+        watching, sent = open_live(client, app)
+        assert game.half_time.wait(10)
+        # What sse-starlette's wrapper on uvicorn's signal handler does when
+        # Ctrl-C or SIGTERM reaches the server.
+        monkeypatch.setattr(AppStatus, "should_exit", True)
+        watching.result(timeout=10)
+        game.go_on.set()
+    # Without this last message uvicorn logs "ASGI callable returned without
+    # completing response" and drops the connection.
+    assert sent[-1] == {"type": "http.response.body", "body": b"", "more_body": False}
+    assert [kind for kind, _ in events_in(body_of(sent))] == ["game", "tick"]
 
 
 def test_a_finished_stream_gives_its_slot_back(tmp_path):
