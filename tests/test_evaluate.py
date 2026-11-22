@@ -128,9 +128,9 @@ def test_random_keepers_are_counted_exactly():
     # likely pairs of votes. With Bram's vote for Ada, both voting Bram sends
     # him ashore, and any pair with Cleo voting Ada sends Ada.
     record, state = three_left({"Ada": "skip", "Bram": "Ada", "Cleo": "skip"})
-    [result], [] = meeting_results(record, state)
-    assert result.random_wrecker == pytest.approx(1 / 9)
-    assert result.random_keeper == pytest.approx(3 / 9)
+    [row], [] = meeting_results(record, state)
+    assert row.random_wrecker == pytest.approx(1 / 9)
+    assert row.random_keeper == pytest.approx(3 / 9)
 
 
 def test_the_random_votes_are_the_ones_a_random_player_casts():
@@ -156,8 +156,8 @@ def test_always_skipping_keepers_send_nobody_ashore():
     # Skip outnumbers the wrecker's one vote unless a single keeper is left,
     # and then the two tie, so this row is the floor the detective's sits on.
     record, state = three_left({"Ada": "Bram", "Bram": "Ada", "Cleo": "Bram"})
-    [result], [] = meeting_results(record, state)
-    assert (result.llm, result.always_skip) == ("wrecker", "nobody")
+    [row], [] = meeting_results(record, state)
+    assert (row.llm, row.always_skip) == ("wrecker", "nobody")
 
 
 def test_the_table_has_an_always_skip_row():
