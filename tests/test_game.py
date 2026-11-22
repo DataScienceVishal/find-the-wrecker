@@ -1,7 +1,4 @@
-"""Whole games, through the CrewAI Flow and without it.
-
-This file and test_agents.py import CrewAI, through deadpan.main.
-"""
+"""Whole games, through the CrewAI Flow and without it."""
 
 import random
 

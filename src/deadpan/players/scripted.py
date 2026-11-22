@@ -1,7 +1,8 @@
 """Players without an LLM: a simple honest policy, a random one, and a canned one.
 
-Each keeps its own random generator, seeded from the game seed and its name,
-so changing one player never shifts the deal's draws or another player's.
+The scripted and random players each keep their own random generator, seeded
+from the game seed and their name, so changing one player never shifts the
+deal's draws or another player's.
 """
 
 import copy
@@ -15,8 +16,8 @@ from deadpan.game.views import View
 class ScriptedPlayer:
     """Keepers do their jobs and tell the truth; the wrecker strikes when alone.
 
-    These are the movement rules the LLM seats will keep in M2, when an agent
-    takes over the speaking and voting.
+    AgentPlayer hands every act turn to one of these, so these are also the
+    movement rules of every LLM game.
     """
 
     def __init__(self, name: str, seed: int, board: Board):
@@ -55,7 +56,6 @@ class ScriptedPlayer:
     def _claims(self, view: View) -> list[dict]:
         first, last = view.claim_ticks()
         if view.role == "wrecker":
-            # Two ticks spent in the first cover job's room, seeing nobody.
             room = view.cover[0].room
             ticks = [t for t in (last - 1, last) if t >= first]
             return [{"tick": t, "room": room, "saw": []} for t in ticks]
@@ -85,8 +85,9 @@ class ScriptedPlayer:
     def _vote(self, view: View) -> str:
         suspect = self._suspect(view)
         if suspect is None and view.role == "keeper":
-            # Without following the caller, the scripted table almost never
-            # sends anyone ashore.
+            # A keeper with no suspect of its own backs the caller's. Over seeds
+            # 1 to 1,200 that is the difference between someone going ashore in
+            # 754 of 1,259 meetings and in 132 of 1,555 without it.
             meeting = view.meeting_now
             callers = [s for s in meeting.statements if s.seat == meeting.called_by]
             if callers and callers[0].suspect not in (None, view.seat):
@@ -95,7 +96,9 @@ class ScriptedPlayer:
 
 
 class RandomPlayer:
-    """Picks uniformly among legal replies: the chance baseline."""
+    """The chance baseline: a uniform pick among the legal moves and votes,
+    skip included. Its statements make no claims and name a random suspect.
+    """
 
     def __init__(self, name: str, seed: int):
         self.name = name

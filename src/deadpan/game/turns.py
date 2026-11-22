@@ -1,4 +1,4 @@
-"""The only module that talks to players.
+"""The only module that talks to players during a game.
 
 It builds each player's view, asks for a reply, has the referee judge it, and
 applies the one-retry rule. The rules themselves are in rules.py.

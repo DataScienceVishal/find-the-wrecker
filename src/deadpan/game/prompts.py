@@ -1,7 +1,9 @@
-"""Every piece of prompt text, in one place.
+"""The fixed sentences of every prompt.
 
-In M2 the agents read these words, so they are part of the experiment: change
-them on purpose, and say so in the commit message.
+views.render() writes the rest from the game state, including the block
+titles and the lines under YOU and WHAT YOU HAVE SEEN. The LLM players read
+both, so both are part of the experiment: change either on purpose, and say
+so in the commit message.
 """
 
 RULES = """\
