@@ -1,10 +1,12 @@
 """The adapter, the CrewAI bridge and the spend ledger, all offline.
 
-AzureProvider is built with made-up settings and never sends a request; its
-payload is checked before anything would be sent.
+AzureProvider is built with made-up settings and never sends a request. Its
+payload is checked before anything would be sent, and where complete() runs, a
+recording fake has taken the SDK client's place.
 """
 
 import json
+from types import SimpleNamespace
 
 import pytest
 
@@ -29,6 +31,30 @@ MESSAGES = [Message("system", "You are Ada."), Message("user", "Vote.")]
 def provider_for(model, ledger_path):
     settings = Settings(endpoint="https://example.invalid", api_key="test", model=model)
     return AzureProvider(settings, SpendLedger(path=ledger_path))
+
+
+def recording_client(prompt_tokens, completion_tokens):
+    """Goes in AzureProvider._client. It keeps every request it is handed and
+    answers each one with the same reply, in the shape the SDK returns."""
+    requests = []
+    reply = SimpleNamespace(
+        usage=SimpleNamespace(
+            prompt_tokens=prompt_tokens, completion_tokens=completion_tokens
+        ),
+        choices=[
+            SimpleNamespace(
+                message=SimpleNamespace(content='{"vote": "skip"}'),
+                finish_reason="stop",
+            )
+        ],
+    )
+
+    def create(**payload):
+        requests.append(payload)
+        return reply
+
+    completions = SimpleNamespace(create=create)
+    return SimpleNamespace(chat=SimpleNamespace(completions=completions)), requests
 
 
 def test_a_reasoning_deployment_gets_no_temperature(tmp_path):
@@ -137,6 +163,28 @@ def test_a_damaged_ledger_is_refused_rather_than_reset(tmp_path):
     path.write_text(json.dumps({"total": {}}), encoding="utf-8")
     with pytest.raises(ValueError):
         SpendLedger(path=path).total()
+
+
+def test_a_spent_ceiling_stops_the_call_before_it_is_sent(tmp_path):
+    ledger = priced_ledger(
+        tmp_path / "ledger.json", project="deadpan", project_ceiling_usd=0.001
+    )
+    ledger.record(1_000, 500)
+    settings = Settings(endpoint="https://example.invalid", api_key="test")
+    provider = AzureProvider(settings, ledger)
+    provider._client, requests = recording_client(10, 5)
+    with pytest.raises(BudgetExceeded, match="deadpan has spent"):
+        provider.complete(MESSAGES, max_output_tokens=MAX_OUTPUT_TOKENS)
+    assert requests == []
+
+
+def test_a_call_is_booked_once_with_the_tokens_azure_reported(tmp_path):
+    provider = provider_for("gpt-5-mini", tmp_path / "ledger.json")
+    provider._client, requests = recording_client(1_234, 56)
+    provider.complete(MESSAGES, max_output_tokens=MAX_OUTPUT_TOKENS)
+    booked = provider.ledger.project_total()
+    assert booked.calls == len(requests) == 1
+    assert (booked.prompt_tokens, booked.completion_tokens) == (1_234, 56)
 
 
 def test_the_wait_for_azure_comes_from_the_settings(tmp_path, monkeypatch):
