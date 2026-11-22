@@ -67,11 +67,14 @@ class NextGame:
 class Recording:
     path: Path
     played_by: str
-    state: GameState
 
 
 class ReplayPool:
-    """Finished games that replay exactly, to show when no live game may run."""
+    """Finished games that replay exactly, to show when no live game may run.
+
+    It keeps paths, not games: each game is read back from disk when it is
+    picked, so memory does not grow with every live game saved to the share.
+    """
 
     def __init__(self, folders: list[Path], board: Board, rng: random.Random):
         self.board = board
@@ -84,30 +87,41 @@ class ReplayPool:
                     self.add(path)
 
     def add(self, path: Path) -> bool:
+        # Nothing odd on the share, such as a file cut short by a replica killed
+        # mid-save, may stop the server starting.
         try:
             record, state = load_transcript(path)
-        except (OSError, ValueError, KeyError, TypeError) as problem:
-            # A file cut short by a replica killed mid-save must not stop the
-            # server starting.
-            log.info("Not replaying %s: it cannot be read (%s).", path, problem)
+        except Exception:
+            log.exception("Not replaying %s: it cannot be read.", path)
             return False
         try:
             replays = replays_exactly(state, self.board)
-        except (ValueError, KeyError, TypeError) as problem:
-            log.info("Not replaying %s: playing it again failed (%s).", path, problem)
+        except Exception:
+            log.exception("Not replaying %s: playing it again failed.", path)
             return False
         if not replays:
             log.info("Not replaying %s: unfinished, or it no longer replays.", path)
             return False
         played_by = record.get("model") or record.get("players") or "unknown"
-        self.recordings.append(Recording(path, played_by, state))
+        self.recordings.append(Recording(path, played_by))
         return True
 
-    def pick(self) -> Recording:
-        fresh = [r for r in self.recordings if r.path != self._last]
-        chosen = self.rng.choice(fresh or self.recordings)
-        self._last = chosen.path
-        return chosen
+    def pick(self) -> tuple[Recording, GameState]:
+        """A recording other than the last one shown, when there are two or
+        more, with its game read back. One that can no longer be read is
+        dropped, and another is tried."""
+        while self.recordings:
+            fresh = [r for r in self.recordings if r.path != self._last]
+            chosen = self.rng.choice(fresh or self.recordings)
+            try:
+                _, state = load_transcript(chosen.path)
+            except Exception:
+                log.exception("Dropping %s from the replays.", chosen.path)
+                self.recordings.remove(chosen)
+                continue
+            self._last = chosen.path
+            return chosen, state
+        raise LookupError("No recorded game can be read any more.")
 
     def __len__(self) -> int:
         return len(self.recordings)
@@ -178,8 +192,8 @@ class Programme:
             return self._live()
         if not len(self.pool):
             return self._scripted(NO_RECORDINGS_NOTICE)
-        notice = NOTICES.get(reason, PAUSED_NOTICE)
-        return self._replay(self.pool.pick(), notice)
+        recording, state = self.pool.pick()
+        return self._replay(recording, state, NOTICES.get(reason, PAUSED_NOTICE))
 
     def outlook(self) -> tuple[str, int]:
         """What the next game will be, and the live games left today."""
@@ -240,11 +254,11 @@ class Programme:
         opening = self._opening("live", model, seed)
         return NextGame("live", model, opening, play, calls_llm=True)
 
-    def _replay(self, recording: Recording, notice: str) -> NextGame:
-        opening = game_event("replay", recording.played_by, recording.state, self.board)
+    def _replay(self, recording: Recording, state: GameState, notice: str) -> NextGame:
+        opening = game_event("replay", recording.played_by, state, self.board)
 
         def play(observer: Observer) -> GameState:
-            return play_again(recording.state, self.board, observer)
+            return play_again(state, self.board, observer)
 
         return NextGame(
             "replay", recording.played_by, opening, play, calls_llm=False, notice=notice

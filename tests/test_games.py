@@ -170,7 +170,7 @@ def test_the_pool_keeps_only_finished_games_that_replay_exactly(tmp_path):
 
 def test_the_pool_never_shows_the_same_game_twice_running():
     pool = ReplayPool([PILOT], ISLAND, random.Random(1))
-    picks = [pool.pick().path for _ in range(50)]
+    picks = [pool.pick()[0].path for _ in range(50)]
     assert all(a != b for a, b in pairwise(picks))
 
 
@@ -190,3 +190,22 @@ def test_an_unreadable_ledger_means_recorded_games_not_a_crash(tmp_path):
 def test_the_azure_settings_come_before_the_daily_count(tmp_path):
     book = DailyBook(tmp_path / "today.json", games_per_day=0, streaming_hours=3)
     assert programme(tmp_path, book=book, provider=None).blocked() == NO_AZURE
+
+
+def test_the_pool_reads_each_game_from_disk_and_drops_one_that_has_gone(tmp_path):
+    share = tmp_path / "share"
+    share.mkdir()
+    for seed in (1, 2):
+        shutil.copy(PILOT / f"seed-{seed}-agents.json", share / f"seed-{seed}.json")
+    pool = ReplayPool([share], ISLAND, random.Random(1))
+    (share / "seed-1.json").unlink()
+    assert {pool.pick()[0].path.name for _ in range(5)} == {"seed-2.json"}
+    assert len(pool) == 1
+
+
+def test_a_file_that_breaks_in_an_unforeseen_way_is_skipped(monkeypatch):
+    def breaks(state, board):
+        raise AttributeError("something nobody planned for")
+
+    monkeypatch.setattr("deadpan.server.games.replays_exactly", breaks)
+    assert len(ReplayPool([PILOT], ISLAND, random.Random(1))) == 0
