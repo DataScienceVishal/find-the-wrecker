@@ -1,9 +1,11 @@
 """The HTTP side: /live, /status and /health, through FastAPI's test client."""
 
+import asyncio
 import json
 import shutil
 
 import pytest
+from fastapi import Request
 from fastapi.testclient import TestClient
 from helpers import Calendar
 from programmes import Stub, scripted_game
@@ -95,6 +97,24 @@ def test_a_fourth_stream_from_one_address_is_closed(tmp_path):
         [(kind, payload)] = events_in(client.get("/live").text)
     assert kind == "closed"
     assert "3 streams" in payload["text"]
+
+
+def test_a_stream_that_never_starts_holds_no_slot(tmp_path):
+    # A client that disconnects before its stream starts must not keep one of
+    # its address's three slots, or a few such visits lock the address out.
+    parts = parts_for(tmp_path)
+    live = next(r.endpoint for r in create_app(parts).routes if r.path == "/live")
+    scope = {
+        "type": "http",
+        "method": "GET",
+        "path": "/live",
+        "headers": [],
+        "query_string": b"",
+        "client": ("203.0.113.9", 4000),
+    }
+    asyncio.run(live(Request(scope)))
+    opened = [parts.limits.open("203.0.113.9") for _ in range(3)]
+    assert opened == [None, None, None]
 
 
 def test_after_the_days_hours_no_stream_opens(tmp_path):

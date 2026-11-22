@@ -204,6 +204,14 @@ async def _one_event(kind: str, text: str) -> AsyncIterator[dict]:
 async def _stream(
     parts: ServerParts, address: str, last_id: int | None
 ) -> AsyncIterator[dict]:
+    # The slot is taken here, when the stream starts, not in the route: a
+    # client gone before its stream starts never runs this generator, so a slot
+    # taken earlier would never be given back. Nothing awaits between taking
+    # it and the try that returns it.
+    refusal = parts.limits.open(address)
+    if refusal is not None:
+        yield {"event": "closed", "data": json.dumps({"text": refusal})}
+        return
     retry = {"retry": RECONNECT_MS}
     try:
         async with contextlib.aclosing(parts.broadcast.subscribe(last_id)) as events:
@@ -263,11 +271,8 @@ def create_app(parts: ServerParts | None = None) -> FastAPI:
     async def live(request: Request) -> EventSourceResponse:
         if parts.book.streaming_left() <= 0 or parts.broadcast.closed:
             return EventSourceResponse(_one_event("closed", CLOSED_FOR_TODAY))
-        address = _address(request)
-        refusal = parts.limits.open(address)
-        if refusal is not None:
-            return EventSourceResponse(_one_event("closed", refusal))
-        return EventSourceResponse(_stream(parts, address, _last_id(request)))
+        stream = _stream(parts, _address(request), _last_id(request))
+        return EventSourceResponse(stream)
 
     return app
 
