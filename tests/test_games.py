@@ -13,6 +13,8 @@ from stand_in import FakeAzure, plays_safe, refused
 from deadpan.game.turns import SILENT
 from deadpan.llm.budget import BudgetExceeded, SpendLedger
 from deadpan.server.games import (
+    NO_AZURE,
+    NO_LEDGER,
     NO_RECORDINGS_NOTICE,
     PAUSED_NOTICE,
     SPENT_NOTICE,
@@ -66,7 +68,9 @@ def blocked_by(tmp_path, guard):
         return programme(tmp_path, ledger=SpendLedger(path=tmp_path / "spend.json"))
     if guard == "no share":
         return programme(tmp_path, persistent=False)
-    return programme(tmp_path, ledger=priced(tmp_path / "spend.json", ceiling=0.0))
+    if guard == "spent":
+        return programme(tmp_path, ledger=priced(tmp_path / "spend.json", ceiling=0.0))
+    raise ValueError(f"no such guard: {guard}")
 
 
 def test_a_live_game_is_played_when_every_guard_allows_it(tmp_path):
@@ -174,3 +178,17 @@ def test_the_pool_never_shows_the_same_game_twice_running():
 
 def test_the_image_carries_every_pilot_game():
     assert len(ReplayPool([REPO / "transcripts"], ISLAND, random.Random(1))) >= 11
+
+
+def test_an_unreadable_ledger_means_recorded_games_not_a_crash(tmp_path):
+    (tmp_path / "spend.json").write_text("{", encoding="utf-8")
+    chosen = programme(tmp_path)
+    assert chosen.blocked() == NO_LEDGER
+    assert chosen.outlook() == ("replay", 10)
+    game = chosen.next_game()
+    assert (game.mode, game.notice) == ("replay", PAUSED_NOTICE)
+
+
+def test_the_azure_settings_come_before_the_daily_count(tmp_path):
+    book = DailyBook(tmp_path / "today.json", games_per_day=0, streaming_hours=3)
+    assert programme(tmp_path, book=book, provider=None).blocked() == NO_AZURE

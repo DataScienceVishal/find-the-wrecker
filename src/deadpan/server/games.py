@@ -1,8 +1,7 @@
-"""What the live server plays next: a live game when every guard allows it,
-otherwise a recorded one.
+"""The guards on live games, and the pool of recorded games shown instead.
 
-The guards are checked in a fixed order, and the first that refuses gives the
-reason. `/status` shows that reason in full; viewers get a shorter notice.
+The guards are checked in the design's order, and the first that refuses gives
+the reason. `/status` shows that reason in full; viewers get a shorter notice.
 """
 
 import logging
@@ -36,6 +35,7 @@ NO_PRICES = (
 )
 NO_SHARE = "the spend ledger is not on persistent storage"
 SPENT = "the spend ceiling is reached"
+NO_LEDGER = "the spend ledger cannot be read"
 
 USED_UP_NOTICE = "Today's live games are used up; this is a recorded game."
 SPENT_NOTICE = "Live games have used their budget; this is a recorded game."
@@ -86,11 +86,15 @@ class ReplayPool:
     def add(self, path: Path) -> bool:
         try:
             record, state = load_transcript(path)
-            replays = replays_exactly(state, self.board)
         except (OSError, ValueError, KeyError, TypeError) as problem:
             # A file cut short by a replica killed mid-save must not stop the
             # server starting.
             log.info("Not replaying %s: it cannot be read (%s).", path, problem)
+            return False
+        try:
+            replays = replays_exactly(state, self.board)
+        except (ValueError, KeyError, TypeError) as problem:
+            log.info("Not replaying %s: playing it again failed (%s).", path, problem)
             return False
         if not replays:
             log.info("Not replaying %s: unfinished, or it no longer replays.", path)
@@ -110,7 +114,7 @@ class ReplayPool:
 
 
 class Programme:
-    """Decides each game: live when every guard allows it, otherwise a recording.
+    """Takes a game from the daily book before starting a live one.
 
     Live games go through DeadpanFlow, which deals with the default GameConfig,
     so there is no other config to pass in.
@@ -147,18 +151,23 @@ class Programme:
             return SWITCHED_OFF
         if self.players == "scripted":
             return None
-        if self.book.games_left() == 0:
-            return USED_UP
         if self.provider is None:
             return NO_AZURE
         if not self.ledger.priced:
             return NO_PRICES
         if not self.persistent:
             return NO_SHARE
+        if self.book.games_left() == 0:
+            return USED_UP
         try:
             self.ledger.check()
         except BudgetExceeded:
             return SPENT
+        except (OSError, ValueError) as problem:
+            # A damaged ledger, or a share that stopped answering: no live game
+            # without a ledger that can be trusted, but recorded games go on.
+            log.warning("The spend ledger cannot be read: %s", problem)
+            return NO_LEDGER
         return None
 
     def next_game(self) -> NextGame:
@@ -169,7 +178,7 @@ class Programme:
             return self._live()
         if not len(self.pool):
             return self._scripted(NO_RECORDINGS_NOTICE)
-        notice = NOTICES.get(reason or USED_UP, PAUSED_NOTICE)
+        notice = NOTICES.get(reason, PAUSED_NOTICE)
         return self._replay(self.pool.pick(), notice)
 
     def outlook(self) -> tuple[str, int]:

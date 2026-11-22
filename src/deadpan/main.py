@@ -164,11 +164,10 @@ def explain_failure(error: Exception, settings: Settings) -> str:
 
 @dataclass
 class AgentGame:
-    """One game with LLM players: its end, its cost, where it was saved, and
-    the failure that stopped it early, if one did."""
+    """One game with LLM players: its end, where it was saved, and the failure
+    that stopped it early, if one did."""
 
     state: GameState
-    spent: dict
     transcript: Path | None
     failure: Exception | None
 
@@ -231,7 +230,7 @@ def play_agent_game(
             )
             print(f"Transcript: {path}")
         print(f"This game: {spent}")
-    return AgentGame(flow.state, spent, path, failure)
+    return AgentGame(flow.state, path, failure)
 
 
 def play_with_agents(
