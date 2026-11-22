@@ -1,9 +1,11 @@
 import asyncio
 import json
 import logging
+import re
 import shutil
 from pathlib import Path
 
+import anyio
 import pytest
 from fastapi import Request
 from fastapi.testclient import TestClient
@@ -46,6 +48,43 @@ def events_in(body):
         if "event" in fields:
             found.append((fields["event"], json.loads(fields["data"])))
     return found
+
+
+def open_live(client, app, headers=()):
+    """Starts GET /live straight through the app, on the TestClient's event
+    loop, and returns its future and the ASGI messages the app sends.
+
+    TestClient re-encodes every header value as UTF-8, so through it the byte
+    0xb2 arrives as "Â²"; uvicorn passes a header's bytes on as they came.
+    """
+    sent = []
+    asked = False
+
+    async def receive():
+        nonlocal asked
+        if asked:
+            # This viewer never leaves, so only the server can end the stream.
+            await anyio.sleep_forever()
+        asked = True
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def send(message):
+        sent.append(message)
+
+    scope = {
+        "type": "http",
+        "method": "GET",
+        "path": "/live",
+        "headers": list(headers),
+        "query_string": b"",
+        "client": ("203.0.113.9", 4000),
+    }
+    return client.portal.start_task_soon(app, scope, receive, send), sent
+
+
+def body_of(sent):
+    chunks = [m.get("body", b"") for m in sent if m["type"] == "http.response.body"]
+    return b"".join(chunks).decode()
 
 
 class Room:
@@ -128,10 +167,26 @@ def test_after_the_days_hours_no_stream_opens(tmp_path):
     assert events_in(body) == [("closed", {"text": CLOSED_FOR_TODAY})]
 
 
-def test_a_bad_last_event_id_gets_the_whole_game(tmp_path):
+@pytest.mark.parametrize(
+    "last_id",
+    [b"not a number", b"\xb2", b"1" * 4301],
+    ids=["words", "superscript-two", "4301-digits"],
+)
+def test_a_bad_last_event_id_gets_the_whole_game(tmp_path, last_id):
+    app = create_app(parts_for(tmp_path))
+    with TestClient(app) as client:
+        watching, sent = open_live(client, app, [(b"last-event-id", last_id)])
+        watching.result(timeout=10)
+    assert sent[0]["status"] == 200
+    assert events_in(body_of(sent))[0][0] == "game"
+
+
+def test_a_last_event_id_from_the_game_resumes_after_that_event(tmp_path):
     with TestClient(create_app(parts_for(tmp_path))) as client:
-        body = client.get("/live", headers={"last-event-id": "not a number"}).text
-    assert events_in(body)[0][0] == "game"
+        whole = client.get("/live").text
+        third = re.findall(r"^id: (\d+)", whole, re.MULTILINE)[2]
+        rest = client.get("/live", headers={"last-event-id": third}).text
+    assert events_in(rest) == events_in(whole)[3:]
 
 
 def test_status_reports_the_guards_and_the_address_it_sees(tmp_path):

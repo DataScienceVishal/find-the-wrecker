@@ -11,6 +11,7 @@ import json
 import logging
 import os
 import random
+import re
 import tempfile
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
@@ -216,7 +217,10 @@ def _address(request: Request) -> str:
 
 def _last_id(request: Request) -> int | None:
     raw = request.headers.get("last-event-id", "").strip()
-    return int(raw) if raw.isdigit() else None
+    # isdigit() would pass "²", which is how Starlette decodes the header byte
+    # 0xb2, and int() raises on that, as it does on more than 4,300 digits. An
+    # id counts up from a start time in milliseconds, so 20 digits is plenty.
+    return int(raw) if re.fullmatch(r"[0-9]{1,20}", raw) else None
 
 
 def _closed(text: str) -> dict:
