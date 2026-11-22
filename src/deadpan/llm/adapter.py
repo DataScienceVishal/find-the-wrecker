@@ -19,7 +19,7 @@ from urllib.parse import urlparse
 
 import openai
 
-from deadpan.llm.budget import SpendLedger
+from deadpan.llm.budget import BudgetExceeded, SpendLedger
 
 # server/app.py imports env_number from this module as well.
 from deadpan.llm.env import env_number
@@ -77,6 +77,15 @@ class ProviderError(RuntimeError):
     def __init__(self, message: str, status_code: int | None = None):
         super().__init__(message)
         self.status_code = status_code
+
+
+class LedgerUnwritable(BudgetExceeded):
+    """The spend ledger could not book a call that Azure had answered and billed.
+
+    It is a BudgetExceeded because the cap can no longer see what is spent, and
+    every caller already stops spending on a BudgetExceeded. AzureProvider
+    raises it for the call it could not book and for every call after it.
+    """
 
 
 def unusable(completion: Completion, max_output_tokens: int) -> UnusableReply | None:
@@ -186,6 +195,8 @@ class AzureProvider:
                 "Scripted games need no Azure; only --agents does."
             )
         self.ledger = ledger or SpendLedger()
+        # Why every call is refused, once a call could not be booked.
+        self._refusal: str | None = None
         if self.settings.uses_v1_api:
             # AzureOpenAI would add its own /openai/deployments/... path after
             # /openai/v1/, an address Azure answers with 404.
@@ -226,6 +237,8 @@ class AzureProvider:
     def complete(
         self, messages: list[Message], *, max_output_tokens: int, **kwargs
     ) -> Completion:
+        if self._refusal is not None:
+            raise LedgerUnwritable(self._refusal)
         self.ledger.check()
         payload = self._payload(messages, max_output_tokens=max_output_tokens, **kwargs)
         try:
@@ -239,7 +252,18 @@ class AzureProvider:
         usage = response.usage
         prompt_tokens = getattr(usage, "prompt_tokens", 0)
         completion_tokens = getattr(usage, "completion_tokens", 0)
-        self.ledger.record(prompt_tokens, completion_tokens)
+        try:
+            self.ledger.record(prompt_tokens, completion_tokens)
+        except (OSError, ValueError) as error:
+            # Azure has billed this call and the ledger cannot show it, so any
+            # later call would be spending that check() cannot count.
+            self._refusal = (
+                f"The spend ledger at {self.ledger.path} could not be written "
+                f"({error}), so a call Azure billed is missing from it. No further "
+                "call goes to Azure until the program starts again with a ledger "
+                "it can write."
+            )
+            raise LedgerUnwritable(self._refusal) from error
         choice = response.choices[0]
         # Returned whatever it holds, an empty or cut reply included, because Azure
         # has billed it. unusable() says what to make of it.

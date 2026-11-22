@@ -204,6 +204,19 @@ def test_a_call_is_booked_once_with_the_tokens_azure_reported(tmp_path):
     assert (booked.prompt_tokens, booked.completion_tokens) == (1_234, 56)
 
 
+def test_after_a_call_the_ledger_could_not_book_no_call_goes_out(tmp_path):
+    # A file stands where the ledger's folder should be, so record() fails
+    # after Azure has answered, the way a full or read-only share would.
+    (tmp_path / "share").write_text("not a folder", encoding="utf-8")
+    provider = provider_for("gpt-5-mini", tmp_path / "share" / "ledger.json")
+    provider._client, requests = recording_client(100, 20)
+    # Raised as a BudgetExceeded, so callers stop as they would at the cap.
+    for _ in range(3):
+        with pytest.raises(BudgetExceeded, match="could not be written"):
+            provider.complete(MESSAGES, max_output_tokens=MAX_OUTPUT_TOKENS)
+    assert len(requests) == 1
+
+
 def refused_by_azure():
     request = httpx.Request("POST", "https://example.invalid/chat/completions")
     response = httpx.Response(404, request=request)
