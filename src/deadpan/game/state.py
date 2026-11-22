@@ -6,7 +6,6 @@ from pydantic import BaseModel, Field
 class Seat(BaseModel):
     name: str
     role: Literal["keeper", "wrecker"]
-    kind: Literal["scripted", "agent", "human"] = "scripted"
 
 
 class JobProgress(BaseModel):

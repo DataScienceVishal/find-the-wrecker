@@ -15,11 +15,6 @@ from deadpan.game.state import (
 )
 
 
-def test_a_seat_is_scripted_unless_told_otherwise():
-    seat = Seat(name="Ada", role="keeper")
-    assert seat.kind == "scripted"
-
-
 def test_a_seat_rejects_an_unknown_role():
     with pytest.raises(ValueError):
         Seat(name="Ada", role="pirate")
