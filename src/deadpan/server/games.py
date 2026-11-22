@@ -149,13 +149,12 @@ class ReplayPool:
 
 
 class Programme:
-    """Chooses the next game: live when every guard allows it, otherwise a
-    recorded one, or scripted players when no recording has loaded.
+    """Takes a live game from the daily book as it starts, so one that fails
+    part way still counts against the day, and falls back to scripted players
+    when no recording has loaded.
 
-    A live game takes its place in the daily book when it starts, so one that
-    fails part way still counts against the day. Live games go through
-    DeadpanFlow, which deals with the default GameConfig, so there is no other
-    config to pass in.
+    Live games go through DeadpanFlow, which deals with the default GameConfig,
+    so there is no other config to pass in.
     """
 
     def __init__(

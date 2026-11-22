@@ -24,9 +24,9 @@ class DetectivePlayer:
       meeting.
     - DISPROVED_CLAIM points for each claim of theirs in this meeting that the
       detective's own sightings disprove, by the same test the claim checker uses.
-    - LAST_WITH_THE_VICTIM points for being last seen with the victim: with the victim, alive, in the
-      room where the body was found, at the latest tick that the detective's own
-      sightings or anyone's claims show the victim there.
+    - LAST_WITH_THE_VICTIM points for being last seen with the victim: with the
+      victim, alive, in the room where the body was found, at the latest tick
+      that the detective's own sightings or anyone's claims show the victim there.
 
     It skips when nobody scores, or when the top score is shared.
     """

@@ -1,7 +1,7 @@
 """The live server's HTTP side: `GET /live` (the stream), `/status` and `/health`.
 
-`uv run serve` starts it. Its settings come from the environment; the README
-lists them with their defaults.
+`uv run serve` starts it. Its settings come from the environment;
+docs/deploy.md lists them with their defaults.
 """
 
 import argparse

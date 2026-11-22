@@ -148,9 +148,10 @@ class Settings:
         default_factory=lambda: os.getenv("LLM_REASONING_EFFORT", "low")
     )
     # openai's default wait is 600 s a try, three tries in all, and the default
-    # here halves it for every run outside the image. The server's image sets 60 s and no retry, and the
-    # Dockerfile says why. Nothing recorded how long the pilot's calls took, so
-    # the 60 s is a judgement that a reply seldom needs longer.
+    # here halves it for every run outside the image. The server's image sets
+    # 60 s and no retry, and the Dockerfile says why. Nothing recorded how long
+    # the pilot's calls took, so the 60 s is a judgement that a reply seldom
+    # needs longer.
     timeout_seconds: float = field(
         default_factory=lambda: env_number("LLM_TIMEOUT_SECONDS", float, 300.0)
     )

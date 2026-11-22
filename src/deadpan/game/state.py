@@ -97,7 +97,7 @@ class GameConfig(BaseModel):
     # Tuned on scripted players only (1ebd28f). With these settings, seeds 1
     # to 1,200 end with the wrecker sent ashore in 617, the jobs done in 528
     # and parity in 55. With 3 jobs, a first strike in tick 3 and 4 ticks
-    # between strikes, the wrecker won none of 200.
+    # between strikes, the wrecker won none of seeds 1 to 200.
     jobs_per_keeper: int = 4
     first_strike: int = 2
     cooldown: int = 2

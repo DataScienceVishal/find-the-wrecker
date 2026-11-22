@@ -86,8 +86,9 @@ class ScriptedPlayer:
         suspect = self._suspect(view)
         if suspect is None and view.role == "keeper":
             # A keeper with no suspect of its own backs the caller's. Over seeds
-            # 1 to 1,200 that is the difference between someone going ashore in
-            # 754 of 1,259 meetings and in 132 of 1,555 without it.
+            # 1 to 1,200, played with and without this block on 2026-11-22, it is
+            # the difference between someone going ashore in 754 of 1,259
+            # meetings and in 132 of 1,555.
             meeting = view.meeting_now
             callers = [s for s in meeting.statements if s.seat == meeting.called_by]
             if callers and callers[0].suspect not in (None, view.seat):

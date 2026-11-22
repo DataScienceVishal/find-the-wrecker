@@ -1,7 +1,7 @@
 # GitHub Actions builds from a clean checkout, where .env does not exist, but a
 # local `docker build .` would send it in the build context, and the key would
-# end up in a registry layer. app.yaml is the README's deploy file, which holds
-# the endpoint and the subscription's ids.
+# end up in a registry layer. app.yaml is the file docs/deploy.md exports and
+# edits, and it holds the endpoint and the subscription's ids.
 .env
 .env.*
 !.env.example

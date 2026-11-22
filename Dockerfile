@@ -25,13 +25,13 @@ ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     DEADPAN_COMMIT=$GIT_COMMIT
 
-# A stalled Azure call ends a live game in about a minute, not fifteen, and the
-# SDK makes no retries, for two reasons. The referee already asks once more
-# after a rejected reply, and a retry after a timeout can pay twice for one
-# failed call, since Azure may finish and bill the first request anyway. And
+# With these, a stalled Azure call ends a live game in about a minute, where
+# the defaults, 300 s a try and two retries, allow fifteen minutes. No retry,
+# because a retry after a timeout can pay twice for one failed call, since
+# Azure may finish and bill the first request anyway, and because
 # Broadcast.stop() waits LLM_TIMEOUT_SECONDS plus 5 s for a call in flight,
-# which covers one attempt and not two. A transient error ends that live game
-# instead, and the server's cool-down then holds live games off for 15 minutes.
+# which covers one attempt and not two. A failed call ends that live game,
+# and the cool-down in server/games.py then holds live games off for 15 minutes.
 ENV LLM_TIMEOUT_SECONDS=60 \
     LLM_MAX_RETRIES=0
 
