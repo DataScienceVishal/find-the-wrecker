@@ -73,8 +73,8 @@ jobs:
           tags: |
             ${{ steps.image.outputs.name }}:latest
             ${{ steps.image.outputs.name }}:${{ github.sha }}
-          # CrewAI's dependency tree is the slow part of the build, and it
-          # rarely changes.
+          # The dependencies only change when uv.lock does, and crewai is pinned
+          # at 1.15.37, so most builds reuse that layer.
           cache-from: type=gha
           cache-to: type=gha,mode=max
 

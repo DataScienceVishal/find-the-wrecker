@@ -5,15 +5,14 @@
 .env.*
 !.env.example
 
-# Build and test artefacts. None is needed at runtime, because the image
-# installs with `uv sync --no-dev`. transcripts/ and data/ stay: the server
-# reads the map and replays the recorded games.
+# Not needed at runtime: build and test artefacts (the image installs with
+# `uv sync --no-dev`), git history and notes. transcripts/ and data/ stay: the
+# server reads the map and replays the recorded games.
 .venv/
 .git/
 __pycache__/
 *.pyc
 .pytest_cache/
 .ruff_cache/
-.superpowers/
 tests/
 docs/
