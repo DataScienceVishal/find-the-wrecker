@@ -2,7 +2,9 @@
 
 It is the yardstick for the LLM keepers: shown the same recorded view, does an
 LLM use what it knows as well as a page of rules does? It is only ever asked
-for votes, when recorded meetings are re-voted offline.
+for votes, when recorded meetings are re-voted offline. Its points for a
+disproved claim come from truth.refutes, the rule that also decides which
+keepers hold a disproof, so on those seats it is a ceiling, not a baseline.
 """
 
 from collections import Counter

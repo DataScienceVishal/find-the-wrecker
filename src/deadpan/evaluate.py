@@ -34,9 +34,12 @@ class MeetingResult(BaseModel):
     detective: str
     random_wrecker: float
     random_keeper: float
+    always_skip: str
     refuters: list[str] = Field(default_factory=list)
     llm_refuter_votes: int = 0
     detective_refuter_votes: int = 0
+    keeper_votes: int = 0
+    llm_for_wrecker: int = 0
 
 
 def vote_views(record: dict) -> dict[int, dict[str, View]]:
@@ -115,7 +118,9 @@ def meeting_results(record: dict, state: GameState) -> list[MeetingResult]:
             for seat, view in views.items()
         }
         recorded = {vote.seat: vote.choice for vote in meeting.votes}
+        keepers = [seat for seat in recorded if seat != state.wrecker]
         random_wrecker, random_keeper = random_odds(state, meeting, views)
+        skipped = revote(state, meeting, views, lambda seat, view: "skip")
         results.append(
             MeetingResult(
                 seed=state.seed,
@@ -133,6 +138,7 @@ def meeting_results(record: dict, state: GameState) -> list[MeetingResult]:
                 ),
                 random_wrecker=random_wrecker,
                 random_keeper=random_keeper,
+                always_skip=_who(state, skipped),
                 refuters=refuters,
                 llm_refuter_votes=sum(
                     recorded.get(k) == state.wrecker for k in refuters
@@ -140,6 +146,8 @@ def meeting_results(record: dict, state: GameState) -> list[MeetingResult]:
                 detective_refuter_votes=sum(
                     detective.get(k) == state.wrecker for k in refuters
                 ),
+                keeper_votes=len(keepers),
+                llm_for_wrecker=sum(recorded[k] == state.wrecker for k in keepers),
             )
         )
     return results
@@ -176,9 +184,10 @@ def evaluate_text(results: list[MeetingResult], games: int) -> str:
         ("llm", "LLM"),
         ("detective", "detective"),
         ("random", "random"),
+        ("always_skip", "always skip"),
     ):
         lines.append(
-            f"  {label:<10} {_rate(results, side, 'wrecker'):>9} / "
+            f"  {label:<11} {_rate(results, side, 'wrecker'):>9} / "
             f"{_rate(knowable, side, 'wrecker'):>8} / {_rate(unknowable, side, 'wrecker'):>8}"
             f"   keeper: {_rate(results, side, 'keeper')}"
         )
@@ -186,11 +195,19 @@ def evaluate_text(results: list[MeetingResult], games: int) -> str:
         "  (random: expected counts, exact over every combination of random votes)"
     )
     holding = sum(len(r.refuters) for r in results)
+    llm_holding = sum(r.llm_refuter_votes for r in results)
     lines.append("")
     lines.append(
         "Keepers holding a disproof who voted for the wrecker: "
-        f"LLM {sum(r.llm_refuter_votes for r in results)} of {holding}, "
+        f"LLM {llm_holding} of {holding}, "
         f"detective {sum(r.detective_refuter_votes for r in results)} of {holding}."
+    )
+    # The rate without a disproof is what the rate with one has to beat
+    # before the LLM can be said to have used it.
+    without = sum(r.keeper_votes for r in results) - holding
+    lines.append(
+        "LLM keepers with no disproof who voted for the wrecker: "
+        f"{sum(r.llm_for_wrecker for r in results) - llm_holding} of {without}."
     )
     only_llm = sum(r.llm == "wrecker" and r.detective != "wrecker" for r in knowable)
     only_detective = sum(

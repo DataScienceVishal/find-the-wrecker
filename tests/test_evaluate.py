@@ -11,6 +11,7 @@ from deadpan.evaluate import (
     revote,
     vote_views,
 )
+from deadpan.game.rules import tally
 from deadpan.game.state import GameConfig, Meeting, Vote
 from deadpan.game.transcript import TurnRecorder
 from deadpan.game.truth import check_claims, knowable_meetings
@@ -39,6 +40,16 @@ def first_seed_with_a_meeting():
     raise AssertionError("no scripted game with a meeting in seeds 1 to 49")
 
 
+def pilot_results():
+    results, games = [], 0
+    for path in sorted(PILOT.glob("*.json")):
+        record, state = load_transcript(path)
+        if record.get("turns"):
+            games += 1
+            results.extend(meeting_results(record, state))
+    return results, games
+
+
 def three_left(votes):
     """A meeting with only Ada, Bram and Cleo still in, and their vote views.
 
@@ -59,8 +70,14 @@ def three_left(votes):
         }
         for seat in ("Ada", "Bram", "Cleo")
     ]
+    cast = [Vote(seat=s, choice=c) for s, c in votes.items()]
+    ejected = tally(cast)
     voted = meeting.model_copy(
-        update={"votes": [Vote(seat=s, choice=c) for s, c in votes.items()]}
+        update={
+            "votes": cast,
+            "ejected": ejected,
+            "ejected_role": state.role_of(ejected) if ejected else None,
+        }
     )
     return {"turns": turns}, state.model_copy(
         update={"pending": None, "meetings": [voted]}
@@ -121,11 +138,7 @@ def test_the_random_votes_are_the_ones_a_random_player_casts():
 
 
 def test_the_pilot_random_table_is_exact():
-    results = []
-    for path in sorted(PILOT.glob("*.json")):
-        record, state = load_transcript(path)
-        if record.get("turns"):
-            results.extend(meeting_results(record, state))
+    results, _ = pilot_results()
     # Nine meetings had four keepers voting, so 625 combinations of random
     # votes, two had three keepers (64), and seed 2's second meeting had two (9).
     wrecker = 9 * 13 / 125 + 2 * 1 / 8 + 1 / 9
@@ -134,13 +147,33 @@ def test_the_pilot_random_table_is_exact():
     assert sum(r.random_keeper for r in results) == pytest.approx(keeper)
 
 
+def test_always_skipping_keepers_send_nobody_ashore():
+    # Skip outnumbers the wrecker's one vote unless a single keeper is left,
+    # and then the two tie, so this row is the floor the detective's sits on.
+    record, state = three_left({"Ada": "Bram", "Bram": "Ada", "Cleo": "Bram"})
+    [result] = meeting_results(record, state)
+    assert (result.llm, result.always_skip) == ("wrecker", "nobody")
+
+
+def test_the_table_has_an_always_skip_row():
+    results, games = pilot_results()
+    rows = [
+        " ".join(line.split())
+        for line in evaluate_text(results, games).splitlines()
+        if line.startswith("  always skip")
+    ]
+    assert rows == ["always skip 0 of 12 / 0 of 5 / 0 of 7 keeper: 0 of 12"]
+
+
+def test_the_llm_keepers_vote_for_the_wrecker_without_a_disproof_too():
+    results, games = pilot_results()
+    text = evaluate_text(results, games)
+    assert "LLM 6 of 9, detective 9 of 9." in text
+    assert "LLM keepers with no disproof who voted for the wrecker: 21 of 35." in text
+
+
 def test_the_pilot_numbers_stay_put():
-    results, games = [], 0
-    for path in sorted(PILOT.glob("*.json")):
-        record, state = load_transcript(path)
-        if record.get("turns"):
-            games += 1
-            results.extend(meeting_results(record, state))
+    results, games = pilot_results()
     text = evaluate_text(results, games)
     assert "Meetings re-voted: 12 from 10 games; 5 knowable, 7 not." in text
     assert "LLM 6 of 9, detective 9 of 9" in text
