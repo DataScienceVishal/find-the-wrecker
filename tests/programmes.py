@@ -15,6 +15,9 @@ from deadpan.server.games import NextGame
 class Stub:
     """Hands out the given plays in order; an exception in the list is raised instead."""
 
+    # None of these games calls Azure, so stop() has no call in flight to wait for.
+    call_timeout = 0.0
+
     def __init__(self, *plays):
         self.plays = list(plays)
         self.asked = 0

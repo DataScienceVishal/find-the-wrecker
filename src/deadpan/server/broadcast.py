@@ -31,6 +31,15 @@ Showing = Literal["idle", "live", "replay", "intermission", "closed"]
 # Put in a viewer's queue to end that stream.
 _END = object()
 
+# How long stop() waits beyond the LLM timeout, for the reply in flight to be
+# booked in the spend ledger and the game's transcript saved, both on the share.
+# Nothing has timed a write to the share, so this is a judgement.
+WIND_DOWN_SECONDS = 5.0
+
+
+class _Stopping(Exception):
+    """Ends a game at its next observer hook once stop() has been called."""
+
 
 @dataclass(frozen=True)
 class Pacing:
@@ -115,8 +124,21 @@ class Broadcast:
             queues = list(self._queues)
             self._changed.notify_all()
         self._deliver(_END, queues)
-        if self._thread is not None:
-            self._thread.join(timeout=2)
+        if self._thread is None:
+            return
+        # A call already sent to Azure cannot be cancelled, and the process
+        # ends soon after this returns. Killed mid-call, the game thread would
+        # never book what Azure bills for that call, so it is waited for.
+        waited = self.programme.call_timeout + WIND_DOWN_SECONDS
+        self._thread.join(timeout=waited)
+        if self._thread.is_alive():
+            log.warning(
+                "The game thread is still running %g s after stop(). If it has a "
+                "call to Azure in flight and the process ends now, that call is "
+                "never written to the spend ledger, which then counts less than "
+                "Azure bills.",
+                waited,
+            )
 
     def close_for_today(self, text: str) -> None:
         """After the game being played, every stream gets `closed` and ends."""
@@ -207,6 +229,16 @@ class Broadcast:
         elif kind == "thinking":
             self._pause(self._think)
 
+    def _emit_from_game(self, kind: str, payload: dict) -> None:
+        self._emit(kind, payload)
+        # An LLM player is asked for each turn right after a hook, so a game
+        # ended here makes no further call to Azure. Only a retry gets past:
+        # after a rejected reply, turns.ask asks again with no hook in between.
+        # Checked after the event's pause, which stop() cuts short.
+        if self._stopped:
+            # CrewAI logs this text as an error in the listener it ends.
+            raise _Stopping("the server is stopping, so the game ends here")
+
     def _run(self) -> None:
         played = 0
         while not self._stopped:
@@ -249,7 +281,10 @@ class Broadcast:
         if game.notice:
             self._emit("notice", {"text": game.notice})
         try:
-            state = game.play(EventObserver(self._emit))
+            state = game.play(EventObserver(self._emit_from_game))
+        except _Stopping:
+            # stop() has already ended every stream, so nobody is left to tell.
+            return
         except GameStopped as stopped:
             self._emit("notice", {"text": str(stopped)})
             self._emit("end", end_event(None))

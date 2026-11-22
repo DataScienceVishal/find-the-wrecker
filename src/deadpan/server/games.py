@@ -224,6 +224,13 @@ class Programme:
         mode = "live" if self.blocked() is None else "replay"
         return mode, self.book.games_left()
 
+    @property
+    def call_timeout(self) -> float:
+        """Seconds the Azure client waits on each attempt at a call."""
+        if self.provider is None:
+            return 0.0
+        return self.provider.settings.timeout_seconds
+
     def _walkers(self, seed: int) -> dict[str, ScriptedPlayer]:
         names = GameConfig().names
         return {name: ScriptedPlayer(name, seed, self.board) for name in names}

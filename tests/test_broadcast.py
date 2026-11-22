@@ -1,10 +1,14 @@
 import asyncio
 import contextlib
+import logging
 import random
+import threading
+import time
 
 import pytest
 from helpers import ISLAND
 from programmes import Paused, Stub, scripted_game
+from stand_in import FakeAzure, plays_safe
 
 from deadpan.llm.budget import SpendLedger
 from deadpan.server.broadcast import (
@@ -273,3 +277,97 @@ def test_a_viewer_who_leaves_at_end_is_never_shown_that_game_again():
     assert [e.type for e in stale] in ([], ["intermission"])
     assert second[-1].type == "end"
     assert second[-1].data["game_id"] != finished
+
+
+class HeldReply:
+    """Replies as plays_safe does, but holds the first call until `release` is set."""
+
+    def __init__(self):
+        self.calls = 0
+        self.in_flight = threading.Event()
+        self.release = threading.Event()
+
+    def __call__(self, messages):
+        self.calls += 1
+        if self.calls == 1:
+            self.in_flight.set()
+            self.release.wait(10)
+        return plays_safe(messages)
+
+
+class Billing(FakeAzure):
+    """Books each reply in the ledger once it is back, as AzureProvider does."""
+
+    def complete(self, messages, **kwargs):
+        reply = super().complete(messages, **kwargs)
+        self.ledger.record(reply.prompt_tokens, reply.completion_tokens)
+        return reply
+
+
+def live_programme(tmp_path, answer):
+    ledger = SpendLedger(
+        path=tmp_path / "spend.json", price_input_per_m=0.25, price_output_per_m=2.0
+    )
+    return Programme(
+        players="agents",
+        live_enabled=True,
+        board=ISLAND,
+        book=DailyBook(tmp_path / "today.json", games_per_day=10, streaming_hours=3),
+        pool=ReplayPool([], ISLAND, random.Random(1)),
+        provider=Billing(answer, ledger),
+        ledger=ledger,
+        persistent=True,
+        transcripts=tmp_path / "transcripts",
+        rng=random.Random(1),
+    )
+
+
+def test_a_live_game_stopped_mid_call_books_that_call_and_makes_no_other(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("LLM_TIMEOUT_SECONDS", "2")
+    held = HeldReply()
+    programme = live_programme(tmp_path, held)
+    broadcast = Broadcast(programme, NO_WAIT)
+
+    async def scenario():
+        watching = asyncio.create_task(watch(broadcast))
+        await asyncio.to_thread(held.in_flight.wait, 10)
+        threading.Timer(0.1, held.release.set).start()
+        broadcast.stop()
+        ended = not broadcast.alive
+        await watching
+        return ended
+
+    assert run(broadcast, scenario) is True
+    assert held.calls == 1
+    assert programme.ledger.project_total().calls == 1
+
+
+def test_stop_waits_out_the_llm_timeout_then_warns_a_call_may_go_unbooked(
+    tmp_path, monkeypatch, caplog
+):
+    monkeypatch.setenv("LLM_TIMEOUT_SECONDS", "0.3")
+    monkeypatch.setattr("deadpan.server.broadcast.WIND_DOWN_SECONDS", 0)
+    held = HeldReply()
+    broadcast = Broadcast(live_programme(tmp_path, held), NO_WAIT)
+
+    async def scenario():
+        watching = asyncio.create_task(watch(broadcast))
+        await asyncio.to_thread(held.in_flight.wait, 10)
+        started = time.monotonic()
+        broadcast.stop()
+        waited, left_running = time.monotonic() - started, broadcast.alive
+        held.release.set()
+        while broadcast.alive:
+            await asyncio.sleep(0.02)
+        await watching
+        return waited, left_running
+
+    with caplog.at_level(logging.WARNING, logger="deadpan.server.broadcast"):
+        waited, left_running = run(broadcast, scenario)
+    assert waited >= 0.25
+    assert left_running
+    assert "never written to the spend ledger" in caplog.text
+    # Even a reply that comes back after stop() gave up leads to no further call.
+    assert held.calls == 1
