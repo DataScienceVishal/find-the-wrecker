@@ -19,7 +19,9 @@ import deadpan  # noqa: F401
 
 @pytest.fixture(autouse=True)
 def no_llm_settings(monkeypatch):
-    # No test may depend on, or reach, the Azure settings in a developer's shell.
+    # No test may depend on, or reach, the Azure settings or the live server's
+    # settings in a developer's shell.
+    prefixes = ("AZURE_OPENAI_", "LLM_", "DEADPAN_", "LIVE_GAMES_", "STREAMING_HOURS")
     for name in list(os.environ):
-        if name == "OPENAI_API_KEY" or name.startswith(("AZURE_OPENAI_", "LLM_")):
+        if name == "OPENAI_API_KEY" or name.startswith(prefixes):
             monkeypatch.delenv(name)

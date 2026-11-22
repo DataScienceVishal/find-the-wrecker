@@ -6,7 +6,10 @@ authors = [{ name = "Vishal", email = "vishalkhan251@gmail.com" }]
 requires-python = ">=3.10,<3.14"
 dependencies = [
     "crewai==1.15.37",
+    "fastapi>=0.162.5",
     "openai>=1.40",
+    "sse-starlette>=3.5.1",
+    "uvicorn>=0.54.0",
 ]
 
 [project.scripts]
@@ -17,6 +20,7 @@ check-azure = "deadpan.main:check_azure"
 replay = "deadpan.review:replay"
 truth = "deadpan.review:truth"
 evaluate = "deadpan.evaluate:main"
+serve = "deadpan.server.app:serve"
 
 [build-system]
 requires = ["hatchling"]

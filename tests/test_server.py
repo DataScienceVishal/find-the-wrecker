@@ -1,0 +1,193 @@
+"""The HTTP side: /live, /status and /health, through FastAPI's test client."""
+
+import json
+import shutil
+
+import pytest
+from fastapi.testclient import TestClient
+from helpers import Calendar
+from programmes import Stub, scripted_game
+
+from deadpan.server.app import (
+    CLOSED_FOR_TODAY,
+    ServerParts,
+    ServerSettings,
+    count_streaming,
+    create_app,
+    prepare_data_dir,
+)
+from deadpan.server.broadcast import NO_WAIT, Broadcast
+from deadpan.server.guards import DailyBook, StreamLimits
+
+
+def parts_for(tmp_path, hours=3.0):
+    return ServerParts(
+        settings=ServerSettings(),
+        broadcast=Broadcast(Stub(scripted_game), NO_WAIT, stop_after=1),
+        book=DailyBook(
+            tmp_path / "today.json", games_per_day=10, streaming_hours=hours
+        ),
+        limits=StreamLimits(),
+        persistent=True,
+        blocked=lambda: None,
+    )
+
+
+def events_in(body):
+    found = []
+    for block in body.replace("\r\n", "\n").split("\n\n"):
+        lines = [line for line in block.splitlines() if not line.startswith(":")]
+        fields = dict(line.split(": ", 1) for line in lines if ": " in line)
+        if "event" in fields:
+            found.append((fields["event"], json.loads(fields["data"])))
+    return found
+
+
+class Room:
+    """Stands in for the broadcast where only its viewers and its closing matter."""
+
+    def __init__(self, viewers):
+        self.viewers = viewers
+        self.closed_with = None
+
+    @property
+    def closed(self):
+        return self.closed_with is not None
+
+    def close_for_today(self, text):
+        self.closed_with = text
+
+    def reopen(self):
+        self.closed_with = None
+
+
+def test_a_stream_carries_one_whole_game(tmp_path):
+    with TestClient(create_app(parts_for(tmp_path))) as client:
+        response = client.get("/live", headers={"origin": "https://vishalkhan.me"})
+    kinds = [kind for kind, _ in events_in(response.text)]
+    assert kinds[0] == "game"
+    assert kinds[-1] == "end"
+    assert response.headers["content-type"].startswith("text/event-stream")
+    assert response.headers["access-control-allow-origin"] == "https://vishalkhan.me"
+
+
+def test_only_the_sites_origins_get_cors_headers(tmp_path):
+    with TestClient(create_app(parts_for(tmp_path))) as client:
+        foreign = client.get("/health", headers={"origin": "https://example.com"})
+        preflight = client.options(
+            "/live",
+            headers={
+                "origin": "https://www.vishalkhan.me",
+                "access-control-request-method": "GET",
+                "access-control-request-headers": "last-event-id",
+            },
+        )
+    assert "access-control-allow-origin" not in foreign.headers
+    assert preflight.status_code == 200
+    assert "last-event-id" in preflight.headers["access-control-allow-headers"].lower()
+
+
+def test_a_fourth_stream_from_one_address_is_closed(tmp_path):
+    parts = parts_for(tmp_path)
+    for _ in range(3):
+        parts.limits.open("testclient")
+    with TestClient(create_app(parts)) as client:
+        [(kind, payload)] = events_in(client.get("/live").text)
+    assert kind == "closed"
+    assert "3 streams" in payload["text"]
+
+
+def test_after_the_days_hours_no_stream_opens(tmp_path):
+    parts = parts_for(tmp_path, hours=1.0)
+    parts.book.add_streaming(3600)
+    with TestClient(create_app(parts)) as client:
+        body = client.get("/live").text
+    assert events_in(body) == [("closed", {"text": CLOSED_FOR_TODAY})]
+
+
+def test_a_bad_last_event_id_gets_the_whole_game(tmp_path):
+    with TestClient(create_app(parts_for(tmp_path))) as client:
+        body = client.get("/live", headers={"last-event-id": "not a number"}).text
+    assert events_in(body)[0][0] == "game"
+
+
+def test_status_reports_the_guards_and_the_address_it_sees(tmp_path):
+    with TestClient(create_app(parts_for(tmp_path))) as client:
+        status = client.get(
+            "/status", headers={"x-forwarded-for": "6.6.6.6, 203.0.113.9"}
+        ).json()
+    assert status == {
+        "showing": "idle",
+        "viewers": 0,
+        "live_games_left_today": 10,
+        "streaming_minutes_left_today": 180,
+        "live_blocked": None,
+        "persistent": True,
+        "your_address": "203.0.113.9",
+    }
+
+
+def test_counting_streaming_time_closes_the_day_and_a_new_day_reopens_it(tmp_path):
+    calendar = Calendar()
+    book = DailyBook(
+        tmp_path / "today.json", games_per_day=10, streaming_hours=1.0, today=calendar
+    )
+    room = Room(viewers=1)
+    count_streaming(book, room, 1800)
+    assert room.closed_with is None
+    count_streaming(book, room, 1800)
+    assert room.closed_with == CLOSED_FOR_TODAY
+    calendar.day = "2026-11-23"
+    room.viewers = 0
+    count_streaming(book, room, 15)
+    assert room.closed_with is None
+    assert book.streaming_left() == 3600
+
+
+def test_settings_come_from_the_environment(monkeypatch):
+    monkeypatch.setenv("DEADPAN_PLAYERS", "scripted")
+    monkeypatch.setenv("LIVE_GAMES_ENABLED", "False")
+    monkeypatch.setenv("LIVE_GAMES_PER_DAY", "4")
+    monkeypatch.setenv("STREAMING_HOURS_PER_DAY", "1.5")
+    monkeypatch.setenv("DEADPAN_ORIGINS", "https://a.example, https://b.example")
+    settings = ServerSettings.from_env()
+    assert (
+        settings.players,
+        settings.live_enabled,
+        settings.live_games_per_day,
+        settings.streaming_hours,
+    ) == ("scripted", False, 4, 1.5)
+    assert settings.origins == ("https://a.example", "https://b.example")
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("DEADPAN_PLAYERS", "robots"),
+        ("LIVE_GAMES_ENABLED", "maybe"),
+        ("LIVE_GAMES_PER_DAY", "ten"),
+    ],
+)
+def test_a_bad_setting_stops_the_server_with_its_name(monkeypatch, name, value):
+    monkeypatch.setenv(name, value)
+    with pytest.raises(ValueError, match=name):
+        ServerSettings.from_env()
+
+
+def test_without_the_share_the_server_uses_a_temporary_folder(tmp_path):
+    assert prepare_data_dir(tmp_path) == (tmp_path, True)
+    folder, persistent = prepare_data_dir(tmp_path / "no-share-here")
+    assert persistent is False
+    assert folder.is_dir()
+    assert folder != tmp_path / "no-share-here"
+    shutil.rmtree(folder)
+
+
+def test_the_server_is_wired_from_its_settings(tmp_path):
+    scripted = ServerParts.from_settings(
+        ServerSettings(players="scripted", data_dir=tmp_path)
+    )
+    assert scripted.persistent is True
+    assert scripted.blocked() is None
+    llm = ServerParts.from_settings(ServerSettings(data_dir=tmp_path))
+    assert "Azure settings" in llm.blocked()
