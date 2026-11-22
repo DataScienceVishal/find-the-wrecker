@@ -113,7 +113,9 @@ def unusable(completion: Completion, max_output_tokens: int) -> UnusableReply | 
 # validator fails unless the protocol is runtime_checkable.
 @runtime_checkable
 class Provider(Protocol):
-    def complete(self, messages: list[Message], **kwargs) -> Completion: ...
+    def complete(
+        self, messages: list[Message], *, max_output_tokens: int, **kwargs
+    ) -> Completion: ...
 
 
 def env_number(name: str, kind: type, default: float) -> float:
@@ -137,9 +139,6 @@ class Settings:
         default_factory=lambda: os.getenv("AZURE_OPENAI_API_VERSION", "2024-10-21")
     )
     model: str = field(default_factory=lambda: os.getenv("LLM_MODEL", "gpt-5-mini"))
-    max_output_tokens: int = field(
-        default_factory=lambda: env_number("LLM_MAX_OUTPUT_TOKENS", int, 2000)
-    )
     temperature: float = field(
         default_factory=lambda: env_number("LLM_TEMPERATURE", float, 0.3)
     )
@@ -208,25 +207,30 @@ class AzureProvider:
                 max_retries=self.settings.max_retries,
             )
 
-    def _payload(self, messages: list[Message], **kwargs) -> dict:
+    def _payload(
+        self, messages: list[Message], *, max_output_tokens: int, **kwargs
+    ) -> dict:
         s = self.settings
         payload: dict = {
             "model": s.model,
             "messages": [{"role": m.role, "content": m.content} for m in messages],
         }
-        limit = kwargs.get("max_output_tokens", s.max_output_tokens)
         if s.is_reasoning_model:
-            payload["max_completion_tokens"] = limit
+            payload["max_completion_tokens"] = max_output_tokens
             if s.reasoning_effort:
                 payload["reasoning_effort"] = s.reasoning_effort
         else:
-            payload["max_tokens"] = limit
+            payload["max_tokens"] = max_output_tokens
             payload["temperature"] = kwargs.get("temperature", s.temperature)
         return payload
 
-    def complete(self, messages: list[Message], **kwargs) -> Completion:
+    # The limit has no default here, so MAX_OUTPUT_TOKENS in bridge.py is the
+    # only one in the repo.
+    def complete(
+        self, messages: list[Message], *, max_output_tokens: int, **kwargs
+    ) -> Completion:
         self.ledger.check()
-        payload = self._payload(messages, **kwargs)
+        payload = self._payload(messages, max_output_tokens=max_output_tokens, **kwargs)
         try:
             response = self._client.chat.completions.create(**payload)
         except openai.APIError as error:

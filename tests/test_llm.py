@@ -74,10 +74,21 @@ def test_a_reasoning_deployment_gets_no_temperature(tmp_path):
 
 
 def test_an_older_deployment_gets_max_tokens_and_a_temperature(tmp_path):
-    payload = provider_for("gpt-4o", tmp_path / "ledger.json")._payload(MESSAGES)
+    payload = provider_for("gpt-4o", tmp_path / "ledger.json")._payload(
+        MESSAGES, max_output_tokens=MAX_OUTPUT_TOKENS
+    )
     assert "max_completion_tokens" not in payload
-    assert payload["max_tokens"] == Settings().max_output_tokens
+    assert payload["max_tokens"] == MAX_OUTPUT_TOKENS
     assert "temperature" in payload
+
+
+def test_no_request_goes_out_without_the_callers_output_limit(tmp_path):
+    # The settings hold no limit to fall back on, so leaving it out is refused.
+    provider = provider_for("gpt-5-mini", tmp_path / "ledger.json")
+    provider._client, requests = recording_client()
+    with pytest.raises(TypeError, match="max_output_tokens"):
+        provider.complete(MESSAGES)
+    assert requests == []
 
 
 def test_a_v1_endpoint_uses_the_plain_openai_client(tmp_path):
