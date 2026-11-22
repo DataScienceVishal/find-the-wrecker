@@ -17,7 +17,8 @@ from deadpan.game.state import GameState
 from deadpan.game.views import View, render
 from deadpan.players.base import Player
 
-# 1 is the first live game, saved before turns were recorded; 2 adds them.
+# A transcript with no format field is the first live game, saved before turns
+# were recorded. 2 adds the turns.
 FORMAT = 2
 
 
@@ -69,11 +70,6 @@ def save_transcript(
     was paid for, and the same seed plays differently each time.
     """
     folder.mkdir(parents=True, exist_ok=True)
-    path = folder / f"seed-{state.seed}-{players}.json"
-    copy = 2
-    while path.exists():
-        path = folder / f"seed-{state.seed}-{players}-{copy}.json"
-        copy += 1
     record = {
         "format": FORMAT,
         "players": players,
@@ -83,8 +79,20 @@ def save_transcript(
         "state": state.model_dump(mode="json", exclude={"id"}),
         "turns": turns or [],
     }
-    path.write_text(json.dumps(record, indent=2, default=str) + "\n", encoding="utf-8")
-    return path
+    text = json.dumps(record, indent=2, default=str) + "\n"
+    stem = f"seed-{state.seed}-{players}"
+    path = folder / f"{stem}.json"
+    copy = 2
+    while True:
+        # Mode "x" refuses a file that exists, at the moment of opening it, so
+        # a save that lands between looking and writing cannot replace a game.
+        try:
+            with path.open("x", encoding="utf-8") as sink:
+                sink.write(text)
+            return path
+        except FileExistsError:
+            path = folder / f"{stem}-{copy}.json"
+            copy += 1
 
 
 def _commit() -> str:

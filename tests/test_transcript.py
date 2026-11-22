@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 from helpers import ISLAND, NAMES, make_state
 
@@ -55,6 +56,19 @@ def test_a_saved_transcript_holds_the_turns_and_is_never_overwritten(tmp_path):
     assert record["format"] == FORMAT
     assert len(record["turns"]) == len(turns)
     assert record["state"]["seed"] == 7
+
+
+def test_a_save_keeps_the_earlier_file_when_another_appears_after_the_check(
+    tmp_path, monkeypatch
+):
+    first = save_transcript(make_state(), tmp_path, "scripted")
+    before = first.read_text(encoding="utf-8")
+    # As if another save created the file between looking for the name and
+    # writing to it.
+    monkeypatch.setattr(Path, "exists", lambda self: False)
+    second = save_transcript(make_state(), tmp_path, "scripted")
+    assert second != first
+    assert first.read_text(encoding="utf-8") == before
 
 
 def test_the_commit_comes_from_the_environment_when_set(tmp_path, monkeypatch):
