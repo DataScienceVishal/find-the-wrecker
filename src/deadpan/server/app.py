@@ -14,6 +14,7 @@ import random
 import re
 import shutil
 import tempfile
+import time
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -47,6 +48,7 @@ ORIGINS = (
 )
 CLOSED_FOR_TODAY = "Live viewing is closed for today. It opens again at midnight UTC."
 STREAMING_SAMPLE_SECONDS = 15
+LONGEST_SAMPLE_SECONDS = 60
 # How soon a browser reconnects after the ingress cuts a stream.
 RECONNECT_MS = 1000
 # Sent with `closed`, so that a page which never closes its EventSource asks
@@ -205,14 +207,23 @@ def count_streaming(book: DailyBook, broadcast: Broadcast, seconds: float) -> No
         broadcast.reopen()
 
 
-async def _keep_count(parts: ServerParts) -> None:
+async def keep_counting(
+    book: DailyBook,
+    broadcast: Broadcast,
+    clock: Callable[[], float] = time.monotonic,
+) -> None:
+    last = clock()
     while True:
         await asyncio.sleep(STREAMING_SAMPLE_SECONDS)
+        # A sample runs late when /status requests fill the thread pool, so it
+        # counts the time that has passed, not the interval it was set for.
+        # count_streaming sees the viewers only at the sample, so one long gap
+        # counts no more than LONGEST_SAMPLE_SECONDS.
+        now = clock()
+        seconds, last = min(now - last, LONGEST_SAMPLE_SECONDS), now
         try:
             # In a thread: the count is written to the share, which can stall.
-            await asyncio.to_thread(
-                count_streaming, parts.book, parts.broadcast, STREAMING_SAMPLE_SECONDS
-            )
+            await asyncio.to_thread(count_streaming, book, broadcast, seconds)
         except Exception:
             # Uncounted, the daily hours would never run out.
             log.exception("Counting streaming time failed; trying again next time.")
@@ -306,7 +317,7 @@ def create_app(parts: ServerParts | None = None) -> FastAPI:
     @contextlib.asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         parts.broadcast.start(asyncio.get_running_loop())
-        counting = asyncio.create_task(_keep_count(parts))
+        counting = asyncio.create_task(keep_counting(parts.book, parts.broadcast))
         ending = asyncio.create_task(_stop_with_server(parts.broadcast, stopping))
         try:
             yield

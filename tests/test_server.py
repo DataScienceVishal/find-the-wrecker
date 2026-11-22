@@ -20,6 +20,7 @@ from deadpan.server.app import (
     ServerSettings,
     count_streaming,
     create_app,
+    keep_counting,
     prepare_data_dir,
     serve,
 )
@@ -234,6 +235,39 @@ def test_counting_streaming_time_closes_the_day_and_a_new_day_reopens_it(tmp_pat
     count_streaming(book, room, 15)
     assert room.closed_with is None
     assert book.streaming_left() == 3600
+
+
+class Added:
+    """Stands in for the daily book, keeping each amount of streaming added."""
+
+    def __init__(self):
+        self.seconds = []
+
+    def add_streaming(self, seconds):
+        self.seconds.append(seconds)
+
+    def streaming_left(self):
+        return 3600.0
+
+
+def test_a_late_sample_counts_the_time_since_the_last_one(monkeypatch):
+    monkeypatch.setattr("deadpan.server.app.STREAMING_SAMPLE_SECONDS", 0.001)
+    # Counting starts at 1000 s. The first sample runs 40 s later, as one can
+    # when /status requests fill the thread pool, and the next 500 s after it.
+    readings = [1000.0, 1040.0, 1540.0]
+    book = Added()
+
+    def clock():
+        return readings.pop(0) if len(readings) > 1 else readings[0]
+
+    async def two_samples():
+        counting = asyncio.create_task(keep_counting(book, Room(viewers=1), clock))
+        while len(book.seconds) < 2:
+            await asyncio.sleep(0.01)
+        counting.cancel()
+
+    asyncio.run(asyncio.wait_for(two_samples(), timeout=10))
+    assert book.seconds[:2] == [40.0, 60.0]
 
 
 def test_settings_come_from_the_environment(monkeypatch):
