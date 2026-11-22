@@ -237,3 +237,10 @@ def test_the_server_is_wired_from_its_settings(tmp_path, monkeypatch):
     assert scripted.recorded_games() == 11
     llm = ServerParts.from_settings(ServerSettings(data_dir=tmp_path))
     assert "Azure settings" in llm.blocked()
+
+
+def test_a_finished_stream_gives_its_slot_back(tmp_path):
+    parts = parts_for(tmp_path)
+    with TestClient(create_app(parts)) as client:
+        client.get("/live")
+    assert [parts.limits.open("testclient") for _ in range(3)] == [None, None, None]

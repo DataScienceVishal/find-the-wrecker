@@ -1,9 +1,12 @@
 import asyncio
 import contextlib
+import random
 
 import pytest
+from helpers import ISLAND
 from programmes import Paused, Stub, scripted_game
 
+from deadpan.llm.budget import SpendLedger
 from deadpan.server.broadcast import (
     CHOICE_FAILED,
     NO_WAIT,
@@ -11,7 +14,8 @@ from deadpan.server.broadcast import (
     Broadcast,
     Pacing,
 )
-from deadpan.server.games import GameStopped
+from deadpan.server.games import GameStopped, Programme, ReplayPool
+from deadpan.server.guards import DailyBook
 
 
 async def watch(broadcast, last_id=None, until=None):
@@ -229,3 +233,43 @@ def test_closing_for_the_day_lets_the_game_finish_then_closes_every_stream():
     assert events[-1].data["text"] == "Live viewing is closed for today."
     assert stub.asked == 1
     assert broadcast.closed
+
+
+def test_a_real_programme_plays_through_the_flow_in_the_game_thread(tmp_path):
+    # The production path: DeadpanFlow's kickoff inside the worker thread while
+    # the asyncio loop runs in the main one.
+    programme = Programme(
+        players="scripted",
+        live_enabled=True,
+        board=ISLAND,
+        book=DailyBook(tmp_path / "today.json", games_per_day=10, streaming_hours=3),
+        pool=ReplayPool([], ISLAND, random.Random(1)),
+        provider=None,
+        ledger=SpendLedger(path=tmp_path / "spend.json"),
+        persistent=False,
+        transcripts=tmp_path / "transcripts",
+        rng=random.Random(1),
+    )
+    broadcast = Broadcast(programme, NO_WAIT, stop_after=1)
+    events = run(broadcast, lambda: watch(broadcast))
+    assert events[0].data["played_by"] == "scripted"
+    assert events[-1].type == "end"
+    assert events[-1].data["winner"] is not None
+
+
+def test_a_viewer_who_leaves_at_end_is_never_shown_that_game_again():
+    # The page closes its stream on `end`; the next press must not get the
+    # finished game back, which would make the page stop at once.
+    pacing = Pacing(tick=0, reveal=0, think=0, intermission=0.2)
+    broadcast = Broadcast(Stub(scripted_game, scripted_game), pacing, stop_after=2)
+
+    async def scenario():
+        first = await watch(broadcast, until=lambda e: e[-1].type == "end")
+        second = await watch(broadcast)
+        return first[0].data["game_id"], second
+
+    finished, second = run(broadcast, scenario)
+    stale = [e for e in second if e.data["game_id"] == finished]
+    assert [e.type for e in stale] in ([], ["intermission"])
+    assert second[-1].type == "end"
+    assert second[-1].data["game_id"] != finished
