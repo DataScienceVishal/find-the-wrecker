@@ -170,6 +170,15 @@ def test_after_the_days_hours_no_stream_opens(tmp_path):
     assert events_in(body) == [("closed", {"text": CLOSED_FOR_TODAY})]
 
 
+def test_closed_asks_the_browser_to_wait_an_hour_before_it_reconnects(tmp_path):
+    parts = parts_for(tmp_path, hours=1.0)
+    parts.book.add_streaming(3600)
+    with TestClient(create_app(parts)) as client:
+        lines = client.get("/live").text.splitlines()
+    assert "event: closed" in lines
+    assert "retry: 3600000" in lines
+
+
 @pytest.mark.parametrize(
     "last_id",
     [b"not a number", b"\xb2", b"1" * 4301],

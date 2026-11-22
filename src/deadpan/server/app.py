@@ -49,6 +49,10 @@ CLOSED_FOR_TODAY = "Live viewing is closed for today. It opens again at midnight
 STREAMING_SAMPLE_SECONDS = 15
 # How soon a browser reconnects after the ingress cuts a stream.
 RECONNECT_MS = 1000
+# Sent with `closed`, so that a page which never closes its EventSource asks
+# again once an hour, not every second until midnight UTC, each time a request
+# the app is billed for.
+CLOSED_RECONNECT_MS = 3_600_000
 # Once the server starts to stop, how long a stream is given to end before
 # sse-starlette cancels it, which leaves its response unfinished.
 STOPPING_GRACE_SECONDS = 5
@@ -255,7 +259,11 @@ def _last_id(request: Request) -> int | None:
 
 
 def _closed(text: str) -> dict:
-    return {"event": "closed", "data": json.dumps({"text": text})}
+    return {
+        "event": "closed",
+        "data": json.dumps({"text": text}),
+        "retry": CLOSED_RECONNECT_MS,
+    }
 
 
 async def _only(event: dict) -> AsyncIterator[dict]:
