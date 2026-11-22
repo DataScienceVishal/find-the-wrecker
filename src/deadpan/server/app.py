@@ -186,10 +186,27 @@ async def _keep_count(parts: ServerParts) -> None:
     while True:
         await asyncio.sleep(STREAMING_SAMPLE_SECONDS)
         try:
-            count_streaming(parts.book, parts.broadcast, STREAMING_SAMPLE_SECONDS)
+            # In a thread: the count is written to the share, which can stall.
+            await asyncio.to_thread(
+                count_streaming, parts.book, parts.broadcast, STREAMING_SAMPLE_SECONDS
+            )
         except Exception:
             # Uncounted, the daily hours would never run out.
             log.exception("Counting streaming time failed; trying again next time.")
+
+
+def _status(parts: ServerParts, address: str) -> dict:
+    return {
+        "players": parts.settings.players,
+        "recorded_games": parts.recorded_games(),
+        "showing": parts.broadcast.showing,
+        "viewers": parts.broadcast.viewers,
+        "live_games_left_today": parts.book.games_left(),
+        "streaming_minutes_left_today": int(parts.book.streaming_left() // 60),
+        "live_blocked": parts.blocked(),
+        "persistent": parts.persistent,
+        "your_address": address,
+    }
 
 
 def _address(request: Request) -> str:
@@ -269,17 +286,8 @@ def create_app(parts: ServerParts | None = None) -> FastAPI:
 
     @app.get("/status")
     async def status(request: Request) -> dict:
-        return {
-            "players": parts.settings.players,
-            "recorded_games": parts.recorded_games(),
-            "showing": parts.broadcast.showing,
-            "viewers": parts.broadcast.viewers,
-            "live_games_left_today": parts.book.games_left(),
-            "streaming_minutes_left_today": int(parts.book.streaming_left() // 60),
-            "live_blocked": parts.blocked(),
-            "persistent": parts.persistent,
-            "your_address": _address(request),
-        }
+        # In a thread: the guards read the spend ledger from the share.
+        return await asyncio.to_thread(_status, parts, _address(request))
 
     @app.get("/live")
     async def live(request: Request) -> EventSourceResponse:
