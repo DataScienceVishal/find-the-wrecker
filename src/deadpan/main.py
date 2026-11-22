@@ -11,7 +11,6 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import urlparse
 
-import openai
 from crewai.flow import Flow, listen, router, start
 
 from deadpan.game.board import Board, load_board
@@ -20,7 +19,7 @@ from deadpan.game.state import GameConfig, GameState
 from deadpan.game.table import render_game
 from deadpan.game.transcript import TurnRecorder, save_transcript
 from deadpan.game.turns import SILENT, Observer, play_until_meeting, run_meeting
-from deadpan.llm.adapter import AzureProvider, Settings
+from deadpan.llm.adapter import AzureError, AzureProvider, Settings
 from deadpan.llm.bridge import AdapterLLM
 from deadpan.llm.budget import BudgetExceeded
 from deadpan.players.agent import AgentPlayer
@@ -202,7 +201,7 @@ def play_agent_game(
     path = None
     try:
         flow.kickoff(inputs={"seed": seed})
-    except (openai.APIError, BudgetExceeded) as error:
+    except (AzureError, BudgetExceeded) as error:
         failure = error
     finally:
         after = provider.ledger.project_total()

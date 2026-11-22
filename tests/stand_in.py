@@ -6,6 +6,8 @@ Azure would bill.
 """
 
 import httpx
+
+# refused() builds the SDK's own 404 error, the one AzureProvider would raise.
 import openai
 
 from deadpan.llm.adapter import Completion, Message, Settings

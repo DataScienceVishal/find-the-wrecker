@@ -17,6 +17,8 @@ from dataclasses import dataclass, field
 from typing import Protocol, runtime_checkable
 from urllib.parse import urlparse
 
+import openai
+
 from deadpan.llm.budget import SpendLedger
 
 # gpt-5-mini and the other reasoning deployments reject a non-default
@@ -58,6 +60,13 @@ class ReasoningBudgetExhausted(UnusableReply):
     The fix is a larger limit, and asking again at the same limit pays for the
     same failure twice.
     """
+
+
+# The SDK's base class for a request that failed: Azure answered with an error
+# status, the wait ran out, or the connection dropped. Callers catch it by this
+# name instead of importing openai, and tests/test_boundaries.py fails if any
+# module but this one does.
+AzureError = openai.APIError
 
 
 def unusable(completion: Completion, max_output_tokens: int) -> UnusableReply | None:
@@ -174,19 +183,17 @@ class AzureProvider:
                 "Scripted games need no Azure; only --agents does."
             )
         self.ledger = ledger or SpendLedger()
-        from openai import AzureOpenAI, OpenAI
-
         if self.settings.uses_v1_api:
             # AzureOpenAI would add its own /openai/deployments/... path after
             # /openai/v1/, an address Azure answers with 404.
-            self._client = OpenAI(
+            self._client = openai.OpenAI(
                 base_url=self.settings.endpoint,
                 api_key=self.settings.api_key,
                 timeout=self.settings.timeout_seconds,
                 max_retries=self.settings.max_retries,
             )
         else:
-            self._client = AzureOpenAI(
+            self._client = openai.AzureOpenAI(
                 azure_endpoint=self.settings.endpoint,
                 api_key=self.settings.api_key,
                 api_version=self.settings.api_version,

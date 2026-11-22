@@ -7,6 +7,8 @@ payload is checked before anything would be sent.
 import json
 
 import pytest
+
+# The SDK's own client classes, to check which one the adapter builds.
 from openai import AzureOpenAI, OpenAI
 from stand_in import StandInProvider, empty_reply, in_order
 
