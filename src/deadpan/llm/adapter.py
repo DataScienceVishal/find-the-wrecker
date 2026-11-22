@@ -1,10 +1,10 @@
 """The only place in the repo that talks to an LLM.
 
-Every LLM call goes through this module. `get_provider()` returns an
-AzureProvider when the Azure settings are present and raises when they are not,
-so nothing downstream ever receives a reply that Azure did not write. The test
-suite never calls Azure: its replies come from the stand-in provider in
-tests/stand_in.py, and sockets are blocked while the tests run.
+Every LLM call goes through this module. `AzureProvider()` raises when the Azure
+settings are missing, so nothing downstream ever receives a reply that Azure
+did not write. The test suite never calls Azure: its replies come from the
+stand-in provider in tests/stand_in.py, and sockets are blocked while the tests
+run.
 
 Copied from catch-rate's src/llm/adapter.py, which carries the reasons behind
 each setting.
@@ -249,7 +249,3 @@ class AzureProvider:
             model=self.settings.model,
             finish_reason=choice.finish_reason or "",
         )
-
-
-def get_provider(settings: Settings | None = None) -> Provider:
-    return AzureProvider(settings)
