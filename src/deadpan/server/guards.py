@@ -59,6 +59,9 @@ class DailyBook:
         self.today = today
         # The game thread takes games while the event loop adds streaming time.
         self._lock = threading.Lock()
+        # Writes take a lock of their own, so a reader never waits on the share,
+        # and writes still land in order, each with the latest counts.
+        self._writing = threading.Lock()
         self._day, self._games, self._streamed = self._load()
 
     def _load(self) -> tuple[str, int, float]:
@@ -86,11 +89,16 @@ class DailyBook:
             self._day, self._games, self._streamed = today, 0, 0.0
 
     def _save(self) -> None:
-        book = {
-            "day": self._day,
-            "live_games": self._games,
-            "streaming_seconds": self._streamed,
-        }
+        with self._writing:
+            with self._lock:
+                book = {
+                    "day": self._day,
+                    "live_games": self._games,
+                    "streaming_seconds": self._streamed,
+                }
+            self._write(book)
+
+    def _write(self, book: dict) -> None:
         try:
             write_json(self.path, book)
         except OSError as problem:
@@ -111,14 +119,14 @@ class DailyBook:
             if self._games >= self.games_per_day:
                 return False
             self._games += 1
-            self._save()
-            return True
+        self._save()
+        return True
 
     def add_streaming(self, seconds: float) -> None:
         with self._lock:
             self._roll_over()
             self._streamed += seconds
-            self._save()
+        self._save()
 
     def streaming_left(self) -> float:
         with self._lock:

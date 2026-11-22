@@ -1,4 +1,6 @@
 import logging
+import threading
+import time
 
 import pytest
 from helpers import Calendar
@@ -70,3 +72,24 @@ def test_three_streams_per_address_and_a_limit_in_all():
 )
 def test_the_address_is_the_rightmost_forwarded_entry(headers, peer, address):
     assert client_address(headers, peer) == address
+
+
+def test_a_slow_write_to_the_share_does_not_hold_up_readers(tmp_path, monkeypatch):
+    book = book_at(tmp_path / "today.json", Calendar())
+    writing = threading.Event()
+
+    def slow(path, value):
+        writing.set()
+        time.sleep(0.5)
+
+    monkeypatch.setattr(guards, "write_json", slow)
+    taker = threading.Thread(target=book.take_game)
+    taker.start()
+    writing.wait(2)
+    began = time.monotonic()
+    left = book.streaming_left()
+    waited = time.monotonic() - began
+    taker.join()
+    assert left == 3600
+    assert waited < 0.2
+    assert book.games_left() == 1
