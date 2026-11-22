@@ -314,7 +314,15 @@ def create_app(parts: ServerParts | None = None) -> FastAPI:
             if parts.temporary_folder is not None:
                 _remove_temporary(parts.temporary_folder)
 
-    app = FastAPI(title="Find the Wrecker", lifespan=lifespan)
+    # The page needs none of FastAPI's documentation pages, and they would show
+    # anyone the server's routes and parameters.
+    app = FastAPI(
+        title="Find the Wrecker",
+        lifespan=lifespan,
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+    )
     app.add_middleware(
         CORSMiddleware,
         allow_origins=list(parts.settings.origins),

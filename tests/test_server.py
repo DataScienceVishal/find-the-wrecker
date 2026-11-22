@@ -322,6 +322,13 @@ def test_the_temporary_folder_goes_when_the_server_stops_and_a_share_stays(
     assert (share / "keep.txt").read_text(encoding="utf-8") == "mine"
 
 
+@pytest.mark.parametrize(
+    "path", ["/docs", "/redoc", "/openapi.json", "/docs/oauth2-redirect"]
+)
+def test_no_api_documentation_is_served(tmp_path, path):
+    assert TestClient(create_app(parts_for(tmp_path))).get(path).status_code == 404
+
+
 def test_health_fails_while_the_game_thread_is_not_running(tmp_path):
     assert TestClient(create_app(parts_for(tmp_path))).get("/health").status_code == 503
     with TestClient(create_app(parts_for(tmp_path))) as client:
