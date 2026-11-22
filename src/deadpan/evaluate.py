@@ -23,7 +23,7 @@ from deadpan.game.state import GameState, Meeting, Vote
 from deadpan.game.truth import check_claims
 from deadpan.game.views import View
 from deadpan.players.detective import DetectivePlayer
-from deadpan.review import load_transcript
+from deadpan.review import TranscriptError, load_games
 
 
 class MeetingResult(BaseModel):
@@ -244,17 +244,21 @@ def main():
     )
     parser.add_argument("transcripts", type=Path, nargs="+")
     args = parser.parse_args()
+    try:
+        loaded, notes = load_games(args.transcripts)
+    except TranscriptError as error:
+        raise SystemExit(str(error)) from None
     results, games, skipped, left_out = [], 0, [], []
-    for path in args.transcripts:
-        record, state = load_transcript(path)
-        if not record.get("turns"):
+    for path, record, state in loaded:
+        # load_games refused any format 2 file with meetings and no turns, so
+        # a game with meetings and no turns here was saved before format 2.
+        if state.meetings and not record.get("turns"):
             skipped.append(path.name)
             continue
         games += 1
         revoted, missing = meeting_results(record, state)
         results.extend(revoted)
         left_out.extend(missing)
-    notes = []
     if skipped:
         notes.append(f"Skipped, saved before turns were kept: {', '.join(skipped)}.")
     notes += [f"Left out of the re-vote: {note}." for note in left_out]
