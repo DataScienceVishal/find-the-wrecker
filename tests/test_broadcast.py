@@ -1,5 +1,3 @@
-"""The broadcast: one game at a time, and the same events for every viewer."""
-
 import asyncio
 import contextlib
 

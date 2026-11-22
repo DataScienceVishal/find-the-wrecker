@@ -61,7 +61,11 @@ def tick_event(state: GameState) -> dict:
     meeting = state.pending
     found = None
     if meeting is not None and meeting.cause == "body" and meeting.tick == state.tick:
-        found = {"by": meeting.called_by, "body": meeting.body, "room": meeting.body_room}
+        found = {
+            "by": meeting.called_by,
+            "body": meeting.body,
+            "room": meeting.body_room,
+        }
     return {
         "tick": state.tick,
         "positions": {name: state.positions[name] for name in still_in},

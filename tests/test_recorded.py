@@ -1,5 +1,3 @@
-"""Replays: a recorded game played again from its recorded replies."""
-
 from pathlib import Path
 
 from helpers import ISLAND, NAMES

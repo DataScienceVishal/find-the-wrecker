@@ -1,5 +1,3 @@
-"""The daily book, the stream limits and the visitor's address."""
-
 import logging
 
 import pytest

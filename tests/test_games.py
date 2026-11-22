@@ -1,5 +1,3 @@
-"""Choosing each game: live when every guard allows it, otherwise a recorded one."""
-
 import json
 import random
 import shutil

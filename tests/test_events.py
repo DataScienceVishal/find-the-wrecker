@@ -1,5 +1,3 @@
-"""Stream events built from game states, and the observer that sends them."""
-
 import json
 
 from helpers import ISLAND, NAMES, SMALL_BOARD, make_state
@@ -143,7 +141,11 @@ def test_a_replayed_game_sends_exactly_the_events_it_sent_live():
     sent, resent = [], []
     players = {name: ScriptedPlayer(name, 7, ISLAND) for name in NAMES}
     record = play_game(
-        7, GameConfig(), ISLAND, players, EventObserver(lambda *event: sent.append(event))
+        7,
+        GameConfig(),
+        ISLAND,
+        players,
+        EventObserver(lambda *event: sent.append(event)),
     )
     play_again(record, ISLAND, EventObserver(lambda *event: resent.append(event)))
     assert resent == sent

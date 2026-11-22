@@ -1,5 +1,3 @@
-"""The observer hooks: what they report, in what order, and that watching changes nothing."""
-
 from helpers import ISLAND, NAMES
 
 from deadpan.game.state import GameConfig
