@@ -188,6 +188,13 @@ def _rate(results: list[MeetingResult], side: str, outcome: str) -> str:
     return f"{hits} of {len(results)}"
 
 
+def _without_a_disproof(results: list[MeetingResult]) -> tuple[int, int]:
+    """LLM votes for the wrecker, and seats, among keepers holding no disproof."""
+    seats = sum(r.keeper_votes - len(r.refuters) for r in results)
+    votes = sum(r.llm_for_wrecker - r.llm_refuter_votes for r in results)
+    return votes, seats
+
+
 def evaluate_text(results: list[MeetingResult], games: int) -> str:
     knowable = [r for r in results if r.knowable]
     unknowable = [r for r in results if not r.knowable]
@@ -220,11 +227,16 @@ def evaluate_text(results: list[MeetingResult], games: int) -> str:
         f"detective {sum(r.detective_refuter_votes for r in results)} of {holding}."
     )
     # The rate without a disproof is what the rate with one has to beat
-    # before the LLM can be said to have used it.
-    without = sum(r.keeper_votes for r in results) - holding
+    # before the LLM can be said to have used it. Split by meeting, because in
+    # a meeting nobody could decide by evidence the keepers may still find the
+    # wrecker some other way, and pooling the two kinds hides that.
+    in_votes, in_seats = _without_a_disproof(knowable)
+    out_votes, out_seats = _without_a_disproof(unknowable)
     lines.append(
         "LLM keepers with no disproof who voted for the wrecker: "
-        f"{sum(r.llm_for_wrecker for r in results) - llm_holding} of {without}."
+        f"{in_votes + out_votes} of {in_seats + out_seats}; "
+        f"{in_votes} of {in_seats} in knowable meetings, "
+        f"{out_votes} of {out_seats} in the rest."
     )
     only_llm = sum(r.llm == "wrecker" and r.detective != "wrecker" for r in knowable)
     only_detective = sum(

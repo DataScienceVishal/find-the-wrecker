@@ -174,7 +174,12 @@ def test_the_llm_keepers_vote_for_the_wrecker_without_a_disproof_too():
     results, games = pilot_results()
     text = evaluate_text(results, games)
     assert "LLM 6 of 9, detective 9 of 9." in text
-    assert "LLM keepers with no disproof who voted for the wrecker: 21 of 35." in text
+    # Pooled, then split: keepers beside a disproof holder in the same meeting,
+    # and keepers in meetings where nobody held one.
+    assert (
+        "LLM keepers with no disproof who voted for the wrecker: 21 of 35; "
+        "2 of 9 in knowable meetings, 19 of 26 in the rest."
+    ) in text
 
 
 def without_a_vote_view(record, state):
