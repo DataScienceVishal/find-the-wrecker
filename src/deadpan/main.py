@@ -18,7 +18,7 @@ from deadpan.game.rules import deal
 from deadpan.game.state import GameConfig, GameState
 from deadpan.game.table import render_game
 from deadpan.game.transcript import TurnRecorder, save_transcript
-from deadpan.game.turns import play_until_meeting, run_meeting
+from deadpan.game.turns import SILENT, Observer, play_until_meeting, run_meeting
 from deadpan.llm.adapter import AzureProvider, Settings
 from deadpan.llm.bridge import AdapterLLM
 from deadpan.llm.budget import BudgetExceeded
@@ -32,11 +32,19 @@ DEALT = ("seats", "wrecker", "jobs", "cover", "positions", "ready_at")
 
 
 class DeadpanFlow(Flow[GameState]):
-    def __init__(self, board: Board, players: dict[str, Player], **kwargs):
+    def __init__(
+        self,
+        board: Board,
+        players: dict[str, Player],
+        observer: Observer = SILENT,
+        **kwargs,
+    ):
         super().__init__(**kwargs)
-        # Kept off the state: the map and the players are not game data.
+        # Kept off the state: the map, the players and whoever is watching
+        # are not game data.
         self.board = board
         self.players = players
+        self.observer = observer
 
     @start()
     def deal_roles(self):
@@ -50,7 +58,7 @@ class DeadpanFlow(Flow[GameState]):
 
     @listen("play")
     def play_ticks(self):
-        play_until_meeting(self.state, self.board, self.players)
+        play_until_meeting(self.state, self.board, self.players, self.observer)
 
     @router(play_ticks)
     def after_ticks(self) -> Literal["meeting", "game_over"]:
@@ -58,7 +66,7 @@ class DeadpanFlow(Flow[GameState]):
 
     @listen("meeting")
     def hold_meeting(self):
-        run_meeting(self.state, self.board, self.players)
+        run_meeting(self.state, self.board, self.players, self.observer)
 
     @router(hold_meeting)
     def after_meeting(self) -> Literal["play", "game_over"]:

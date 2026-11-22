@@ -8,6 +8,7 @@ import copy
 import json
 from collections.abc import Callable
 from functools import partial
+from typing import Literal, Protocol
 
 from deadpan.game.board import Board
 from deadpan.game.referee import check_action, check_statement, check_vote
@@ -18,7 +19,14 @@ from deadpan.game.rules import (
     speaking_order,
     start_meeting,
 )
-from deadpan.game.state import GameConfig, GameState, Statement, Violation, Vote
+from deadpan.game.state import (
+    GameConfig,
+    GameState,
+    Meeting,
+    Statement,
+    Violation,
+    Vote,
+)
 from deadpan.game.views import View, view_for
 from deadpan.players.base import Player
 
@@ -29,6 +37,55 @@ FALLBACKS = {
 }
 
 Check = Callable[[object], tuple[dict | None, str | None]]
+
+
+class Observer(Protocol):
+    """Follows a game as it is played, without any say in it.
+
+    The live server turns these calls into the events viewers see. A replayed
+    game goes through the same functions, so it makes the same calls.
+    """
+
+    def tick(self, state: GameState) -> None: ...
+
+    def meeting_started(self, state: GameState) -> None: ...
+
+    def thinking(
+        self, state: GameState, seat: str, phase: Literal["speak", "vote"]
+    ) -> None: ...
+
+    def statement(self, state: GameState, statement: Statement) -> None: ...
+
+    def voted(self, state: GameState, seat: str) -> None: ...
+
+    def vote_result(self, state: GameState, meeting: Meeting) -> None: ...
+
+
+class _Silent:
+    """The observer of a game nobody is watching."""
+
+    def tick(self, state: GameState) -> None:
+        pass
+
+    def meeting_started(self, state: GameState) -> None:
+        pass
+
+    def thinking(
+        self, state: GameState, seat: str, phase: Literal["speak", "vote"]
+    ) -> None:
+        pass
+
+    def statement(self, state: GameState, statement: Statement) -> None:
+        pass
+
+    def voted(self, state: GameState, seat: str) -> None:
+        pass
+
+    def vote_result(self, state: GameState, meeting: Meeting) -> None:
+        pass
+
+
+SILENT = _Silent()
 
 
 def ask(
@@ -65,7 +122,10 @@ def _record_violation(
 
 
 def play_until_meeting(
-    state: GameState, board: Board, players: dict[str, Player]
+    state: GameState,
+    board: Board,
+    players: dict[str, Player],
+    observer: Observer = SILENT,
 ) -> None:
     while state.winner is None and state.pending is None:
         # Every view is built before any reply is applied, so nobody's
@@ -76,23 +136,34 @@ def play_until_meeting(
             check = partial(check_action, state, board, name)
             actions[name], _ = ask(state, players[name], view, check)
         resolve_tick(state, board, actions)
+        observer.tick(state)
 
 
-def run_meeting(state: GameState, board: Board, players: dict[str, Player]) -> None:
+def run_meeting(
+    state: GameState,
+    board: Board,
+    players: dict[str, Player],
+    observer: Observer = SILENT,
+) -> None:
     start_meeting(state)
     meeting = state.pending
+    observer.meeting_started(state)
     for round_number in range(1, state.config.discussion_rounds + 1):
         for name in speaking_order(state):
             view = view_for(state, board, name, "speak")
             check = partial(check_statement, state, board, name)
+            observer.thinking(state, name, "speak")
             reply, fell_back = ask(state, players[name], view, check)
-            meeting.statements.append(
-                Statement(seat=name, round=round_number, fallback=fell_back, **reply)
+            statement = Statement(
+                seat=name, round=round_number, fallback=fell_back, **reply
             )
+            meeting.statements.append(statement)
+            observer.statement(state, statement)
 
     views = {name: view_for(state, board, name, "vote") for name in state.still_in()}
     votes = []
     for name, view in views.items():
+        observer.thinking(state, name, "vote")
         reply, fell_back = ask(
             state, players[name], view, partial(check_vote, state, name)
         )
@@ -104,18 +175,24 @@ def run_meeting(state: GameState, board: Board, players: dict[str, Player]) -> N
                 fallback=fell_back,
             )
         )
+        observer.voted(state, name)
     # Added together, after everyone has voted, so no vote can see another.
     meeting.votes.extend(votes)
     end_meeting(state, board)
+    observer.vote_result(state, meeting)
 
 
 def play_game(
-    seed: int, config: GameConfig, board: Board, players: dict[str, Player]
+    seed: int,
+    config: GameConfig,
+    board: Board,
+    players: dict[str, Player],
+    observer: Observer = SILENT,
 ) -> GameState:
     """A whole game without the Flow. The Flow in main.py runs the same steps."""
     state = deal(seed, config, board)
     while state.winner is None:
-        play_until_meeting(state, board, players)
+        play_until_meeting(state, board, players, observer)
         if state.pending is not None:
-            run_meeting(state, board, players)
+            run_meeting(state, board, players, observer)
     return state
