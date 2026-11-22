@@ -100,6 +100,17 @@ class Provider(Protocol):
     def complete(self, messages: list[Message], **kwargs) -> Completion: ...
 
 
+def env_number(name: str, kind: type, default: float) -> float:
+    """A number from the environment, or `default` when the variable is unset."""
+    raw = os.getenv(name, "").strip()
+    if not raw:
+        return default
+    try:
+        return kind(raw)
+    except ValueError:
+        raise ValueError(f"{name} is set to {raw!r}, which is not a number") from None
+
+
 @dataclass
 class Settings:
     endpoint: str = field(
@@ -111,23 +122,24 @@ class Settings:
     )
     model: str = field(default_factory=lambda: os.getenv("LLM_MODEL", "gpt-5-mini"))
     max_output_tokens: int = field(
-        default_factory=lambda: int(os.getenv("LLM_MAX_OUTPUT_TOKENS", "2000"))
+        default_factory=lambda: env_number("LLM_MAX_OUTPUT_TOKENS", int, 2000)
     )
     temperature: float = field(
-        default_factory=lambda: float(os.getenv("LLM_TEMPERATURE", "0.3"))
+        default_factory=lambda: env_number("LLM_TEMPERATURE", float, 0.3)
     )
     reasoning_effort: str = field(
         default_factory=lambda: os.getenv("LLM_REASONING_EFFORT", "low")
     )
-    # openai's default wait is 600 s a try, three tries in all. 300 s halves that
-    # and still does not cut off a reply Azure is writing and would bill anyway.
-    # The live server sets 60 s and one retry: a stalled call should end a game
-    # in about two minutes, not leave viewers watching "thinking" for fifteen.
+    # openai's default wait is 600 s a try, three tries in all, and the command
+    # line halves it. The server's image sets 60 s and one retry, so a stalled
+    # call ends a game in about two minutes rather than leaving viewers watching
+    # "thinking" for fifteen. Nothing recorded how long the pilot's calls took,
+    # so 60 s is a judgement that a reply seldom needs longer.
     timeout_seconds: float = field(
-        default_factory=lambda: float(os.getenv("LLM_TIMEOUT_SECONDS", "300"))
+        default_factory=lambda: env_number("LLM_TIMEOUT_SECONDS", float, 300.0)
     )
     max_retries: int = field(
-        default_factory=lambda: int(os.getenv("LLM_MAX_RETRIES", "2"))
+        default_factory=lambda: env_number("LLM_MAX_RETRIES", int, 2)
     )
 
     @property

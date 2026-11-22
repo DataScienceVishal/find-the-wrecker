@@ -20,19 +20,22 @@ from typing import Literal
 import uvicorn
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from sse_starlette.sse import EventSourceResponse
 
 from deadpan.game.board import load_board
 from deadpan.game.state import GameConfig
-from deadpan.llm.adapter import AzureProvider, Settings
+from deadpan.llm.adapter import AzureProvider, Settings, env_number
 from deadpan.llm.budget import SpendLedger
 from deadpan.server.broadcast import Broadcast
+from deadpan.server.events import LAYOUTS
 from deadpan.server.games import Programme, ReplayPool
 from deadpan.server.guards import DailyBook, StreamLimits, client_address
 
 log = logging.getLogger(__name__)
 
-# The site, and the two ports its development server has used.
+# The site; Vite's default development port; and 5180, where the portfolio's
+# development server runs.
 ORIGINS = (
     "https://vishalkhan.me",
     "https://www.vishalkhan.me",
@@ -65,8 +68,8 @@ class ServerSettings:
         return cls(
             players=players,
             live_enabled=_flag("LIVE_GAMES_ENABLED", default=True),
-            live_games_per_day=_number("LIVE_GAMES_PER_DAY", int, 10),
-            streaming_hours=_number("STREAMING_HOURS_PER_DAY", float, 3.0),
+            live_games_per_day=env_number("LIVE_GAMES_PER_DAY", int, 10),
+            streaming_hours=env_number("STREAMING_HOURS_PER_DAY", float, 3.0),
             data_dir=Path(os.getenv("DEADPAN_DATA_DIR", "/data")),
             origins=tuple(o.strip() for o in origins.split(",") if o.strip())
             or ORIGINS,
@@ -84,27 +87,20 @@ def _flag(name: str, default: bool) -> bool:
     raise ValueError(f"{name} is {raw!r}; it must be true or false.")
 
 
-def _number(name: str, kind: type, default: float) -> float:
-    raw = os.getenv(name)
-    if raw is None:
-        return default
-    try:
-        return kind(raw)
-    except ValueError:
-        raise ValueError(f"{name} is {raw!r}, which is not a number.") from None
-
-
 def prepare_data_dir(wanted: Path) -> tuple[Path, bool]:
     """Where the ledger, the daily book and saved games go, and whether that
     is the persistent share."""
     if wanted.is_dir() and _writable(wanted):
         return wanted, True
+    fallback = Path(tempfile.gettempdir()) / "deadpan-data"
+    fallback.mkdir(exist_ok=True)
     log.warning(
-        "No writable share at %s: the daily caps and the spend ledger reset on "
-        "every restart, so live LLM games are refused.",
+        "No writable share at %s, so using %s, which is not persistent storage: "
+        "live LLM games are refused.",
         wanted,
+        fallback,
     )
-    return Path(tempfile.mkdtemp(prefix="deadpan-data-")), False
+    return fallback, False
 
 
 def _writable(folder: Path) -> bool:
@@ -125,30 +121,37 @@ class ServerParts:
     limits: StreamLimits
     persistent: bool
     blocked: Callable[[], str | None]
+    recorded_games: Callable[[], int]
 
     @classmethod
     def from_settings(cls, settings: ServerSettings) -> "ServerParts":
         board = load_board(GameConfig().map_path)
-        data, persistent = prepare_data_dir(settings.data_dir)
+        if board.name not in LAYOUTS:
+            raise ValueError(
+                f"The map {board.name!r} has no layout in events.LAYOUTS, "
+                "so the page could not draw it."
+            )
+        share, persistent = prepare_data_dir(settings.data_dir)
         book = DailyBook(
-            data / "live-today.json",
+            share / "live-today.json",
             settings.live_games_per_day,
             settings.streaming_hours,
         )
-        ledger = SpendLedger(path=data / "deadpan-spend.json")
+        ledger = SpendLedger(path=share / "deadpan-spend.json")
         provider = None
         if settings.players == "agents":
             try:
                 provider = AzureProvider(Settings(), ledger)
             except RuntimeError as missing:
                 log.warning("Live LLM games are off: %s", missing)
-        transcripts = data / "transcripts"
+        transcripts = share / "transcripts"
+        pool = ReplayPool([Path("transcripts"), transcripts], board, random.Random())
         programme = Programme(
             players=settings.players,
             live_enabled=settings.live_enabled,
             board=board,
             book=book,
-            pool=ReplayPool([Path("transcripts"), transcripts], board, random.Random()),
+            pool=pool,
             provider=provider,
             ledger=ledger,
             persistent=persistent,
@@ -162,19 +165,20 @@ class ServerParts:
             limits=StreamLimits(),
             persistent=persistent,
             blocked=programme.blocked,
+            recorded_games=lambda: len(pool),
         )
 
 
-def count_streaming(book: DailyBook, room, seconds: float) -> None:
-    """Adds `seconds` if anyone was watching, then closes the room for the day
-    once the hours are gone, or reopens it once a new day brings them back."""
-    if room.viewers:
+def count_streaming(book: DailyBook, broadcast: Broadcast, seconds: float) -> None:
+    """Adds `seconds` if anyone was watching, then closes the broadcast for the
+    day once the hours are gone, or reopens it once a new day brings them back."""
+    if broadcast.viewers:
         book.add_streaming(seconds)
     if book.streaming_left() <= 0:
-        if not room.closed:
-            room.close_for_today(CLOSED_FOR_TODAY)
-    elif room.closed:
-        room.reopen()
+        if not broadcast.closed:
+            broadcast.close_for_today(CLOSED_FOR_TODAY)
+    elif broadcast.closed:
+        broadcast.reopen()
 
 
 async def _keep_count(parts: ServerParts) -> None:
@@ -197,8 +201,12 @@ def _last_id(request: Request) -> int | None:
     return int(raw) if raw.isdigit() else None
 
 
-async def _one_event(kind: str, text: str) -> AsyncIterator[dict]:
-    yield {"event": kind, "data": json.dumps({"text": text})}
+def _closed(text: str) -> dict:
+    return {"event": "closed", "data": json.dumps({"text": text})}
+
+
+async def _only(event: dict) -> AsyncIterator[dict]:
+    yield event
 
 
 async def _stream(
@@ -210,7 +218,7 @@ async def _stream(
     # it and the try that returns it.
     refusal = parts.limits.open(address)
     if refusal is not None:
-        yield {"event": "closed", "data": json.dumps({"text": refusal})}
+        yield _closed(refusal)
         return
     retry = {"retry": RECONNECT_MS}
     try:
@@ -252,12 +260,17 @@ def create_app(parts: ServerParts | None = None) -> FastAPI:
     )
 
     @app.get("/health")
-    async def health() -> dict:
-        return {"status": "ok"}
+    async def health() -> JSONResponse:
+        # A liveness probe on this restarts the replica if the game thread dies.
+        if not parts.broadcast.alive:
+            return JSONResponse({"status": "the game thread is not running"}, 503)
+        return JSONResponse({"status": "ok"})
 
     @app.get("/status")
     async def status(request: Request) -> dict:
         return {
+            "players": parts.settings.players,
+            "recorded_games": parts.recorded_games(),
             "showing": parts.broadcast.showing,
             "viewers": parts.broadcast.viewers,
             "live_games_left_today": parts.book.games_left(),
@@ -270,7 +283,7 @@ def create_app(parts: ServerParts | None = None) -> FastAPI:
     @app.get("/live")
     async def live(request: Request) -> EventSourceResponse:
         if parts.book.streaming_left() <= 0 or parts.broadcast.closed:
-            return EventSourceResponse(_one_event("closed", CLOSED_FOR_TODAY))
+            return EventSourceResponse(_only(_closed(CLOSED_FOR_TODAY)))
         stream = _stream(parts, _address(request), _last_id(request))
         return EventSourceResponse(stream)
 

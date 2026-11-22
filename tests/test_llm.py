@@ -144,6 +144,12 @@ def test_the_wait_for_azure_comes_from_the_settings(tmp_path, monkeypatch):
     assert (provider._client.timeout, provider._client.max_retries) == (60.0, 1)
 
 
+def test_a_setting_that_is_not_a_number_is_named(monkeypatch):
+    monkeypatch.setenv("LLM_TIMEOUT_SECONDS", "60s")
+    with pytest.raises(ValueError, match="LLM_TIMEOUT_SECONDS"):
+        Settings()
+
+
 def test_the_cli_keeps_its_long_wait(tmp_path):
     provider = provider_for("gpt-5-mini", tmp_path / "ledger.json")
     assert (provider._client.timeout, provider._client.max_retries) == (300.0, 2)

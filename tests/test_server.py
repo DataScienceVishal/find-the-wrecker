@@ -1,8 +1,8 @@
-"""The HTTP side: /live, /status and /health, through FastAPI's test client."""
-
 import asyncio
 import json
+import logging
 import shutil
+from pathlib import Path
 
 import pytest
 from fastapi import Request
@@ -21,6 +21,8 @@ from deadpan.server.app import (
 from deadpan.server.broadcast import NO_WAIT, Broadcast
 from deadpan.server.guards import DailyBook, StreamLimits
 
+REPO = Path(__file__).parent.parent
+
 
 def parts_for(tmp_path, hours=3.0):
     return ServerParts(
@@ -32,6 +34,7 @@ def parts_for(tmp_path, hours=3.0):
         limits=StreamLimits(),
         persistent=True,
         blocked=lambda: None,
+        recorded_games=lambda: 11,
     )
 
 
@@ -137,6 +140,8 @@ def test_status_reports_the_guards_and_the_address_it_sees(tmp_path):
             "/status", headers={"x-forwarded-for": "6.6.6.6, 203.0.113.9"}
         ).json()
     assert status == {
+        "players": "agents",
+        "recorded_games": 11,
         "showing": "idle",
         "viewers": 0,
         "live_games_left_today": 10,
@@ -194,20 +199,38 @@ def test_a_bad_setting_stops_the_server_with_its_name(monkeypatch, name, value):
         ServerSettings.from_env()
 
 
-def test_without_the_share_the_server_uses_a_temporary_folder(tmp_path):
+def test_without_the_share_the_server_uses_a_temporary_folder(tmp_path, caplog):
     assert prepare_data_dir(tmp_path) == (tmp_path, True)
-    folder, persistent = prepare_data_dir(tmp_path / "no-share-here")
+    with caplog.at_level(logging.WARNING):
+        folder, persistent = prepare_data_dir(tmp_path / "no-share-here")
     assert persistent is False
     assert folder.is_dir()
-    assert folder != tmp_path / "no-share-here"
+    assert str(folder) in caplog.text
+    assert prepare_data_dir(tmp_path / "no-share-here")[0] == folder
     shutil.rmtree(folder)
 
 
-def test_the_server_is_wired_from_its_settings(tmp_path):
+def test_health_fails_while_the_game_thread_is_not_running(tmp_path):
+    assert TestClient(create_app(parts_for(tmp_path))).get("/health").status_code == 503
+    with TestClient(create_app(parts_for(tmp_path))) as client:
+        assert client.get("/health").status_code == 200
+
+
+def test_a_map_with_no_layout_stops_the_server_at_start(tmp_path, monkeypatch):
+    monkeypatch.chdir(REPO)
+    monkeypatch.setattr("deadpan.server.app.LAYOUTS", {})
+    with pytest.raises(ValueError, match="rock-light"):
+        ServerParts.from_settings(ServerSettings(players="scripted", data_dir=tmp_path))
+
+
+def test_the_server_is_wired_from_its_settings(tmp_path, monkeypatch):
+    # The server finds the map and the recorded games from the repository root.
+    monkeypatch.chdir(REPO)
     scripted = ServerParts.from_settings(
         ServerSettings(players="scripted", data_dir=tmp_path)
     )
     assert scripted.persistent is True
     assert scripted.blocked() is None
+    assert scripted.recorded_games() == 11
     llm = ServerParts.from_settings(ServerSettings(data_dir=tmp_path))
     assert "Azure settings" in llm.blocked()
