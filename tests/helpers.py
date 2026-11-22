@@ -77,6 +77,16 @@ def make_state(**changes) -> GameState:
 ISLAND = load_board(Path(__file__).parent.parent / "data" / "maps" / "island.json")
 
 
+class Calendar:
+    """Today's UTC date, as a test sets it."""
+
+    def __init__(self, day="2026-11-22"):
+        self.day = day
+
+    def __call__(self):
+        return self.day
+
+
 class RecordingPlayer:
     """Wraps another player and keeps every view it is shown."""
 
