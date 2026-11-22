@@ -260,6 +260,31 @@ def test_a_bad_setting_stops_the_server_with_its_name(monkeypatch, name, value, 
         read()
 
 
+def started_server(monkeypatch):
+    """Runs serve() as far as uvicorn.run, and returns the options it gave."""
+    given = {}
+    monkeypatch.setattr(
+        "deadpan.server.app.uvicorn.run", lambda *args, **options: given.update(options)
+    )
+    monkeypatch.setattr("sys.argv", ["serve"])
+    monkeypatch.delenv("PORT", raising=False)
+    serve()
+    return given
+
+
+def test_serve_writes_no_access_log(monkeypatch):
+    # uvicorn writes one unless told not to.
+    assert started_server(monkeypatch).get("access_log", True) is False
+
+
+def test_serve_keeps_httpx_from_logging_each_request(monkeypatch, caplog):
+    # caplog puts the logger's level back afterwards, so serve() setting it
+    # here does not reach the other tests.
+    caplog.set_level(logging.NOTSET, logger="httpx")
+    started_server(monkeypatch)
+    assert logging.getLogger("httpx").level == logging.WARNING
+
+
 def test_without_the_share_the_server_uses_a_temporary_folder(
     tmp_path, caplog, monkeypatch
 ):

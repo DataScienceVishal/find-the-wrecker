@@ -355,6 +355,15 @@ def serve() -> None:
     parser.add_argument("--port", type=int, default=env_number("PORT", int, 8000))
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO)
+    # At INFO httpx logs the URL of every request it sends, and for a call to
+    # Azure that URL names the resource.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
     uvicorn.run(
-        "deadpan.server.app:create_app", factory=True, host=args.host, port=args.port
+        "deadpan.server.app:create_app",
+        factory=True,
+        host=args.host,
+        port=args.port,
+        # On Container Apps the log goes to Log Analytics, which bills by the
+        # GB, and an access log line carries a request's whole path and query.
+        access_log=False,
     )
