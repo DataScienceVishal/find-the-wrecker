@@ -1,0 +1,175 @@
+"""The broadcast: one game at a time, and the same events for every viewer."""
+
+import asyncio
+import contextlib
+
+import pytest
+from programmes import Paused, Stub, scripted_game
+
+from deadpan.server.broadcast import NO_WAIT, SERVER_ERROR, Broadcast, Pacing
+from deadpan.server.games import GameStopped
+
+
+async def watch(broadcast, last_id=None, until=None):
+    events = []
+    async with contextlib.aclosing(broadcast.subscribe(last_id)) as stream:
+        async for event in stream:
+            events.append(event)
+            if until is not None and until(events):
+                break
+    return events
+
+
+def run(broadcast, scenario):
+    async def main():
+        broadcast.start(asyncio.get_running_loop())
+        try:
+            return await asyncio.wait_for(scenario(), timeout=30)
+        finally:
+            broadcast.stop()
+
+    return asyncio.run(main())
+
+
+class Clock:
+    def __init__(self):
+        self.now = 1000.0
+
+    def __call__(self):
+        return self.now
+
+
+def test_a_viewer_gets_one_whole_game_in_order():
+    broadcast = Broadcast(Stub(scripted_game), NO_WAIT, stop_after=1)
+    events = run(broadcast, lambda: watch(broadcast))
+    kinds = [e.type for e in events]
+    assert kinds[0] == "game"
+    assert kinds[-1] == "end"
+    assert {"tick", "meeting", "thinking", "statement", "voted", "result"} <= set(kinds)
+    ids = [e.id for e in events]
+    assert ids == sorted(set(ids))
+    assert {e.data["game_id"] for e in events} == {events[0].id}
+
+
+def test_no_game_starts_until_someone_watches():
+    stub = Stub(scripted_game)
+    broadcast = Broadcast(stub, NO_WAIT, stop_after=1)
+
+    async def scenario():
+        await asyncio.sleep(0.2)
+        asked_while_nobody_watched = stub.asked
+        events = await watch(broadcast)
+        return asked_while_nobody_watched, events[0].type
+
+    assert run(broadcast, scenario) == (0, "game")
+
+
+def test_a_late_viewer_catches_up_and_then_sees_what_everyone_sees():
+    game = Paused()
+    broadcast = Broadcast(Stub(game), NO_WAIT, stop_after=1)
+
+    async def scenario():
+        first = asyncio.create_task(watch(broadcast))
+        await asyncio.to_thread(game.half_time.wait, 10)
+        late = asyncio.create_task(watch(broadcast))
+        await asyncio.sleep(0.05)
+        game.go_on.set()
+        return await first, await late
+
+    first, late = run(broadcast, scenario)
+    assert late == first
+    assert [e.type for e in first][:2] == ["game", "tick"]
+
+
+def test_a_reconnect_resumes_after_the_last_event_it_saw():
+    game = Paused()
+    broadcast = Broadcast(Stub(game), NO_WAIT, stop_after=1)
+
+    async def scenario():
+        first = asyncio.create_task(watch(broadcast))
+        await asyncio.to_thread(game.half_time.wait, 10)
+        seen = await watch(broadcast, until=lambda events: len(events) == 2)
+        resumed = asyncio.create_task(watch(broadcast, last_id=seen[-1].id))
+        await asyncio.sleep(0.05)
+        game.go_on.set()
+        return await first, seen, await resumed
+
+    first, seen, resumed = run(broadcast, scenario)
+    assert seen == first[:2]
+    assert resumed == first[2:]
+
+
+@pytest.mark.parametrize("last_id", [1, 10**15])
+def test_an_id_from_another_game_or_server_gets_the_game_from_its_start(last_id):
+    game = Paused()
+    broadcast = Broadcast(Stub(game), NO_WAIT, stop_after=1)
+
+    async def scenario():
+        first = asyncio.create_task(watch(broadcast))
+        await asyncio.to_thread(game.half_time.wait, 10)
+        stale = asyncio.create_task(watch(broadcast, last_id=last_id))
+        await asyncio.sleep(0.05)
+        game.go_on.set()
+        return await first, await stale
+
+    first, stale = run(broadcast, scenario)
+    assert stale == first
+
+
+def test_failed_games_end_as_stopped_and_the_broadcast_goes_on():
+    def stops(observer):
+        raise GameStopped("The live game stopped early: a call to Azure failed.")
+
+    def breaks(observer):
+        raise KeyError("a bug in a game")
+
+    stub = Stub(stops, breaks, OSError("the share is not answering"), scripted_game)
+    broadcast = Broadcast(stub, NO_WAIT, stop_after=3)
+    events = run(broadcast, lambda: watch(broadcast))
+    notices = [e.data["text"] for e in events if e.type == "notice"]
+    assert notices == [
+        "The live game stopped early: a call to Azure failed.",
+        SERVER_ERROR,
+    ]
+    reasons = [e.data["reason"] for e in events if e.type == "end"]
+    assert reasons[:2] == ["stopped", "stopped"]
+    assert reasons[2] != "stopped"
+    assert stub.asked == 4
+
+
+def test_a_viewer_who_joins_in_the_interval_is_told_the_seconds_left():
+    clock = Clock()
+    pacing = Pacing(tick=0, reveal=0, think=0, intermission=20)
+    broadcast = Broadcast(
+        Stub(scripted_game, scripted_game), pacing, stop_after=2, clock=clock
+    )
+
+    def at_the_interval(events):
+        return events[-1].type == "intermission"
+
+    async def scenario():
+        first = await watch(broadcast, until=at_the_interval)
+        clock.now += 15
+        late = await watch(broadcast, until=at_the_interval)
+        return first[-1].data["seconds"], late[-1].data["seconds"]
+
+    assert run(broadcast, scenario) == (20, 5)
+
+
+def test_closing_for_the_day_lets_the_game_finish_then_closes_every_stream():
+    game = Paused()
+    stub = Stub(game, scripted_game)
+    broadcast = Broadcast(stub, NO_WAIT)
+
+    async def scenario():
+        watching = asyncio.create_task(watch(broadcast))
+        await asyncio.to_thread(game.half_time.wait, 10)
+        broadcast.close_for_today("Live viewing is closed for today.")
+        game.go_on.set()
+        return await watching
+
+    events = run(broadcast, scenario)
+    assert [e.type for e in events][-2:] == ["end", "closed"]
+    assert events[-1].data["text"] == "Live viewing is closed for today."
+    assert stub.asked == 1
+    assert broadcast.closed
