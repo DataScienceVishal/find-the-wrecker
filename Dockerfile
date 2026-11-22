@@ -20,12 +20,18 @@ COPY --from=builder /app /app
 # share there, and a missing /data is how the server knows nothing is mounted:
 # it then refuses live LLM games rather than run with caps that reset.
 ARG GIT_COMMIT=unknown
-# A stalled Azure call ends a live game in about two minutes, not fifteen.
+# A stalled Azure call ends a live game in about a minute, not fifteen, and the
+# SDK makes no retries, for two reasons. The referee already asks once more
+# after a rejected reply, and a retry after a timeout can pay twice for one
+# failed call, since Azure may finish and bill the first request anyway. And
+# Broadcast.stop() waits LLM_TIMEOUT_SECONDS plus 5 s for a call in flight,
+# which covers one attempt and not two. A transient error ends that live game
+# instead, and the server's cool-down then holds live games off for 15 minutes.
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     DEADPAN_COMMIT=$GIT_COMMIT \
     LLM_TIMEOUT_SECONDS=60 \
-    LLM_MAX_RETRIES=1
+    LLM_MAX_RETRIES=0
 
 EXPOSE 8000
 

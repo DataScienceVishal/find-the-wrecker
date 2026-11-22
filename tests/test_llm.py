@@ -6,6 +6,8 @@ recording fake has taken the SDK client's place.
 """
 
 import json
+import re
+from pathlib import Path
 from types import SimpleNamespace
 
 import httpx
@@ -308,3 +310,12 @@ def test_zero_is_still_a_setting_a_cap_or_a_count_may_hold(tmp_path, monkeypatch
 def test_the_cli_keeps_its_long_wait(tmp_path):
     provider = provider_for("gpt-5-mini", tmp_path / "ledger.json")
     assert (provider._client.timeout, provider._client.max_retries) == (300.0, 2)
+
+
+def test_the_image_gives_each_call_a_single_attempt(tmp_path, monkeypatch):
+    dockerfile = Path(__file__).parent.parent / "Dockerfile"
+    image_settings = re.findall(r"\b(LLM_[A-Z_]+)=(\S+)", dockerfile.read_text())
+    for name, value in image_settings:
+        monkeypatch.setenv(name, value)
+    provider = provider_for("gpt-5-mini", tmp_path / "ledger.json")
+    assert (provider._client.timeout, provider._client.max_retries) == (60.0, 0)
