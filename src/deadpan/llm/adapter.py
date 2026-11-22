@@ -119,6 +119,16 @@ class Settings:
     reasoning_effort: str = field(
         default_factory=lambda: os.getenv("LLM_REASONING_EFFORT", "low")
     )
+    # openai's default wait is 600 s a try, three tries in all. 300 s halves that
+    # and still does not cut off a reply Azure is writing and would bill anyway.
+    # The live server sets 60 s and one retry: a stalled call should end a game
+    # in about two minutes, not leave viewers watching "thinking" for fifteen.
+    timeout_seconds: float = field(
+        default_factory=lambda: float(os.getenv("LLM_TIMEOUT_SECONDS", "300"))
+    )
+    max_retries: int = field(
+        default_factory=lambda: int(os.getenv("LLM_MAX_RETRIES", "2"))
+    )
 
     @property
     def is_reasoning_model(self) -> bool:
@@ -154,25 +164,22 @@ class AzureProvider:
         self.ledger = ledger or SpendLedger()
         from openai import AzureOpenAI, OpenAI
 
-        # openai's default wait is 600 s a try, three tries in all. 300 s halves
-        # that, and stays long enough not to cut off a reply Azure is still writing
-        # and would bill anyway.
         if self.settings.uses_v1_api:
             # AzureOpenAI would add its own /openai/deployments/... path after
             # /openai/v1/, an address Azure answers with 404.
             self._client = OpenAI(
                 base_url=self.settings.endpoint,
                 api_key=self.settings.api_key,
-                timeout=300.0,
-                max_retries=2,
+                timeout=self.settings.timeout_seconds,
+                max_retries=self.settings.max_retries,
             )
         else:
             self._client = AzureOpenAI(
                 azure_endpoint=self.settings.endpoint,
                 api_key=self.settings.api_key,
                 api_version=self.settings.api_version,
-                timeout=300.0,
-                max_retries=2,
+                timeout=self.settings.timeout_seconds,
+                max_retries=self.settings.max_retries,
             )
 
     def _payload(self, messages: list[Message], **kwargs) -> dict:

@@ -135,3 +135,15 @@ def test_a_damaged_ledger_is_refused_rather_than_reset(tmp_path):
     path.write_text(json.dumps({"total": {}}), encoding="utf-8")
     with pytest.raises(ValueError):
         SpendLedger(path=path).total()
+
+
+def test_the_wait_for_azure_comes_from_the_settings(tmp_path, monkeypatch):
+    monkeypatch.setenv("LLM_TIMEOUT_SECONDS", "60")
+    monkeypatch.setenv("LLM_MAX_RETRIES", "1")
+    provider = provider_for("gpt-5-mini", tmp_path / "ledger.json")
+    assert (provider._client.timeout, provider._client.max_retries) == (60.0, 1)
+
+
+def test_the_cli_keeps_its_long_wait(tmp_path):
+    provider = provider_for("gpt-5-mini", tmp_path / "ledger.json")
+    assert (provider._client.timeout, provider._client.max_retries) == (300.0, 2)

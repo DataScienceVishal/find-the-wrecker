@@ -1,0 +1,242 @@
+"""What the live server plays next: a live game when every guard allows it,
+otherwise a recorded one.
+
+The guards are checked in a fixed order, and the first that refuses gives the
+reason. `/status` shows that reason in full; viewers get a shorter notice.
+"""
+
+import logging
+import random
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Literal
+
+from deadpan.game.board import Board
+from deadpan.game.rules import deal
+from deadpan.game.state import GameConfig, GameState
+from deadpan.game.turns import Observer
+from deadpan.llm.adapter import AzureProvider
+from deadpan.llm.budget import BudgetExceeded, SpendLedger
+from deadpan.main import DeadpanFlow, explain_failure, play_agent_game
+from deadpan.players.recorded import play_again, replays_exactly
+from deadpan.players.scripted import ScriptedPlayer
+from deadpan.review import load_transcript
+from deadpan.server.events import game_event
+from deadpan.server.guards import DailyBook
+
+log = logging.getLogger(__name__)
+
+SWITCHED_OFF = "LIVE_GAMES_ENABLED is false"
+USED_UP = "today's live games are used up"
+NO_AZURE = "the Azure settings are missing"
+NO_PRICES = (
+    "LLM_PRICE_INPUT_PER_M and LLM_PRICE_OUTPUT_PER_M are not both set, "
+    "so the ceiling cannot be enforced"
+)
+NO_SHARE = "the spend ledger is not on persistent storage"
+SPENT = "the spend ceiling is reached"
+
+USED_UP_NOTICE = "Today's live games are used up; this is a recorded game."
+SPENT_NOTICE = "Live games have used their budget; this is a recorded game."
+PAUSED_NOTICE = "Live games are paused; this is a recorded game."
+NO_RECORDINGS_NOTICE = (
+    "No recorded games are available; this game is played by scripted players."
+)
+NOTICES = {USED_UP: USED_UP_NOTICE, SPENT: SPENT_NOTICE}
+
+AZURE_FAILED = "The live game stopped early: a call to Azure failed."
+BUDGET_SPENT = "The live game stopped: live games have used their budget."
+
+
+class GameStopped(Exception):
+    """A live game ended early. The message is what viewers are told."""
+
+
+@dataclass
+class NextGame:
+    mode: Literal["live", "replay"]
+    played_by: str
+    opening: dict
+    play: Callable[[Observer], GameState]
+    calls_llm: bool
+    notice: str | None = None
+
+
+@dataclass(frozen=True)
+class Recording:
+    path: Path
+    played_by: str
+    state: GameState
+
+
+class ReplayPool:
+    """Finished games that replay exactly, to show when no live game may run."""
+
+    def __init__(self, folders: list[Path], board: Board, rng: random.Random):
+        self.board = board
+        self.rng = rng
+        self.recordings: list[Recording] = []
+        self._last: Path | None = None
+        for folder in folders:
+            if folder.is_dir():
+                for path in sorted(folder.rglob("*.json")):
+                    self.add(path)
+
+    def add(self, path: Path) -> bool:
+        try:
+            record, state = load_transcript(path)
+            replays = replays_exactly(state, self.board)
+        except (OSError, ValueError, KeyError, TypeError) as problem:
+            # A file cut short by a replica killed mid-save must not stop the
+            # server starting.
+            log.info("Not replaying %s: it cannot be read (%s).", path, problem)
+            return False
+        if not replays:
+            log.info("Not replaying %s: unfinished, or it no longer replays.", path)
+            return False
+        played_by = record.get("model") or record.get("players") or "unknown"
+        self.recordings.append(Recording(path, played_by, state))
+        return True
+
+    def pick(self) -> Recording:
+        fresh = [r for r in self.recordings if r.path != self._last]
+        chosen = self.rng.choice(fresh or self.recordings)
+        self._last = chosen.path
+        return chosen
+
+    def __len__(self) -> int:
+        return len(self.recordings)
+
+
+class Programme:
+    """Decides each game: live when every guard allows it, otherwise a recording.
+
+    Live games go through DeadpanFlow, which deals with the default GameConfig,
+    so there is no other config to pass in.
+    """
+
+    def __init__(
+        self,
+        *,
+        players: Literal["agents", "scripted"],
+        live_enabled: bool,
+        board: Board,
+        book: DailyBook,
+        pool: ReplayPool,
+        provider: AzureProvider | None,
+        ledger: SpendLedger,
+        persistent: bool,
+        transcripts: Path,
+        rng: random.Random,
+    ):
+        self.players = players
+        self.live_enabled = live_enabled
+        self.board = board
+        self.book = book
+        self.pool = pool
+        self.provider = provider
+        self.ledger = ledger
+        self.persistent = persistent
+        self.transcripts = transcripts
+        self.rng = rng
+
+    def blocked(self) -> str | None:
+        """Why a live game may not start now, or None when one may."""
+        if not self.live_enabled:
+            return SWITCHED_OFF
+        if self.players == "scripted":
+            return None
+        if self.book.games_left() == 0:
+            return USED_UP
+        if self.provider is None:
+            return NO_AZURE
+        if not self.ledger.priced:
+            return NO_PRICES
+        if not self.persistent:
+            return NO_SHARE
+        try:
+            self.ledger.check()
+        except BudgetExceeded:
+            return SPENT
+        return None
+
+    def next_game(self) -> NextGame:
+        reason = self.blocked()
+        if reason is None and self.players == "scripted":
+            return self._scripted()
+        if reason is None and self.book.take_game():
+            return self._live()
+        if not len(self.pool):
+            return self._scripted(NO_RECORDINGS_NOTICE)
+        notice = NOTICES.get(reason or USED_UP, PAUSED_NOTICE)
+        return self._replay(self.pool.pick(), notice)
+
+    def outlook(self) -> tuple[str, int]:
+        """What the next game will be, and the live games left today."""
+        mode = "live" if self.blocked() is None else "replay"
+        return mode, self.book.games_left()
+
+    def _walkers(self, seed: int) -> dict[str, ScriptedPlayer]:
+        names = GameConfig().names
+        return {name: ScriptedPlayer(name, seed, self.board) for name in names}
+
+    def _opening(self, mode: str, played_by: str, seed: int) -> dict:
+        return game_event(
+            mode, played_by, deal(seed, GameConfig(), self.board), self.board
+        )
+
+    def _scripted(self, notice: str | None = None) -> NextGame:
+        seed = self.rng.randrange(1_000_000)
+
+        def play(observer: Observer) -> GameState:
+            flow = DeadpanFlow(
+                board=self.board,
+                players=self._walkers(seed),
+                observer=observer,
+                suppress_flow_events=True,
+            )
+            flow.kickoff(inputs={"seed": seed})
+            return flow.state
+
+        opening = self._opening("live", "scripted", seed)
+        return NextGame(
+            "live", "scripted", opening, play, calls_llm=False, notice=notice
+        )
+
+    def _live(self) -> NextGame:
+        seed = self.rng.randrange(1_000_000)
+        provider = self.provider
+        model = provider.settings.model
+
+        def play(observer: Observer) -> GameState:
+            game = play_agent_game(
+                seed,
+                self.board,
+                self._walkers(seed),
+                provider,
+                self.transcripts,
+                observer,
+            )
+            if game.transcript is not None:
+                self.pool.add(game.transcript)
+            if isinstance(game.failure, BudgetExceeded):
+                log.warning("A live game stopped at the ceiling: %s", game.failure)
+                raise GameStopped(BUDGET_SPENT) from game.failure
+            if game.failure is not None:
+                log.warning(explain_failure(game.failure, provider.settings))
+                raise GameStopped(AZURE_FAILED) from game.failure
+            return game.state
+
+        opening = self._opening("live", model, seed)
+        return NextGame("live", model, opening, play, calls_llm=True)
+
+    def _replay(self, recording: Recording, notice: str) -> NextGame:
+        opening = game_event("replay", recording.played_by, recording.state, self.board)
+
+        def play(observer: Observer) -> GameState:
+            return play_again(recording.state, self.board, observer)
+
+        return NextGame(
+            "replay", recording.played_by, opening, play, calls_llm=False, notice=notice
+        )

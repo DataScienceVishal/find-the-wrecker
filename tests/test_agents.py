@@ -3,11 +3,16 @@
 import json
 from functools import partial
 
-import httpx
-import openai
 import pytest
 from helpers import ISLAND, NAMES, SMALL_BOARD, make_state
-from stand_in import StandInProvider, empty_reply, in_order, plays_safe
+from stand_in import (
+    FakeAzure,
+    StandInProvider,
+    empty_reply,
+    in_order,
+    plays_safe,
+    refused,
+)
 
 from deadpan.game.referee import check_statement
 from deadpan.game.rules import resolve_tick, start_meeting
@@ -138,27 +143,6 @@ def test_a_whole_game_with_agent_seats_through_the_flow():
                 assert "the wrecker. You have taken out" not in messages[1].content
 
 
-class FakeAzure:
-    """Stands where AzureProvider would, settings and ledger included, but every
-    reply comes from the stand-in."""
-
-    def __init__(self, answer, ledger_path):
-        self.settings = Settings(
-            endpoint="https://my-resource.openai.azure.com/openai/v1/", api_key="test"
-        )
-        self.ledger = SpendLedger(path=ledger_path)
-        self.stand_in = StandInProvider(answer)
-
-    def complete(self, messages, **kwargs):
-        return self.stand_in.complete(messages, **kwargs)
-
-
-def refused(messages):
-    request = httpx.Request("POST", "https://example.invalid/chat/completions")
-    response = httpx.Response(404, request=request)
-    return openai.NotFoundError("Resource not found", response=response, body=None)
-
-
 def walkers(seed):
     return {name: ScriptedPlayer(name, seed, ISLAND) for name in NAMES}
 
@@ -175,7 +159,7 @@ def test_describing_the_endpoint_leaves_out_the_resource_name():
 
 
 def test_a_refused_call_stops_the_game_with_a_hint_and_no_transcript(tmp_path):
-    provider = FakeAzure(refused, tmp_path / "ledger.json")
+    provider = FakeAzure(refused, SpendLedger(path=tmp_path / "ledger.json"))
     with pytest.raises(SystemExit) as stopped:
         play_with_agents(7, ISLAND, walkers(7), provider, tmp_path / "transcripts")
     message = str(stopped.value)
@@ -185,7 +169,7 @@ def test_a_refused_call_stops_the_game_with_a_hint_and_no_transcript(tmp_path):
 
 
 def test_a_finished_game_keeps_its_transcript(tmp_path):
-    provider = FakeAzure(plays_safe, tmp_path / "ledger.json")
+    provider = FakeAzure(plays_safe, SpendLedger(path=tmp_path / "ledger.json"))
     state = play_with_agents(7, ISLAND, walkers(7), provider, tmp_path / "transcripts")
     [saved] = (tmp_path / "transcripts").iterdir()
     record = json.loads(saved.read_text())

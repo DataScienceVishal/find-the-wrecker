@@ -5,7 +5,10 @@ Its token counts are made up, one per four characters. They are not what
 Azure would bill.
 """
 
-from deadpan.llm.adapter import Completion, Message
+import httpx
+import openai
+
+from deadpan.llm.adapter import Completion, Message, Settings
 
 
 class StandInProvider:
@@ -57,3 +60,25 @@ def empty_reply():
         model="stand-in",
         finish_reason="length",
     )
+
+
+class FakeAzure:
+    """Stands where AzureProvider would, settings and ledger included, but every
+    reply comes from the stand-in."""
+
+    def __init__(self, answer, ledger):
+        self.settings = Settings(
+            endpoint="https://my-resource.openai.azure.com/openai/v1/", api_key="test"
+        )
+        self.ledger = ledger
+        self.stand_in = StandInProvider(answer)
+
+    def complete(self, messages, **kwargs):
+        return self.stand_in.complete(messages, **kwargs)
+
+
+def refused(messages):
+    """What Azure raises for a deployment or path it does not have."""
+    request = httpx.Request("POST", "https://example.invalid/chat/completions")
+    response = httpx.Response(404, request=request)
+    return openai.NotFoundError("Resource not found", response=response, body=None)

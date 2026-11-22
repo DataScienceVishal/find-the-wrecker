@@ -1,0 +1,176 @@
+"""Choosing each game: live when every guard allows it, otherwise a recorded one."""
+
+import json
+import random
+import shutil
+from itertools import pairwise
+from pathlib import Path
+
+import pytest
+from helpers import ISLAND
+from stand_in import FakeAzure, plays_safe, refused
+
+from deadpan.game.turns import SILENT
+from deadpan.llm.budget import BudgetExceeded, SpendLedger
+from deadpan.server.games import (
+    NO_RECORDINGS_NOTICE,
+    PAUSED_NOTICE,
+    SPENT_NOTICE,
+    USED_UP_NOTICE,
+    GameStopped,
+    Programme,
+    ReplayPool,
+)
+from deadpan.server.guards import DailyBook
+
+REPO = Path(__file__).parent.parent
+PILOT = REPO / "transcripts" / "pilot"
+
+
+def priced(path, ceiling=20.0):
+    return SpendLedger(
+        path=path,
+        price_input_per_m=0.25,
+        price_output_per_m=2.0,
+        project_ceiling_usd=ceiling,
+    )
+
+
+def programme(tmp_path, **changes):
+    ledger = changes.pop("ledger", None) or priced(tmp_path / "spend.json")
+    settings = {
+        "players": "agents",
+        "live_enabled": True,
+        "board": ISLAND,
+        "book": DailyBook(tmp_path / "today.json", games_per_day=10, streaming_hours=3),
+        "pool": ReplayPool([PILOT], ISLAND, random.Random(1)),
+        "provider": FakeAzure(plays_safe, ledger),
+        "ledger": ledger,
+        "persistent": True,
+        "transcripts": tmp_path / "transcripts",
+        "rng": random.Random(1),
+    }
+    settings.update(changes)
+    return Programme(**settings)
+
+
+def blocked_by(tmp_path, guard):
+    if guard == "switched off":
+        return programme(tmp_path, live_enabled=False)
+    if guard == "used up":
+        book = DailyBook(tmp_path / "today.json", games_per_day=0, streaming_hours=3)
+        return programme(tmp_path, book=book)
+    if guard == "no Azure":
+        return programme(tmp_path, provider=None)
+    if guard == "no prices":
+        return programme(tmp_path, ledger=SpendLedger(path=tmp_path / "spend.json"))
+    if guard == "no share":
+        return programme(tmp_path, persistent=False)
+    return programme(tmp_path, ledger=priced(tmp_path / "spend.json", ceiling=0.0))
+
+
+def test_a_live_game_is_played_when_every_guard_allows_it(tmp_path):
+    chosen = programme(tmp_path)
+    game = chosen.next_game()
+    assert (game.mode, game.played_by, game.calls_llm, game.notice) == (
+        "live",
+        "gpt-5-mini",
+        True,
+        None,
+    )
+    recordings_before = len(chosen.pool)
+    assert game.play(SILENT).winner is not None
+    assert len(list((tmp_path / "transcripts").glob("*.json"))) == 1
+    assert len(chosen.pool) == recordings_before + 1
+    assert chosen.book.games_left() == 9
+
+
+@pytest.mark.parametrize(
+    ("guard", "notice"),
+    [
+        ("switched off", PAUSED_NOTICE),
+        ("used up", USED_UP_NOTICE),
+        ("no Azure", PAUSED_NOTICE),
+        ("no prices", PAUSED_NOTICE),
+        ("no share", PAUSED_NOTICE),
+        ("spent", SPENT_NOTICE),
+    ],
+)
+def test_each_guard_turns_a_live_game_into_a_recorded_one(tmp_path, guard, notice):
+    chosen = blocked_by(tmp_path, guard)
+    assert chosen.blocked() is not None
+    game = chosen.next_game()
+    assert (game.mode, game.played_by, game.calls_llm, game.notice) == (
+        "replay",
+        "gpt-5-mini",
+        False,
+        notice,
+    )
+    assert game.play(SILENT).winner is not None
+
+
+def test_scripted_games_skip_the_spend_guards(tmp_path):
+    chosen = programme(
+        tmp_path,
+        players="scripted",
+        provider=None,
+        persistent=False,
+        ledger=SpendLedger(path=tmp_path / "spend.json"),
+    )
+    game = chosen.next_game()
+    assert (game.mode, game.played_by, game.calls_llm) == ("live", "scripted", False)
+    assert game.play(SILENT).winner is not None
+    assert chosen.book.games_left() == 10
+
+
+def test_with_no_recordings_a_blocked_server_plays_scripted_with_a_notice(tmp_path):
+    chosen = programme(
+        tmp_path, live_enabled=False, pool=ReplayPool([], ISLAND, random.Random(1))
+    )
+    game = chosen.next_game()
+    assert (game.mode, game.played_by, game.notice) == (
+        "live",
+        "scripted",
+        NO_RECORDINGS_NOTICE,
+    )
+
+
+@pytest.mark.parametrize(
+    ("answer", "text"),
+    [
+        (refused, "a call to Azure failed"),
+        (
+            lambda messages: BudgetExceeded("deadpan has spent $20.00"),
+            "used their budget",
+        ),
+    ],
+)
+def test_a_live_game_that_fails_stops_with_a_reason(tmp_path, answer, text):
+    ledger = priced(tmp_path / "spend.json")
+    chosen = programme(tmp_path, provider=FakeAzure(answer, ledger), ledger=ledger)
+    with pytest.raises(GameStopped, match=text):
+        chosen.next_game().play(SILENT)
+
+
+def test_the_pool_keeps_only_finished_games_that_replay_exactly(tmp_path):
+    share = tmp_path / "share"
+    share.mkdir()
+    shutil.copy(PILOT / "seed-1-agents.json", share / "kept.json")
+    unfinished = json.loads((PILOT / "seed-2-agents.json").read_text(encoding="utf-8"))
+    unfinished["state"]["winner"] = None
+    (share / "unfinished.json").write_text(json.dumps(unfinished), encoding="utf-8")
+    cut_short = (PILOT / "seed-3-agents.json").read_text(encoding="utf-8")[:500]
+    (share / "cut-short.json").write_text(cut_short, encoding="utf-8")
+    pool = ReplayPool([share, tmp_path / "missing"], ISLAND, random.Random(1))
+    assert len(pool) == 1
+    assert pool.add(share / "cut-short.json") is False
+
+
+def test_the_pool_never_shows_the_same_game_twice_running():
+    pool = ReplayPool([PILOT], ISLAND, random.Random(1))
+    picks = [pool.pick().path for _ in range(50)]
+    assert all(a != b for a, b in pairwise(picks))
+
+
+def test_the_image_carries_every_pilot_game():
+    assert len(ReplayPool([REPO / "transcripts"], ISLAND, random.Random(1))) >= 11

@@ -6,6 +6,7 @@ that the two agree.
 """
 
 import argparse
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 from urllib.parse import urlparse
@@ -161,13 +162,28 @@ def explain_failure(error: Exception, settings: Settings) -> str:
     return "\n".join(lines)
 
 
-def play_with_agents(
+@dataclass
+class AgentGame:
+    """One game with LLM players: its end, its cost, where it was saved, and
+    the failure that stopped it early, if one did."""
+
+    state: GameState
+    spent: dict
+    transcript: Path | None
+    failure: Exception | None
+
+
+def play_agent_game(
     seed: int,
     board: Board,
     walkers: dict[str, Player],
     provider: AzureProvider,
     transcripts: Path,
-) -> GameState:
+    observer: Observer = SILENT,
+) -> AgentGame:
+    """A failed call or the spend cap ends the game early and comes back in the
+    result, so the command line and the live server can each decide what that
+    means."""
     before = provider.ledger.project_total()
     recorder = TurnRecorder()
     players = recorder.wrap(
@@ -180,8 +196,11 @@ def play_with_agents(
             for name, walker in walkers.items()
         }
     )
-    flow = DeadpanFlow(board=board, players=players, suppress_flow_events=True)
+    flow = DeadpanFlow(
+        board=board, players=players, observer=observer, suppress_flow_events=True
+    )
     failure = None
+    path = None
     try:
         flow.kickoff(inputs={"seed": seed})
     except (openai.APIError, BudgetExceeded) as error:
@@ -212,9 +231,20 @@ def play_with_agents(
             )
             print(f"Transcript: {path}")
         print(f"This game: {spent}")
-    if failure is not None:
-        raise SystemExit(explain_failure(failure, provider.settings))
-    return flow.state
+    return AgentGame(flow.state, spent, path, failure)
+
+
+def play_with_agents(
+    seed: int,
+    board: Board,
+    walkers: dict[str, Player],
+    provider: AzureProvider,
+    transcripts: Path,
+) -> GameState:
+    game = play_agent_game(seed, board, walkers, provider, transcripts)
+    if game.failure is not None:
+        raise SystemExit(explain_failure(game.failure, provider.settings))
+    return game.state
 
 
 def check_azure():
