@@ -206,7 +206,10 @@ def test_without_the_share_the_server_uses_a_temporary_folder(tmp_path, caplog):
     assert persistent is False
     assert folder.is_dir()
     assert str(folder) in caplog.text
-    assert prepare_data_dir(tmp_path / "no-share-here")[0] == folder
+    # Private and unpredictable: on a shared machine nobody else can plant
+    # files there, or a link, before the server starts.
+    assert folder.stat().st_mode & 0o077 == 0
+    assert prepare_data_dir(tmp_path / "no-share-here")[0] != folder
     shutil.rmtree(folder)
 
 

@@ -92,8 +92,9 @@ def prepare_data_dir(wanted: Path) -> tuple[Path, bool]:
     is the persistent share."""
     if wanted.is_dir() and _writable(wanted):
         return wanted, True
-    fallback = Path(tempfile.gettempdir()) / "deadpan-data"
-    fallback.mkdir(exist_ok=True)
+    # mkdtemp's folder is private and its name unpredictable, so on a shared
+    # machine nobody can plant recorded games, or a link, in it beforehand.
+    fallback = Path(tempfile.mkdtemp(prefix="deadpan-data-"))
     log.warning(
         "No writable share at %s, so using %s, which is not persistent storage: "
         "live LLM games are refused.",
