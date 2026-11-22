@@ -28,6 +28,8 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
+from deadpan.llm.env import env_number
+
 DEFAULT_LEDGER = Path.home() / ".azure-llm-spend.json"
 DEFAULT_BUDGET_USD = 30.0
 DEFAULT_PROJECT_CEILING_USD = 4.0
@@ -52,18 +54,6 @@ class Spend:
         )
 
 
-def _env_float(name: str) -> float | None:
-    raw = os.getenv(name, "")
-    if not raw.strip():
-        return None
-    try:
-        return float(raw)
-    except ValueError:
-        # Reading a typo such as "0,25" as unset would switch the dollar cap off
-        # without a word, so it fails loudly instead.
-        raise ValueError(f"{name} is set to {raw!r}, which is not a number") from None
-
-
 def _zero() -> dict[str, int]:
     return {"calls": 0, "prompt_tokens": 0, "completion_tokens": 0}
 
@@ -86,11 +76,11 @@ class SpendLedger:
     ):
         self.path = path or Path(os.getenv("LLM_SPEND_LEDGER", str(DEFAULT_LEDGER)))
         if budget_usd is None:
-            budget_usd = _env_float("LLM_BUDGET_USD")
+            budget_usd = env_number("LLM_BUDGET_USD")
         # Not `or`: a budget of 0 means no spend at all, not the default.
         self.budget_usd = DEFAULT_BUDGET_USD if budget_usd is None else budget_usd
         if project_ceiling_usd is None:
-            project_ceiling_usd = _env_float("LLM_PROJECT_CEILING_USD")
+            project_ceiling_usd = env_number("LLM_PROJECT_CEILING_USD")
         self.project_ceiling_usd = (
             DEFAULT_PROJECT_CEILING_USD
             if project_ceiling_usd is None
@@ -99,12 +89,12 @@ class SpendLedger:
         self.price_in = (
             price_input_per_m
             if price_input_per_m is not None
-            else _env_float("LLM_PRICE_INPUT_PER_M")
+            else env_number("LLM_PRICE_INPUT_PER_M")
         )
         self.price_out = (
             price_output_per_m
             if price_output_per_m is not None
-            else _env_float("LLM_PRICE_OUTPUT_PER_M")
+            else env_number("LLM_PRICE_OUTPUT_PER_M")
         )
         self.project = project or os.getenv("LLM_PROJECT") or "deadpan"
 

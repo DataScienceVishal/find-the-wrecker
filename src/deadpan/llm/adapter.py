@@ -21,6 +21,9 @@ import openai
 
 from deadpan.llm.budget import SpendLedger
 
+# server/app.py imports env_number from this module as well.
+from deadpan.llm.env import env_number
+
 # gpt-5-mini and the other reasoning deployments reject a non-default
 # temperature with HTTP 400, and they want max_completion_tokens rather than
 # max_tokens.
@@ -116,19 +119,6 @@ class Provider(Protocol):
     def complete(
         self, messages: list[Message], *, max_output_tokens: int, **kwargs
     ) -> Completion: ...
-
-
-def env_number(name: str, kind: type, default: float) -> float:
-    """Reads a numeric setting: `default` when the variable is unset or blank,
-    otherwise its value as `kind`. A value that does not parse raises ValueError
-    naming the variable, so a typo is reported instead of read as the default."""
-    raw = os.getenv(name, "").strip()
-    if not raw:
-        return default
-    try:
-        return kind(raw)
-    except ValueError:
-        raise ValueError(f"{name} is set to {raw!r}, which is not a number") from None
 
 
 @dataclass

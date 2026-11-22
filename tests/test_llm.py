@@ -244,6 +244,48 @@ def test_a_setting_that_is_not_a_number_is_named(monkeypatch):
         Settings()
 
 
+# float() reads all of these without complaint, and 1e999 comes back as inf.
+@pytest.mark.parametrize(
+    ("name", "raw"),
+    [
+        ("LLM_PRICE_OUTPUT_PER_M", "nan"),
+        ("LLM_PRICE_INPUT_PER_M", "-3"),
+        ("LLM_BUDGET_USD", "inf"),
+        ("LLM_PROJECT_CEILING_USD", "inf"),
+        ("LLM_PROJECT_CEILING_USD", "1e999"),
+        ("LLM_BUDGET_USD", "-1"),
+    ],
+)
+def test_a_price_or_cap_that_would_let_spend_past_the_cap_is_refused(
+    tmp_path, monkeypatch, name, raw
+):
+    monkeypatch.setenv(name, raw)
+    with pytest.raises(ValueError, match=name):
+        SpendLedger(path=tmp_path / "ledger.json")
+
+
+@pytest.mark.parametrize(
+    ("name", "raw"),
+    [
+        ("LLM_TIMEOUT_SECONDS", "nan"),
+        ("LLM_TIMEOUT_SECONDS", "-60"),
+        ("LLM_MAX_RETRIES", "-1"),
+        ("LLM_TEMPERATURE", "inf"),
+    ],
+)
+def test_a_wait_count_or_temperature_out_of_range_is_named(monkeypatch, name, raw):
+    monkeypatch.setenv(name, raw)
+    with pytest.raises(ValueError, match=name):
+        Settings()
+
+
+def test_zero_is_still_a_setting_a_cap_or_a_count_may_hold(tmp_path, monkeypatch):
+    monkeypatch.setenv("LLM_MAX_RETRIES", "0")
+    monkeypatch.setenv("LLM_PROJECT_CEILING_USD", "0")
+    assert Settings().max_retries == 0
+    assert SpendLedger(path=tmp_path / "ledger.json").project_ceiling_usd == 0
+
+
 def test_the_cli_keeps_its_long_wait(tmp_path):
     provider = provider_for("gpt-5-mini", tmp_path / "ledger.json")
     assert (provider._client.timeout, provider._client.max_retries) == (300.0, 2)
