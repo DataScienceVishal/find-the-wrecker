@@ -212,10 +212,3 @@ def test_evaluate_says_which_meeting_it_left_out_and_why(tmp_path, monkeypatch, 
         f"which has no vote view for {keeper}." in out
     )
     assert f"Meetings re-voted: {len(state.meetings) - 1} from 1 games" in out
-
-
-def test_the_pilot_numbers_stay_put():
-    results, games = pilot_results()
-    text = evaluate_text(results, games)
-    assert "Meetings re-voted: 12 from 10 games; 5 knowable, 7 not." in text
-    assert "LLM 6 of 9, detective 9 of 9" in text

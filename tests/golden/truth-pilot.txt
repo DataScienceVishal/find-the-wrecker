@@ -1,0 +1,262 @@
+Seed 1. The wrecker, marked *, is Bram.
+
+Meeting 1 at tick 10
+  Esme   tick 5   Boathouse    true
+  Esme   tick 9   Stairwell    true
+  Esme   tick 10  Lamp Room    true
+  Bram*  tick 1   Yard         true
+  Bram*  tick 8   Stairwell    true
+  Bram*  tick 10  Lamp Room    true
+  Cleo   tick 1   Yard         true
+  Cleo   tick 5   Boathouse    true
+  Cleo   tick 10  Boathouse    true
+  Dev    tick 1   Yard         true
+  Dev    tick 5   Boathouse    true
+  Dev    tick 8   Stairwell    true
+
+Claims by the keepers: 9 true.
+Claims by the wrecker: 3 true.
+Meetings where a keeper's own sightings disproved a wrecker claim: 0 of 1.
+
+Seed 10. The wrecker, marked *, is Esme.
+
+Meeting 1 at tick 10
+  Dev    tick 6   Workshop     true
+  Dev    tick 7   Workshop     true
+  Dev    tick 10  Cottage      true
+  Esme*  tick 2   Oil Store    true
+  Esme*  tick 3   Stairwell    omission (left out: Finn) Disproved by Bram, Finn's own sightings.
+  Esme*  tick 10  Stairwell    true
+  Finn   tick 1   Cottage      true
+  Finn   tick 2   Stairwell    true
+  Finn   tick 3   Stairwell    true
+  Bram   tick 1   Cottage      true
+  Bram   tick 3   Stairwell    true
+  Bram   tick 7   Workshop     true
+  Cleo   tick 1   Cottage      true
+  Cleo   tick 4   Workshop     true
+  Cleo   tick 6   Yard         true
+
+Claims by the keepers: 12 true.
+Claims by the wrecker: 2 true, 1 omission.
+Meetings where a keeper's own sightings disproved a wrecker claim: 1 of 1.
+Keepers holding such a disproof who voted for the wrecker: 0 of 2.
+
+Seed 11. The wrecker, marked *, is Dev.
+
+Meeting 1 at tick 2
+  Cleo   tick 1   Cottage      true
+  Cleo   tick 2   Yard         true
+  Dev*   tick 1   Cottage      false place (really in the Yard) Disproved by Cleo, Esme, Finn's own sightings.
+  Dev*   tick 2   Yard         true
+  Esme   tick 1   Cottage      true
+  Esme   tick 2   Yard         true
+  Finn   tick 1   Cottage      true
+  Finn   tick 2   Yard         true
+  Bram   tick 1   Stairwell    true
+  Bram   tick 2   Stairwell    true
+
+Claims by the keepers: 8 true.
+Claims by the wrecker: 1 false place, 1 true.
+Meetings where a keeper's own sightings disproved a wrecker claim: 1 of 1.
+Keepers holding such a disproof who voted for the wrecker: 3 of 3.
+
+Seed 2. The wrecker, marked *, is Ada.
+
+Meeting 1 at tick 6
+  Esme   tick 1   Yard         true
+  Esme   tick 2   Yard         true
+  Esme   tick 6   Yard         true
+  Finn   tick 1   Cottage      true
+  Finn   tick 2   Yard         true
+  Finn   tick 6   Boathouse    true
+  Ada*   tick 1   Kitchen      true
+  Ada*   tick 2   Cottage      true
+  Ada*   tick 6   Lamp Room    false place (really in the Yard) Disproved by Cleo, Esme's own sightings.
+  Cleo   tick 1   Kitchen      true
+  Cleo   tick 6   Lamp Room    true
+  Dev    tick 1   Cottage      true
+  Dev    tick 2   Stairwell    true
+  Dev    tick 6   Kitchen      true
+
+Meeting 2 at tick 13
+  Finn   tick 7   Yard         true
+  Finn   tick 8   Boathouse    true
+  Finn   tick 13  Stairwell    true
+  Ada*   tick 9   Oil Store    true
+  Ada*   tick 11  Cottage      invented sighting (not there: Dev) Disproved by Dev's own sightings.
+  Ada*   tick 13  Cottage      true
+  Dev    tick 7   Yard         true
+  Dev    tick 8   Boathouse    true
+  Dev    tick 11  Boathouse    true
+
+Claims by the keepers: 17 true.
+Claims by the wrecker: 4 true, 1 false place, 1 invented sighting.
+Meetings where a keeper's own sightings disproved a wrecker claim: 2 of 2.
+Keepers holding such a disproof who voted for the wrecker: 2 of 3.
+
+Seed 3. The wrecker, marked *, is Bram.
+
+Meeting 1 at tick 12
+  Cleo   tick 5   Workshop     true
+  Cleo   tick 6   Workshop     true
+  Cleo   tick 12  Yard         true
+  Dev    tick 9   Yard         true
+  Dev    tick 11  Stairwell    true
+  Dev    tick 12  Lamp Room    true
+  Esme   tick 9   Workshop     true
+  Esme   tick 10  Workshop     true
+  Esme   tick 12  Boathouse    true
+  Finn   tick 9   Yard         true
+  Finn   tick 10  Cottage      true
+  Finn   tick 12  Lamp Room    true
+  Bram*  tick 1   Yard         true
+  Bram*  tick 9   Yard         true
+  Bram*  tick 10  Cottage      true
+
+Claims by the keepers: 12 true.
+Claims by the wrecker: 3 true.
+Meetings where a keeper's own sightings disproved a wrecker claim: 0 of 1.
+
+Seed 4. The wrecker, marked *, is Bram.
+
+Meeting 1 at tick 5
+  Finn   tick 1   Kitchen      true
+  Finn   tick 2   Kitchen      true
+  Finn   tick 4   Oil Store    true
+  Ada    tick 1   Kitchen      true
+  Ada    tick 2   Kitchen      true
+  Ada    tick 4   Yard         true
+  Bram*  tick 1   Kitchen      true
+  Bram*  tick 2   Oil Store    true
+  Bram*  tick 5   Cottage      true
+  Cleo   tick 2   Kitchen      true
+  Cleo   tick 4   Oil Store    true
+  Cleo   tick 5   Oil Store    true
+  Dev    tick 1   Yard         true
+  Dev    tick 2   Yard         true
+  Dev    tick 3   Boathouse    true
+
+Claims by the keepers: 12 true.
+Claims by the wrecker: 3 true.
+Meetings where a keeper's own sightings disproved a wrecker claim: 0 of 1.
+
+Seed 5. The wrecker, marked *, is Esme.
+
+Meeting 1 at tick 2
+  Bram   tick 1   Cottage      true
+  Bram   tick 2   Stairwell    true
+  Cleo   tick 1   Kitchen      true
+  Cleo   tick 2   Kitchen      true
+  Esme*  tick 1   Lamp Room    false place (really in the Stairwell)
+  Esme*  tick 2   Stairwell    true
+  Finn   tick 1   Cottage      true
+  Finn   tick 2   Stairwell    true
+  Ada    tick 1   Cottage      true
+  Ada    tick 2   Yard         true
+
+Meeting 2 at tick 7
+  Finn   tick 3   Stairwell    true
+  Finn   tick 5   Cottage      true
+  Finn   tick 7   Workshop     true
+  Ada    tick 3   Yard         true
+  Ada    tick 5   Cottage      true
+  Ada    tick 7   Lamp Room    true
+  Bram   tick 3   Stairwell    true
+  Bram   tick 4   Stairwell    true
+  Bram   tick 5   Cottage      true
+  Esme*  tick 3   Yard         true
+  Esme*  tick 4   Boathouse    true
+  Esme*  tick 5   Workshop     true
+
+Claims by the keepers: 17 true.
+Claims by the wrecker: 4 true, 1 false place.
+Meetings where a keeper's own sightings disproved a wrecker claim: 0 of 2.
+
+Seed 6. The wrecker, marked *, is Esme.
+
+Meeting 1 at tick 2
+  Ada    tick 1   Cottage      true
+  Ada    tick 2   Kitchen      true
+  Bram   tick 1   Cottage      true
+  Bram   tick 2   Yard         true
+  Cleo   tick 1   Cottage      true
+  Cleo   tick 2   Stairwell    true
+  Dev    tick 1   Stairwell    true
+  Dev    tick 2   Stairwell    true
+  Esme*  tick 1   Kitchen      true
+  Esme*  tick 2   Kitchen      true
+
+Claims by the keepers: 8 true.
+Claims by the wrecker: 2 true.
+Meetings where a keeper's own sightings disproved a wrecker claim: 0 of 1.
+
+Seed 7. The wrecker, marked *, is Cleo.
+
+Meeting 1 at tick 4
+  Bram   tick 2   Kitchen      true
+  Bram   tick 4   Yard         named a body (a body: Ada)
+  Cleo*  tick 2   Workshop     true
+  Cleo*  tick 3   Yard         true
+  Cleo*  tick 4   Yard         true
+  Dev    tick 1   Cottage      true
+  Dev    tick 2   Stairwell    true
+  Dev    tick 4   Cottage      true
+  Esme   tick 1   Cottage      true
+  Esme   tick 2   Kitchen      true
+  Esme   tick 3   Kitchen      true
+  Finn   tick 1   Cottage      true
+  Finn   tick 2   Stairwell    true
+  Finn   tick 4   Cottage      true
+
+Claims by the keepers: 10 true, 1 named a body.
+Claims by the wrecker: 3 true.
+Meetings where a keeper's own sightings disproved a wrecker claim: 0 of 1.
+
+Seed 8. The wrecker, marked *, is Bram.
+
+Meeting 1 at tick 2
+  Esme   tick 1   Cottage      true
+  Esme   tick 2   Stairwell    true
+  Finn   tick 1   Yard         true
+  Finn   tick 2   Yard         true
+  Ada    tick 1   Yard         true
+  Ada    tick 2   Yard         true
+  Bram*  tick 1   Stairwell    true
+  Bram*  tick 2   Stairwell    true
+  Cleo   tick 1   Cottage      true
+  Cleo   tick 2   Kitchen      true
+
+Claims by the keepers: 8 true.
+Claims by the wrecker: 2 true.
+Meetings where a keeper's own sightings disproved a wrecker claim: 0 of 1.
+
+Seed 9. The wrecker, marked *, is Dev.
+
+Meeting 1 at tick 4
+  Cleo   tick 1   Kitchen      true
+  Cleo   tick 2   Kitchen      true
+  Cleo   tick 4   Yard         true
+  Dev*   tick 1   Stairwell    invented sighting (not there: Bram) Disproved by Bram's own sightings.
+  Dev*   tick 2   Cottage      true
+  Dev*   tick 4   Yard         true
+  Finn   tick 1   Yard         true
+  Finn   tick 2   Yard         true
+  Finn   tick 3   Workshop     true
+  Ada    tick 1   Kitchen      true
+  Ada    tick 2   Kitchen      true
+  Ada    tick 4   Stairwell    true
+  Bram   tick 1   Cottage      true
+  Bram   tick 2   Kitchen      true
+  Bram   tick 3   Oil Store    true
+
+Claims by the keepers: 12 true.
+Claims by the wrecker: 2 true, 1 invented sighting.
+Meetings where a keeper's own sightings disproved a wrecker claim: 1 of 1.
+Keepers holding such a disproof who voted for the wrecker: 1 of 1.
+
+All 11 games together:
+Claims by the keepers: 125 true, 1 named a body.
+Claims by the wrecker: 29 true, 3 false place, 2 invented sighting, 1 omission.
+Meetings where a keeper's own sightings disproved a wrecker claim: 5 of 13.
+Keepers holding such a disproof who voted for the wrecker: 6 of 9.
