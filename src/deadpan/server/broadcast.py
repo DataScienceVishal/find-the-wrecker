@@ -1,9 +1,10 @@
-"""One game at a time, sent to every viewer as it happens.
+"""The game thread and the viewers' queues, and the handover between them.
 
 Games run in a worker thread, because the Flow's kickoff blocks. Each event is
 handed to the asyncio loop that serves the streams, one queue per viewer. The
-current game's events are kept, so a viewer who arrives late, or who reconnects
-after Azure's ingress cut the stream at 240 seconds, catches up first.
+current game's events are kept, so a viewer who arrives late catches up first,
+and so does one who reconnects after the ingress cuts a stream (240 seconds is
+the request timeout in Microsoft's Container Apps ingress documentation).
 """
 
 import asyncio
@@ -15,6 +16,7 @@ import threading
 import time
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
+from typing import Literal
 
 from deadpan.server.events import EventObserver, end_event, intermission_event
 from deadpan.server.games import GameStopped, NextGame, Programme
@@ -22,6 +24,9 @@ from deadpan.server.games import GameStopped, NextGame, Programme
 log = logging.getLogger(__name__)
 
 SERVER_ERROR = "The game stopped because of a problem on the server."
+CHOICE_FAILED = "The server could not choose the next game; it will try again shortly."
+
+Showing = Literal["idle", "live", "replay", "intermission", "closed"]
 
 # Put in a viewer's queue to end that stream.
 _END = object()
@@ -61,7 +66,6 @@ class Broadcast:
         *,
         stop_after: int | None = None,
         clock: Callable[[], float] = time.monotonic,
-        first_id: int | None = None,
     ):
         self.programme = programme
         self.pacing = pacing
@@ -69,14 +73,13 @@ class Broadcast:
         self.clock = clock
         # Counting from the start time in milliseconds, so a later server
         # process never hands out an id an earlier one used.
-        start = first_id if first_id is not None else int(time.time() * 1000)
-        self._ids = itertools.count(start)
+        self._ids = itertools.count(int(time.time() * 1000))
         self._changed = threading.Condition()
         self._history: list[Event] = []
         self._queues: set[asyncio.Queue] = set()
         self._game_id: int | None = None
         self._intermission_ends: float | None = None
-        self._showing = "idle"
+        self._showing: Showing = "idle"
         self._closed_text: str | None = None
         self._finished = False
         self._stopped = False
@@ -90,9 +93,12 @@ class Broadcast:
             return len(self._queues)
 
     @property
-    def showing(self) -> str:
-        """idle, live, replay, intermission or closed."""
+    def showing(self) -> Showing:
         return self._showing
+
+    @property
+    def alive(self) -> bool:
+        return self._thread is not None and self._thread.is_alive()
 
     @property
     def closed(self) -> bool:
@@ -186,6 +192,9 @@ class Broadcast:
             event_id = next(self._ids)
             if kind == "game":
                 self._game_id = event_id
+            # A viewer who arrives between games is sent only the countdown:
+            # the finished game's `end` would tell the page to stop watching.
+            if kind in ("game", "intermission"):
                 self._history = []
             event = Event(event_id, kind, {"game_id": self._game_id, **payload})
             self._history.append(event)
@@ -212,6 +221,7 @@ class Broadcast:
                 game = self.programme.next_game()
             except Exception:
                 log.exception("Choosing the next game failed; trying again shortly.")
+                self._emit("notice", {"text": CHOICE_FAILED})
                 self._wait(
                     lambda: self._closed_text is not None, self.pacing.intermission
                 )
@@ -251,13 +261,21 @@ class Broadcast:
             self._emit("end", end_event(state))
 
     def _intermission(self) -> None:
-        mode, left = self.programme.outlook()
+        try:
+            mode, left = self.programme.outlook()
+        except Exception:
+            log.exception("Could not tell what the next game will be.")
+            mode, left = "replay", 0
         seconds = self.pacing.intermission
         with self._changed:
             self._intermission_ends = self.clock() + seconds
             self._showing = "intermission"
         self._emit("intermission", intermission_event(math.ceil(seconds), mode, left))
         self._wait(lambda: self._closed_text is not None, seconds)
+        if not self.viewers:
+            with self._changed:
+                self._history = []
+                self._showing = "idle"
 
     def _end_streams(self, closed_text: str | None) -> None:
         """Ends every stream: with `closed` for the day, or quietly when finished."""

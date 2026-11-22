@@ -6,7 +6,13 @@ import contextlib
 import pytest
 from programmes import Paused, Stub, scripted_game
 
-from deadpan.server.broadcast import NO_WAIT, SERVER_ERROR, Broadcast, Pacing
+from deadpan.server.broadcast import (
+    CHOICE_FAILED,
+    NO_WAIT,
+    SERVER_ERROR,
+    Broadcast,
+    Pacing,
+)
 from deadpan.server.games import GameStopped
 
 
@@ -130,6 +136,7 @@ def test_failed_games_end_as_stopped_and_the_broadcast_goes_on():
     assert notices == [
         "The live game stopped early: a call to Azure failed.",
         SERVER_ERROR,
+        CHOICE_FAILED,
     ]
     reasons = [e.data["reason"] for e in events if e.type == "end"]
     assert reasons[:2] == ["stopped", "stopped"]
@@ -151,9 +158,60 @@ def test_a_viewer_who_joins_in_the_interval_is_told_the_seconds_left():
         first = await watch(broadcast, until=at_the_interval)
         clock.now += 15
         late = await watch(broadcast, until=at_the_interval)
-        return first[-1].data["seconds"], late[-1].data["seconds"]
+        return (
+            first[-1].data["seconds"],
+            [e.type for e in late],
+            late[-1].data["seconds"],
+        )
 
-    assert run(broadcast, scenario) == (20, 5)
+    # Only the countdown: the finished game's `end` would make the page stop.
+    assert run(broadcast, scenario) == (20, ["intermission"], 5)
+
+
+def test_after_an_interval_nobody_watched_the_next_viewer_gets_a_new_game():
+    pacing = Pacing(tick=0, reveal=0, think=0, intermission=0.05)
+    broadcast = Broadcast(Stub(scripted_game, scripted_game), pacing, stop_after=2)
+
+    async def scenario():
+        first = await watch(broadcast, until=lambda e: e[-1].type == "intermission")
+        for _ in range(100):
+            if broadcast.showing == "idle":
+                break
+            await asyncio.sleep(0.02)
+        showing = broadcast.showing
+        second = await watch(broadcast)
+        return first[0].data["game_id"], showing, second
+
+    first_game, showing, second = run(broadcast, scenario)
+    assert showing == "idle"
+    assert second[0].type == "game"
+    assert second[0].data["game_id"] != first_game
+
+
+class OutlookFails(Stub):
+    def outlook(self):
+        raise OSError("the share is not answering")
+
+
+def test_a_failing_outlook_still_gives_an_interval_and_the_next_game():
+    broadcast = Broadcast(
+        OutlookFails(scripted_game, scripted_game), NO_WAIT, stop_after=2
+    )
+    events = run(broadcast, lambda: watch(broadcast))
+    assert [e.type for e in events].count("end") == 2
+    [interval] = [e.data for e in events if e.type == "intermission"]
+    assert interval["next_mode"] == "replay"
+
+
+def test_alive_only_while_the_game_thread_runs():
+    broadcast = Broadcast(Stub(), NO_WAIT)
+
+    async def scenario():
+        return broadcast.alive
+
+    assert broadcast.alive is False
+    assert run(broadcast, scenario) is True
+    assert broadcast.alive is False
 
 
 def test_closing_for_the_day_lets_the_game_finish_then_closes_every_stream():
