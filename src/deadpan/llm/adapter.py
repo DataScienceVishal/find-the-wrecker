@@ -135,7 +135,10 @@ class Settings:
     endpoint: str = field(
         default_factory=lambda: os.getenv("AZURE_OPENAI_ENDPOINT", "")
     )
-    api_key: str = field(default_factory=lambda: os.getenv("AZURE_OPENAI_API_KEY", ""))
+    # Out of the repr, so that a stray log.info(settings) cannot print the key.
+    api_key: str = field(
+        default_factory=lambda: os.getenv("AZURE_OPENAI_API_KEY", ""), repr=False
+    )
     api_version: str = field(
         default_factory=lambda: os.getenv("AZURE_OPENAI_API_VERSION", "2024-10-21")
     )

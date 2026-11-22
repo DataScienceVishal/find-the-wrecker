@@ -112,6 +112,12 @@ def test_missing_settings_stop_before_any_call():
         AzureProvider(Settings(endpoint="https://example.invalid", api_key=""))
 
 
+def test_the_key_stays_out_of_the_settings_repr():
+    settings = Settings(endpoint="https://example.invalid", api_key="secret-key-value")
+    assert "secret-key-value" not in repr(settings)
+    assert "https://example.invalid" in repr(settings)
+
+
 def bridge(*replies):
     return AdapterLLM(model="stand-in", adapter=StandInProvider(in_order(*replies)))
 
