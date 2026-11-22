@@ -19,7 +19,7 @@ from deadpan.game.state import GameConfig, GameState
 from deadpan.game.table import render_game
 from deadpan.game.transcript import TurnRecorder, save_transcript
 from deadpan.game.turns import SILENT, Observer, play_until_meeting, run_meeting
-from deadpan.llm.adapter import AzureError, AzureProvider, Settings
+from deadpan.llm.adapter import AzureProvider, ProviderError, Settings
 from deadpan.llm.bridge import AdapterLLM
 from deadpan.llm.budget import BudgetExceeded
 from deadpan.players.agent import AgentPlayer
@@ -151,7 +151,8 @@ def explain_failure(error: Exception, settings: Settings) -> str:
     if isinstance(error, BudgetExceeded):
         return f"The spending cap stopped the game. {error}"
     status = getattr(error, "status_code", None)
-    answered = f"{status or 'nothing'} ({type(error).__name__})"
+    # A ProviderError's text is the SDK's class name, such as APITimeoutError.
+    answered = f"{status or 'nothing'} ({error})"
     lines = [
         f"The game stopped: Azure answered {answered}.",
         f"The call went to {describe_endpoint(settings)}.",
@@ -201,7 +202,7 @@ def play_agent_game(
     path = None
     try:
         flow.kickoff(inputs={"seed": seed})
-    except (AzureError, BudgetExceeded) as error:
+    except (ProviderError, BudgetExceeded) as error:
         failure = error
     finally:
         after = provider.ledger.project_total()

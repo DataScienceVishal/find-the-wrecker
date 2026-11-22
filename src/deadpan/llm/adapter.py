@@ -62,11 +62,18 @@ class ReasoningBudgetExhausted(UnusableReply):
     """
 
 
-# The SDK's base class for a request that failed: Azure answered with an error
-# status, the wait ran out, or the connection dropped. Callers catch it by this
-# name instead of importing openai, and tests/test_boundaries.py fails if any
-# module but this one does.
-AzureError = openai.APIError
+class ProviderError(RuntimeError):
+    """A request to Azure that failed: an error status, a timeout or a dropped
+    connection. AzureProvider raises it in place of the SDK's own exception,
+    which stays attached as __cause__.
+
+    The message is the class name of the SDK's exception. `status_code` is the
+    HTTP status Azure answered with, or None when no answer came back.
+    """
+
+    def __init__(self, message: str, status_code: int | None = None):
+        super().__init__(message)
+        self.status_code = status_code
 
 
 def unusable(completion: Completion, max_output_tokens: int) -> UnusableReply | None:
@@ -219,9 +226,15 @@ class AzureProvider:
 
     def complete(self, messages: list[Message], **kwargs) -> Completion:
         self.ledger.check()
-        response = self._client.chat.completions.create(
-            **self._payload(messages, **kwargs)
-        )
+        payload = self._payload(messages, **kwargs)
+        try:
+            response = self._client.chat.completions.create(**payload)
+        except openai.APIError as error:
+            # Without a status, the class name is all that tells a timeout from
+            # a dropped connection.
+            raise ProviderError(
+                type(error).__name__, getattr(error, "status_code", None)
+            ) from error
         usage = response.usage
         prompt_tokens = getattr(usage, "prompt_tokens", 0)
         completion_tokens = getattr(usage, "completion_tokens", 0)

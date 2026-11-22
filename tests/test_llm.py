@@ -8,16 +8,19 @@ recording fake has taken the SDK client's place.
 import json
 from types import SimpleNamespace
 
+import httpx
 import pytest
 
-# The SDK's own client classes, to check which one the adapter builds.
-from openai import AzureOpenAI, OpenAI
+# The SDK's own classes: the clients the adapter builds, and errors for it to
+# turn into ProviderError.
+from openai import APITimeoutError, AzureOpenAI, NotFoundError, OpenAI
 from stand_in import StandInProvider, empty_reply, in_order
 
 from deadpan.llm.adapter import (
     AzureProvider,
     Completion,
     Message,
+    ProviderError,
     ReasoningBudgetExhausted,
     Settings,
     UnusableReply,
@@ -33,9 +36,10 @@ def provider_for(model, ledger_path):
     return AzureProvider(settings, SpendLedger(path=ledger_path))
 
 
-def recording_client(prompt_tokens, completion_tokens):
+def recording_client(prompt_tokens=0, completion_tokens=0, raises=None):
     """Goes in AzureProvider._client. It keeps every request it is handed and
-    answers each one with the same reply, in the shape the SDK returns."""
+    answers each one with the same reply, in the shape the SDK returns, or
+    raises `raises` instead."""
     requests = []
     reply = SimpleNamespace(
         usage=SimpleNamespace(
@@ -51,6 +55,8 @@ def recording_client(prompt_tokens, completion_tokens):
 
     def create(**payload):
         requests.append(payload)
+        if raises is not None:
+            raise raises
         return reply
 
     completions = SimpleNamespace(create=create)
@@ -185,6 +191,33 @@ def test_a_call_is_booked_once_with_the_tokens_azure_reported(tmp_path):
     booked = provider.ledger.project_total()
     assert booked.calls == len(requests) == 1
     assert (booked.prompt_tokens, booked.completion_tokens) == (1_234, 56)
+
+
+def refused_by_azure():
+    request = httpx.Request("POST", "https://example.invalid/chat/completions")
+    response = httpx.Response(404, request=request)
+    return NotFoundError("Resource not found", response=response, body=None)
+
+
+def timed_out():
+    request = httpx.Request("POST", "https://example.invalid/chat/completions")
+    return APITimeoutError(request)
+
+
+@pytest.mark.parametrize(
+    ("make_error", "named", "status"),
+    [(refused_by_azure, "NotFoundError", 404), (timed_out, "APITimeoutError", None)],
+)
+def test_a_failed_call_reaches_callers_as_a_provider_error(
+    tmp_path, make_error, named, status
+):
+    raised = make_error()
+    provider = provider_for("gpt-5-mini", tmp_path / "ledger.json")
+    provider._client, _ = recording_client(raises=raised)
+    with pytest.raises(ProviderError) as caught:
+        provider.complete(MESSAGES, max_output_tokens=MAX_OUTPUT_TOKENS)
+    assert (str(caught.value), caught.value.status_code) == (named, status)
+    assert caught.value.__cause__ is raised
 
 
 def test_the_wait_for_azure_comes_from_the_settings(tmp_path, monkeypatch):

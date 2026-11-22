@@ -5,12 +5,7 @@ Its token counts are made up, one per four characters. They are not what
 Azure would bill.
 """
 
-import httpx
-
-# refused() builds the SDK's own 404 error, the one AzureProvider would raise.
-import openai
-
-from deadpan.llm.adapter import Completion, Message, Settings
+from deadpan.llm.adapter import Completion, Message, ProviderError, Settings
 
 
 class StandInProvider:
@@ -80,7 +75,5 @@ class FakeAzure:
 
 
 def refused(messages):
-    """What Azure raises for a deployment or path it does not have."""
-    request = httpx.Request("POST", "https://example.invalid/chat/completions")
-    response = httpx.Response(404, request=request)
-    return openai.NotFoundError("Resource not found", response=response, body=None)
+    """What AzureProvider raises when Azure has no such deployment or path."""
+    return ProviderError("NotFoundError", status_code=404)
