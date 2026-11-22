@@ -177,7 +177,7 @@ STATEMENT_TABLE = [
         id="a long speech",
     ),
     # Ada was alone in Hall at tick 6, and claims to have been in Tower with
-    # Finn. The referee lets the lie through: it checks form, never truth.
+    # Finn.
     pytest.param(
         {"sightings": [Sighting(tick=6, seat="Ada", room="Hall")]},
         statement([{"tick": 6, "room": "Tower", "saw": ["Finn"]}]),

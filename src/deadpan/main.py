@@ -1,7 +1,8 @@
 """Plays one game of Deadpan through a CrewAI Flow.
 
 The Flow only decides which step runs next. Every rule lives in deadpan.game,
-so turns.play_game can play the same game without CrewAI, and a test checks
+so turns.play_game can play the same game without CrewAI, and
+tests/test_game.py::test_the_flow_and_play_game_play_the_same_game checks
 that the two agree.
 """
 
@@ -214,8 +215,9 @@ def play_agent_game(
         if after.usd is not None:
             spent["usd"] = round(after.usd - before.usd, 6)
         finished = flow.state.winner is not None
-        # A game that made paid calls is kept even when it stopped part way.
-        # One that never got a reply has nothing worth keeping.
+        # A game that made paid calls is kept even when it stopped part way, and
+        # a finished game is kept either way. One that stopped before any reply
+        # has nothing worth keeping.
         if spent["calls"] or finished:
             path = save_transcript(
                 flow.state,

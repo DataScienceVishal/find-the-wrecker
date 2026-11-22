@@ -1,13 +1,8 @@
-"""The only place in the repo that talks to an LLM.
+"""The only module that sends a request to Azure.
 
-Every LLM call goes through this module. `AzureProvider()` raises when the Azure
-settings are missing, so nothing downstream ever receives a reply that Azure
-did not write. The test suite never calls Azure: its replies come from the
-stand-in provider in tests/stand_in.py, and sockets are blocked while the tests
-run.
-
-Copied from catch-rate's src/llm/adapter.py, which carries the reasons behind
-each setting.
+`AzureProvider()` refuses to build without an endpoint and a key, so nothing
+downstream gets a reply that Azure did not write. Copied from catch-rate's
+src/llm/adapter.py.
 """
 
 from __future__ import annotations
@@ -143,14 +138,17 @@ class Settings:
         default_factory=lambda: os.getenv("AZURE_OPENAI_API_VERSION", "2024-10-21")
     )
     model: str = field(default_factory=lambda: os.getenv("LLM_MODEL", "gpt-5-mini"))
+    # Sent only to a deployment that is not a reasoning one: gpt-5-mini rejects
+    # any temperature but its default.
     temperature: float = field(
         default_factory=lambda: env_number("LLM_TEMPERATURE", float, 0.3)
     )
+    # low keeps the hidden reasoning short, and it is billed as output tokens.
     reasoning_effort: str = field(
         default_factory=lambda: os.getenv("LLM_REASONING_EFFORT", "low")
     )
-    # openai's default wait is 600 s a try, three tries in all, and the command
-    # line halves the wait. The server's image sets 60 s and no retry, and the
+    # openai's default wait is 600 s a try, three tries in all, and the default
+    # here halves it for every run outside the image. The server's image sets 60 s and no retry, and the
     # Dockerfile says why. Nothing recorded how long the pilot's calls took, so
     # the 60 s is a judgement that a reply seldom needs longer.
     timeout_seconds: float = field(

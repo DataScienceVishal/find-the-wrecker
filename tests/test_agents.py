@@ -1,4 +1,4 @@
-"""LLM seats, played against a stand-in for Azure. No test here makes an API call."""
+"""LLM seats, played against a stand-in for Azure."""
 
 import json
 from functools import partial

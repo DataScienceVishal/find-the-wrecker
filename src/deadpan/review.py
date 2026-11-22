@@ -1,6 +1,8 @@
 """Commands that read a recorded game: `uv run replay` and `uv run truth`.
 
-Neither calls an LLM. Both work from a transcript alone. `uv run evaluate`
+Both work from a transcript alone and call nothing. `replay` only prints a
+saved game; the server's recorded games are played again through the engine,
+by players/recorded.py, which is a different thing. `uv run evaluate`
 reads its games through load_games here too, so truth and evaluate refuse
 the same files.
 """

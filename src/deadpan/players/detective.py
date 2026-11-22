@@ -1,9 +1,9 @@
 """A rule-based keeper that votes only on evidence it holds.
 
-It is the yardstick for the LLM keepers: shown the same recorded view, does an
-LLM use what it knows as well as a page of rules does? It is only ever asked
-for votes, when recorded meetings are re-voted offline. Its points for a
-disproved claim come from truth.refutes, the rule that also decides which
+It is the yardstick for the LLM keepers: both are shown the same recorded view,
+so a gap between their votes comes from how each uses what it knows. It is only
+ever asked for votes, when recorded meetings are re-voted offline. Its points
+for a disproved claim come from truth.refutes, the rule that also decides which
 keepers hold a disproof, so on those seats it is a ceiling, not a baseline.
 """
 
@@ -20,10 +20,11 @@ LAST_WITH_THE_VICTIM = 1
 class DetectivePlayer:
     """Scores every other player still in, and votes for the single top scorer.
 
-    - 3 points for a strike the detective saw them make since the last meeting.
-    - 2 points for each claim of theirs in this meeting that the detective's own
-      sightings disprove, by the same test the claim checker uses.
-    - 1 point for being last seen with the victim: with the victim, alive, in the
+    - WITNESSED points for a strike the detective saw them make since the last
+      meeting.
+    - DISPROVED_CLAIM points for each claim of theirs in this meeting that the
+      detective's own sightings disprove, by the same test the claim checker uses.
+    - LAST_WITH_THE_VICTIM points for being last seen with the victim: with the victim, alive, in the
       room where the body was found, at the latest tick that the detective's own
       sightings or anyone's claims show the victim there.
 

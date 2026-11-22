@@ -6,6 +6,9 @@ from pathlib import Path
 
 import pytest
 
+# CrewAI writes a key file and a probe file under HOME when it is imported, and
+# the shared spend ledger defaults to ~/.azure-llm-spend.json, so the tests get
+# a home of their own.
 SANDBOX = Path(tempfile.mkdtemp(prefix="deadpan-tests-"))
 (SANDBOX / "home").mkdir()
 os.environ["HOME"] = str(SANDBOX / "home")

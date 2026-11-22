@@ -1,7 +1,7 @@
 """The guards on live games, and the pool of recorded games shown instead.
 
-The guards are checked in the design's order, and the first that refuses gives
-the reason. `/status` shows that reason in full; viewers get a shorter notice.
+The guards are checked in the order blocked() lists them, which is the order
+the README gives, and the first that refuses gives the reason. `/status` shows that reason in full; viewers get a shorter notice.
 """
 
 import logging
@@ -84,7 +84,8 @@ class Recording:
 
 
 class ReplayPool:
-    """Finished games that replay exactly, to show when no live game may run.
+    """Finished games that replay to the same end, rejected replies aside, shown
+    when no live game may run.
 
     It keeps paths, not games: each game is read back from disk when it is
     picked, so memory does not grow with every live game saved to the share.
@@ -142,10 +143,13 @@ class ReplayPool:
 
 
 class Programme:
-    """Takes a game from the daily book before starting a live one.
+    """Chooses the next game: live when every guard allows it, otherwise a
+    recorded one, or scripted players when no recording has loaded.
 
-    Live games go through DeadpanFlow, which deals with the default GameConfig,
-    so there is no other config to pass in.
+    A live game takes its place in the daily book when it starts, so one that
+    fails part way still counts against the day. Live games go through
+    DeadpanFlow, which deals with the default GameConfig, so there is no other
+    config to pass in.
     """
 
     def __init__(

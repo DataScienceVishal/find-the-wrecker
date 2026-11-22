@@ -147,7 +147,7 @@ def test_a_fourth_stream_from_one_address_is_closed(tmp_path):
 
 def test_a_stream_that_never_starts_holds_no_slot(tmp_path):
     # A client that disconnects before its stream starts must not keep one of
-    # its address's three slots, or a few such visits lock the address out.
+    # one of its address's slots, or a few such visits lock the address out.
     parts = parts_for(tmp_path)
     live = next(r.endpoint for r in create_app(parts).routes if r.path == "/live")
     scope = {

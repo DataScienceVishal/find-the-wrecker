@@ -40,7 +40,8 @@ class AdapterLLM(BaseLLM):
     adapter: Provider
     # Without a figure BaseLLM assumes 4,096 tokens, and CrewAI summarises a
     # conversation once a prompt passes 85% of the window, adding calls nobody
-    # planned. 128,000 means it never summarises.
+    # planned. At 128,000 that point is 108,800 tokens, far past any game's
+    # prompt.
     context_window_size: int | None = Field(default=128_000, strict=True)
 
     def call(
