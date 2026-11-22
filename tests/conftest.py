@@ -10,10 +10,10 @@ SANDBOX = Path(tempfile.mkdtemp(prefix="deadpan-tests-"))
 (SANDBOX / "home").mkdir()
 os.environ["HOME"] = str(SANDBOX / "home")
 os.environ["CREWAI_STORAGE_DIR"] = str(SANDBOX / "crewai-storage")
-# So that CrewAI does not load the project's .env when it is imported.
-os.environ["PYTHON_DOTENV_DISABLED"] = "true"
 atexit.register(shutil.rmtree, SANDBOX, ignore_errors=True)
 
+# Its __init__ switches off CrewAI's telemetry and .env loading, which has to
+# happen before any test module imports CrewAI.
 import deadpan  # noqa: F401
 
 

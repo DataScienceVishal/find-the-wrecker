@@ -119,7 +119,9 @@ class Provider(Protocol):
 
 
 def env_number(name: str, kind: type, default: float) -> float:
-    """A number from the environment, or `default` when the variable is unset."""
+    """Reads a numeric setting: `default` when the variable is unset or blank,
+    otherwise its value as `kind`. A value that does not parse raises ValueError
+    naming the variable, so a typo is reported instead of read as the default."""
     raw = os.getenv(name, "").strip()
     if not raw:
         return default
@@ -177,7 +179,12 @@ class Settings:
 
 
 class AzureProvider:
-    """Azure OpenAI, single deployment."""
+    """Azure OpenAI, single deployment.
+
+    Building one raises RuntimeError when the endpoint or the key is missing. An
+    endpoint ending /openai/v1 gets the SDK's plain OpenAI client, and any other
+    endpoint gets AzureOpenAI with the API version.
+    """
 
     def __init__(
         self, settings: Settings | None = None, ledger: SpendLedger | None = None
