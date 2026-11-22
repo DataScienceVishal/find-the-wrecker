@@ -3,6 +3,7 @@ import json
 import logging
 import re
 import shutil
+import tempfile
 from pathlib import Path
 
 import anyio
@@ -271,6 +272,24 @@ def test_without_the_share_the_server_uses_a_temporary_folder(tmp_path, caplog):
     assert folder.stat().st_mode & 0o077 == 0
     assert prepare_data_dir(tmp_path / "no-share-here")[0] != folder
     shutil.rmtree(folder)
+
+
+def test_the_temporary_folder_goes_when_the_server_stops_and_a_share_stays(
+    tmp_path, monkeypatch
+):
+    monkeypatch.chdir(REPO)
+    temporary = tmp_path / "tmp"
+    temporary.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(temporary))
+    share = tmp_path / "share"
+    share.mkdir()
+    (share / "keep.txt").write_text("mine", encoding="utf-8")
+    for data_dir in (share, tmp_path / "no-share-here"):
+        settings = ServerSettings(players="scripted", data_dir=data_dir)
+        with TestClient(create_app(ServerParts.from_settings(settings))):
+            pass
+    assert list(temporary.iterdir()) == []
+    assert (share / "keep.txt").read_text(encoding="utf-8") == "mine"
 
 
 def test_health_fails_while_the_game_thread_is_not_running(tmp_path):

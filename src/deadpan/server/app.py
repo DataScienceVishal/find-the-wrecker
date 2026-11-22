@@ -12,6 +12,7 @@ import logging
 import os
 import random
 import re
+import shutil
 import tempfile
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
@@ -109,6 +110,15 @@ def prepare_data_dir(wanted: Path) -> tuple[Path, bool]:
     return fallback, False
 
 
+def _remove_temporary(folder: Path) -> None:
+    try:
+        shutil.rmtree(folder)
+    except OSError as problem:
+        # A warning that names the folder, rather than a traceback at shutdown,
+        # so that a folder this fails to remove can still be found and deleted.
+        log.warning("Could not remove the temporary folder %s: %s", folder, problem)
+
+
 def _writable(folder: Path) -> bool:
     probe = folder / ".deadpan-write-check"
     try:
@@ -128,6 +138,9 @@ class ServerParts:
     persistent: bool
     blocked: Callable[[], str | None]
     recorded_games: Callable[[], int]
+    # The folder prepare_data_dir made because no share was there, removed when
+    # the server stops. None when the data is on the share.
+    temporary_folder: Path | None = None
 
     @classmethod
     def from_settings(cls, settings: ServerSettings) -> "ServerParts":
@@ -172,6 +185,7 @@ class ServerParts:
             persistent=persistent,
             blocked=programme.blocked,
             recorded_games=lambda: len(pool),
+            temporary_folder=None if persistent else share,
         )
 
 
@@ -296,6 +310,8 @@ def create_app(parts: ServerParts | None = None) -> FastAPI:
             # With no stream open nothing sets `stopping`, so this stop is
             # still needed.
             parts.broadcast.stop()
+            if parts.temporary_folder is not None:
+                _remove_temporary(parts.temporary_folder)
 
     app = FastAPI(title="Find the Wrecker", lifespan=lifespan)
     app.add_middleware(
