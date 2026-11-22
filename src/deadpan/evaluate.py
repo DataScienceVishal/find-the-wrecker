@@ -4,10 +4,13 @@ For every meeting in a transcript that kept its turns, each keeper's recorded
 vote view is handed to a rule-based detective, and separately to random voters,
 while the wrecker's own recorded vote stays as it was. No LLM is asked anything:
 the three kinds of keeper are compared on exactly the evidence the LLM keepers
-had.
+had. The random row is exact, not sampled: every combination of random keeper
+votes is tallied. A keeper picks one of the others still in, or skip, so with
+six players a meeting has at most 7,776 combinations, 6 choices for 5 keepers.
 """
 
 import argparse
+import itertools
 import math
 from collections import Counter
 from collections.abc import Callable
@@ -20,10 +23,7 @@ from deadpan.game.state import GameState, Meeting, Vote
 from deadpan.game.truth import check_claims
 from deadpan.game.views import View
 from deadpan.players.detective import DetectivePlayer
-from deadpan.players.scripted import RandomPlayer
 from deadpan.review import load_transcript
-
-RANDOM_DRAWS = 1_000
 
 
 class MeetingResult(BaseModel):
@@ -72,6 +72,28 @@ def _who(state: GameState, ejected: str | None) -> str:
     return "wrecker" if ejected == state.wrecker else "keeper"
 
 
+def random_votes(view: View) -> list[str]:
+    """Every vote a RandomPlayer can cast from this view. It picks uniformly."""
+    others = [p for p in view.players if p != view.seat and p not in view.known_out]
+    return [*others, "skip"]
+
+
+def random_odds(
+    state: GameState, meeting: Meeting, views: dict[str, View]
+) -> tuple[float, float]:
+    """The chance that random keepers send the wrecker ashore, and a keeper."""
+    keepers = [vote.seat for vote in meeting.votes if vote.seat != state.wrecker]
+    ashore = Counter()
+    for choices in itertools.product(*(random_votes(views[k]) for k in keepers)):
+        chosen = dict(zip(keepers, choices, strict=True))
+        ejected = revote(
+            state, meeting, views, lambda seat, view, chosen=chosen: chosen[seat]
+        )
+        ashore[_who(state, ejected)] += 1
+    combinations = sum(ashore.values())
+    return ashore["wrecker"] / combinations, ashore["keeper"] / combinations
+
+
 def meeting_results(record: dict, state: GameState) -> list[MeetingResult]:
     views_by_meeting = vote_views(record)
     checks = check_claims(state)
@@ -93,18 +115,7 @@ def meeting_results(record: dict, state: GameState) -> list[MeetingResult]:
             for seat, view in views.items()
         }
         recorded = {vote.seat: vote.choice for vote in meeting.votes}
-        drawn = Counter()
-        for draw in range(RANDOM_DRAWS):
-            seed = f"{state.seed}-{meeting.number}-{draw}"
-            ejected = revote(
-                state,
-                meeting,
-                views,
-                lambda seat, view, seed=seed: RandomPlayer(seat, seed).take_turn(view)[
-                    "vote"
-                ],
-            )
-            drawn[_who(state, ejected)] += 1
+        random_wrecker, random_keeper = random_odds(state, meeting, views)
         results.append(
             MeetingResult(
                 seed=state.seed,
@@ -120,8 +131,8 @@ def meeting_results(record: dict, state: GameState) -> list[MeetingResult]:
                         lambda seat, view, chosen=detective: chosen[seat],
                     ),
                 ),
-                random_wrecker=drawn["wrecker"] / RANDOM_DRAWS,
-                random_keeper=drawn["keeper"] / RANDOM_DRAWS,
+                random_wrecker=random_wrecker,
+                random_keeper=random_keeper,
                 refuters=refuters,
                 llm_refuter_votes=sum(
                     recorded.get(k) == state.wrecker for k in refuters
@@ -171,7 +182,9 @@ def evaluate_text(results: list[MeetingResult], games: int) -> str:
             f"{_rate(knowable, side, 'wrecker'):>8} / {_rate(unknowable, side, 'wrecker'):>8}"
             f"   keeper: {_rate(results, side, 'keeper')}"
         )
-    lines.append("  (random: expected counts over 1,000 draws a meeting)")
+    lines.append(
+        "  (random: expected counts, exact over every combination of random votes)"
+    )
     holding = sum(len(r.refuters) for r in results)
     lines.append("")
     lines.append(
