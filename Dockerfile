@@ -1,5 +1,10 @@
 FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim AS builder
 
+# With this set, both syncs compile site-packages, so a container starting cold
+# after scale-to-zero loads CrewAI and the rest from .pyc files instead of
+# compiling them. The project itself is installed editable from src/, which uv
+# leaves uncompiled, so its own modules still compile on first import.
+ENV UV_COMPILE_BYTECODE=1
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
