@@ -14,6 +14,15 @@ from deadpan.game.board import Board
 from deadpan.game.state import GameState, Meeting, Statement
 from deadpan.game.truth import claim_checks
 
+# The checker's verdicts as the page names them.
+VERDICTS = {
+    "true": "true",
+    "false place": "false_place",
+    "invented sighting": "invented_sighting",
+    "named a body": "named_body",
+    "omission": "omission",
+}
+
 # Where each room is drawn on the page, as [column, row], by map name.
 LAYOUTS = {
     "rock-light": {
@@ -43,6 +52,7 @@ def game_event(mode: str, played_by: str, dealt: GameState, board: Board) -> dic
         },
         "players": [seat.name for seat in dealt.seats],
         "wrecker": dealt.wrecker,
+        "dawn": dealt.config.dawn,
     }
 
 
@@ -98,8 +108,9 @@ def statement_event(state: GameState, statement: Statement) -> dict:
                 "tick": claim.tick,
                 "room": claim.room,
                 "saw": list(claim.saw),
-                "verdict": check.verdict,
+                "verdict": VERDICTS[check.verdict],
                 "real_room": check.real_room,
+                "left_out": list(check.omitted),
                 "refuted_by": list(check.refuted_by),
             }
             for claim, check in zip(statement.claims, checks, strict=True)

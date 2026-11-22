@@ -41,6 +41,7 @@ def test_the_game_event_names_the_seats_the_wrecker_and_the_map():
     assert (event["mode"], event["played_by"], event["seed"]) == ("live", "scripted", 7)
     assert event["players"] == NAMES
     assert event["wrecker"] == dealt.wrecker
+    assert event["dawn"] == 40
     assert event["map"]["start"] == "Cottage"
     assert event["map"]["rooms"]["Cottage"] == ["Kitchen", "Stairwell", "Yard"]
     assert event["map"]["layout"]["Lamp Room"] == [2, 0]
@@ -87,8 +88,9 @@ def test_a_claim_is_checked_as_it_is_spoken():
         "tick": 1,
         "room": "Store",
         "saw": [],
-        "verdict": "false place",
+        "verdict": "false_place",
         "real_room": "Hall",
+        "left_out": [],
         "refuted_by": ["Ada", "Cleo", "Dev", "Esme", "Finn"],
     }
     everyone_else = [name for name in NAMES if name != "Ada"]
@@ -97,6 +99,18 @@ def test_a_claim_is_checked_as_it_is_spoken():
     )
     [claim] = statement_event(state, honest)["claims"]
     assert (claim["verdict"], claim["refuted_by"]) == ("true", [])
+
+
+def test_an_omission_names_who_was_left_out():
+    state = in_a_meeting()
+    partial = Statement(
+        seat="Ada", round=1, claims=[Claim(tick=1, room="Hall", saw=["Bram"])]
+    )
+    [claim] = statement_event(state, partial)["claims"]
+    assert (claim["verdict"], claim["left_out"]) == (
+        "omission",
+        ["Cleo", "Dev", "Esme", "Finn"],
+    )
 
 
 def test_the_result_shows_every_vote_and_the_count():
