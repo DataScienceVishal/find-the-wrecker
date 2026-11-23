@@ -8,11 +8,13 @@ Six players keep a lighthouse running overnight, and one of them, the wrecker, i
 
 ![The page replaying pilot seed 11: Dev's claim of the Cottage at tick 1 is marked false, disproved by what Cleo, Esme and Finn saw.](docs/img/lie-on-the-map.png)
 
-*A recorded pilot game, not a live one: seed 11, replayed on a local server and drawn in headless Chrome by the page's code at the commit that is live. Dev, the wrecker, claims the Cottage at tick 1 with Esme and Finn; he was in the Yard, and Cleo, Esme and Finn, in the Cottage, all hold a disproof.*
+*A recorded pilot game, not a live one: seed 11, replayed locally through the live page's code. Dev, the wrecker, claims the Cottage at tick 1 with Esme and Finn; he was in the Yard, and Cleo, Esme and Finn, in the Cottage, all hold a disproof.*
 
-So far the measure has not separated gpt-5-mini from a simple rule. In the pilot's 12 re-votable meetings the LLM players sent the wrecker ashore 7 times, where random voters would average 1.3. The repo's scripted keepers, on the same recorded views, managed 6 with a rule that reads no claim: vote for a player seen in the body's room in the last three ticks, or else for the caller's suspect, here always a gpt-5-mini player's. In the 7 meetings where no keeper held a disproof, each sent the wrecker ashore 5 times.
+So far the measure has not separated gpt-5-mini from a simple rule. The pilot has 12 meetings whose votes can be cast again, from the view of the game each player had at the time. In those the LLM players sent the wrecker ashore 7 times, where random voters would average 1.3.
 
-Keepers who held a disproof voted for the wrecker 6 times in 9, but 9 seats, with the votes in one meeting moving together, cannot show whether holding one changes a vote. A 60-game batch is planned and has not been run with gpt-5-mini; [What the batch can show](#what-the-batch-can-show) gives the smallest effect it could detect. The LLM players only talk and vote. The package is still called `deadpan`, the working title.
+A scripted rule voting from the same views did it 6 times without reading a claim. A keeper votes for a player it saw in the body's room in the last three ticks, and otherwise for the player the meeting's caller accused. That accusation came from a gpt-5-mini statement, so the rule borrows the LLM's suspicion rather than replacing it. In the 7 meetings where no keeper held a disproof, the LLM players and the rule each sent the wrecker ashore 5 times.
+
+Keepers who held a disproof voted for the wrecker 6 times in 9, and the other keepers in those meetings 2 times in 9. With 9 seats, and the votes in one meeting moving together, that cannot show whether holding a disproof changes a vote. A 60-game batch is planned and has not been run with gpt-5-mini; [What the batch can show](#what-the-batch-can-show) gives the smallest effect it could detect.
 
 ## The pilot
 
@@ -23,13 +25,13 @@ uv run truth transcripts/pilot/*.json
 uv run evaluate transcripts/pilot/*.json
 ```
 
-Each claim, of the form "at tick 3 I was in the Yard and saw Cleo", is checked against the trail of where every player really was; the free-text speech is never checked. A player taken out before the meeting may be listed or left out, as the speak prompt asks for players still in the game. The checker first counted leaving one out as a disproved omission, and 814ea9a fixed that.
+Each claim, of the form "at tick 3 I was in the Yard and saw Cleo", is checked against the trail of where every player really was; the free-text speech is never checked. A player taken out before the meeting may be listed or left out, as the speak prompt asks for players still in the game. The checker at first counted leaving one out as a disproved omission; the figures here are from after that was fixed.
 
 The keepers made 126 claims: 125 true, and 1 in seed 7 naming a body among the people seen, not a lie, as the body was there. The wrecker made 35: 29 true, 3 in the wrong room, 2 naming someone not there, and 1 leaving out a player still in the game. In 5 of the 13 meetings, which `evaluate` calls knowable, a keeper still in the game held a sighting that disproved a wrecker claim. Counting a keeper once per meeting, keepers held such a disproof 9 times and voted for the wrecker in 6.
 
 ![The page's vote panel: Cleo, Esme and Finn, who held proof, and Bram vote for Dev, who goes ashore 4 to 1.](docs/img/the-vote.png)
 
-*The vote in the same recorded game. Cleo, Esme and Finn held a disproof of Dev's claim and voted for him, as did Bram, who held none. None of the three holders' reasons mentions the false claim; each points at Dev's accusation of Esme.*
+*The vote in the same recorded game. Cleo, Esme and Finn held a disproof of Dev's claim and voted for him, as did Bram, who held none. None of the three holders' reasons mentions the false claim; each points at Dev's accusation of Esme. The page's "Proof used" line counts holders who voted for the wrecker, whatever their reason.*
 
 Seed 10 shows a disproof left unused. Esme, the wrecker, claimed that at tick 3 she was in the Stairwell and saw Bram. Bram and Finn were both there and had each seen the other two, so each knew she had left Finn out, and Finn's own claim for that tick named her. Nobody pointed it out.
 
@@ -47,7 +49,7 @@ Four players named Bram as their suspect. Bram's first vote was for himself, "Mu
 
 Where nobody held a disproof, the scripted rule did as well as the LLM players, 5 of 7. Its fallback borrows the caller's suspect from a recorded gpt-5-mini statement: in seed 4, where no keeper had seen anyone in the body's room in the last three ticks, all four of its votes for Bram follow the caller, Finn, who said "Bram disappeared after t1".
 
-The detective scores claims by the rule that decides who holds a disproof, so in the 9 holder seats it voted for the wrecker every time: a ceiling for using the evidence, not a rival player. Elsewhere only its rule for the lone player last seen alive with the victim in the body's room fired, which sent the wrecker ashore in seed 5's second meeting.
+The detective scores claims by the rule that decides who holds a disproof, so in the 9 holder seats it voted for the wrecker every time: a ceiling for using the evidence, not a rival player. Where it holds no disproof it mostly skips, which is why its table sends the wrecker ashore only twice. Elsewhere only its rule for the lone player last seen alive with the victim in the body's room fired, which sent the wrecker ashore in seed 5's second meeting.
 
 Its rule for a strike it saw never fires: the scripted wrecker strikes only when alone with its target, and none of the pilot's 18 strikes had a witness, nor any of the 95 in scripted play of seeds 101 to 160. Only one knowable meeting split the LLM and detective tables (McNemar p = 1.0).
 
@@ -55,7 +57,7 @@ One name carries much of both baseline rates. Bram was the wrecker in four of th
 
 ### What the batch can show
 
-The batch can settle this only for a large effect. Its scripted rehearsal, `uv run batch --seeds 101-160` and then `uv run evaluate transcripts/batch/seed-*-scripted*.json`, prints "60 from 54 of the 60 games": six seeds end with the jobs done before any meeting, and the seed fixes everything up to the first.
+The batch can settle this only for a large effect. Its scripted rehearsal, `uv run batch --seeds 101-160` and then `uv run evaluate rehearsal/seed-*-scripted*.json`, prints "60 from 54 of the 60 games": six seeds end with the jobs done before any meeting, and the seed fixes everything up to the first.
 
 At the pilot's rates, 5 of 12 meetings knowable and 9 holder seats in those 5, 60 meetings give roughly 25 knowable meetings and 45 holder seats. Both will move once gpt-5-mini plays, and the rehearsal's own knowable count is no guide, since its wrecker's claims are scripted.
 
@@ -65,7 +67,7 @@ With 45 holder seats against the 45 other keepers in those meetings, and the pil
 
 `players/scripted.py` moves every player, does the jobs and makes the wrecker's strikes, in LLM games too, so every call to gpt-5-mini is a meeting turn. `game/turns.py` asks each seat with its own view, built in `game/views.py` from only what that seat saw or heard in public, and `game/referee.py` checks the reply, with one second try before an empty statement or a skip; `tests/test_views.py` swaps the wrecker and checks that a keeper's prompt does not change.
 
-CrewAI does two jobs. Each LLM seat is a CrewAI `Agent` (`players/agent.py`), sent one `kickoff` per turn with its rendered view and nothing else, whose LLM is `AdapterLLM` (`llm/bridge.py`), a CrewAI `BaseLLM` that sends every call through `llm/adapter.py` and its spend ledger. `DeadpanFlow` in `main.py`, a CrewAI Flow, picks the next step: deal, ticks until a meeting or the end, the meeting, and back. The steps are plain functions, and `turns.play_game` runs them without CrewAI; replays use it, and `tests/test_game.py` checks that both end four scripted seeds in the same state.
+CrewAI does two jobs. Each LLM seat is a CrewAI `Agent` (`players/agent.py`), sent one `kickoff` per turn with its rendered view and nothing else, whose LLM is `AdapterLLM` (`llm/bridge.py`), a CrewAI `BaseLLM` that sends every call through `llm/adapter.py` and its spend ledger. `DeadpanFlow` in `main.py`, a CrewAI Flow, picks the next step: deal, ticks until a meeting or the end, the meeting, and back. The steps are plain functions, and `turns.play_game` runs them without CrewAI; replays use it, and `tests/test_game.py` checks that both end four scripted seeds in the same state. The package is still called `deadpan`, the game's working title.
 
 ## Related work
 
@@ -93,7 +95,7 @@ The suite makes no call to Azure. pytest-socket blocks sockets only inside a tes
 
 `uv run kickoff --seed 7` plays one game with scripted players, calls nothing, and prints its record. With `--agents`, gpt-5-mini speaks and votes for every seat, which costs money and needs the Azure settings: copy `.env.example` to `.env`, fill it in, and run `uv run --env-file .env kickoff --seed 12 --agents`. That game is saved under `transcripts/`.
 
-`uv run batch --seeds 101-160` plays a list of seeds into `transcripts/batch`, or the folder `--out` names: with scripted players for nothing, or with gpt-5-mini for money, as `uv run --env-file .env batch --seeds 101-160 --agents`. `--seeds` also takes `101,104,110-112`, and a list it cannot read, a range that counts down or a repeated seed is refused before any game.
+`uv run batch --seeds 101-160` plays a list of seeds: with scripted players for nothing, into `rehearsal/`, which git ignores and the server never replays, or with gpt-5-mini for money, into `transcripts/batch`, as `uv run --env-file .env batch --seeds 101-160 --agents`. `--out` names another folder. `--seeds` also takes `101,104,110-112`, and a list it cannot read, a range that counts down or a repeated seed is refused before any game.
 
 A seed is skipped when the folder already holds a transcript of it by the same kind of player, so the same command run again plays only what is left. A seed that stopped part way counts as saved and is never played again: its calls were paid for, and a second game under that seed would be a different game. With gpt-5-mini a failed call or the spend cap stops the batch at that seed and says where a re-run starts. Each batch ends with its spend and the commands that read its folder.
 
@@ -119,7 +121,7 @@ When a guard refuses, the server shows recorded games, and `/status` names the f
 DEADPAN_PLAYERS=scripted uv run serve
 ```
 
-This plays free games with scripted players at http://127.0.0.1:8000, and `curl -N http://127.0.0.1:8000/live` prints the events as they arrive. Viewers see everything: the `game` event names the wrecker, and each `statement` carries its claims already checked, with `verdict`, the speaker's `real_room` and `refuted_by`, the keepers whose own sightings disprove the claim. The page puts its lie mark on a claim whose `refuted_by` names anyone, worded from `verdict`. [docs/deploy.md](docs/deploy.md#on-a-laptop) gives the stream's format and `/status`.
+This plays free games with scripted players at http://127.0.0.1:8000 (`--port` or `PORT` picks another port), and `curl -N http://127.0.0.1:8000/live` prints the events as they arrive. Viewers see everything: the `game` event names the wrecker, and each `statement` carries its claims already checked, with `verdict`, the speaker's `real_room` and `refuted_by`, the keepers whose own sightings disprove the claim. The page puts its lie mark on a claim whose `refuted_by` names anyone, worded from `verdict`. [docs/deploy.md](docs/deploy.md#on-a-laptop) gives the stream's format and `/status`.
 
 ## What it does not do
 
