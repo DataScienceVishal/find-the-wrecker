@@ -1,4 +1,9 @@
-FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim AS builder
+# Both bases are pinned by digest, as the workflow pins its actions to
+# commits, so that a tag moved upstream cannot change what is built. To take a
+# newer image, read its multi-platform index digest, for example with
+# `docker buildx imagetools inspect python:3.12-slim-bookworm`, and put it
+# after the @ in place of the old one.
+FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim@sha256:e5b65587bce7de595f299855d7385fe7fca39b8a74baa261ba1b7147afa78e58 AS builder
 
 # With this set, both syncs compile site-packages, so a container starting cold
 # after scale-to-zero loads CrewAI and the rest from .pyc files instead of
@@ -11,7 +16,12 @@ RUN uv sync --frozen --no-dev --no-install-project
 COPY . .
 RUN uv sync --frozen --no-dev
 
-FROM python:3.12-slim-bookworm AS runtime
+FROM python:3.12-slim-bookworm@sha256:935c3c5b12357a7e10caa9c1e6ca5692344d97cf229832ef584be2cec9fc03df AS runtime
+
+# It runs as root. A user of its own would need a HOME it can write, since
+# CrewAI writes a credentials key under HOME when it is imported, and the
+# Azure Files volume mounted with that user's uid and gid in its
+# mountOptions. Neither can be checked without Azure, so it stays root for now.
 
 WORKDIR /app
 COPY --from=builder /app /app

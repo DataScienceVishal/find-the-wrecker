@@ -675,6 +675,14 @@ def test_without_azure_the_warning_names_the_servers_own_setting(
     assert "--agents" not in caplog.text
 
 
+def test_the_image_pins_both_base_images_by_digest():
+    dockerfile = (REPO / "Dockerfile").read_text(encoding="utf-8")
+    bases = re.findall(r"^FROM (\S+)", dockerfile, re.MULTILINE)
+    assert len(bases) == 2
+    for base in bases:
+        assert re.search(r"@sha256:[0-9a-f]{64}$", base), base
+
+
 @pytest.mark.parametrize(
     "path", ["/docs", "/redoc", "/openapi.json", "/docs/oauth2-redirect"]
 )
