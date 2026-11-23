@@ -23,8 +23,13 @@ from deadpan.server.broadcast import (
     Broadcast,
     Pacing,
 )
-from deadpan.server.games import GameStopped, Programme, ReplayPool
-from deadpan.server.guards import DailyBook
+from deadpan.server.games import (
+    COOL_DOWN_SECONDS,
+    GameStopped,
+    Programme,
+    ReplayPool,
+)
+from deadpan.server.guards import CoolDown, DailyBook
 
 
 async def watch(broadcast, last_id=None, until=None, events=None):
@@ -403,6 +408,7 @@ def test_a_real_programme_plays_through_the_flow_in_the_game_thread(tmp_path):
         persistent=False,
         transcripts=tmp_path / "transcripts",
         rng=random.Random(1),
+        cool_down=CoolDown(tmp_path / "cool-down.json", COOL_DOWN_SECONDS),
     )
     broadcast = Broadcast(programme, NO_WAIT, stop_after=1)
     events = run(broadcast, lambda: watch(broadcast))
@@ -427,6 +433,7 @@ def test_a_stop_part_way_through_a_flow_game_is_not_logged_as_an_error(
         persistent=False,
         transcripts=tmp_path / "transcripts",
         rng=random.Random(1),
+        cool_down=CoolDown(tmp_path / "cool-down.json", COOL_DOWN_SECONDS),
     )
     broadcast = Broadcast(programme, Pacing(tick=0.05, reveal=0, think=0))
 
@@ -508,6 +515,7 @@ def live_programme(tmp_path, answer):
         persistent=True,
         transcripts=tmp_path / "transcripts",
         rng=random.Random(1),
+        cool_down=CoolDown(tmp_path / "cool-down.json", COOL_DOWN_SECONDS),
     )
 
 

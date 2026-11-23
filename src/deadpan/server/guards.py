@@ -8,6 +8,7 @@ import ipaddress
 import json
 import logging
 import threading
+import time
 from collections import Counter
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -128,6 +129,54 @@ class DailyBook:
         with self._lock:
             self._roll_over()
             return max(self.streaming_seconds - self._streamed, 0.0)
+
+
+class CoolDown:
+    """When a live game last failed, kept in a file on the share.
+
+    Kept in memory only, it would end whenever a quiet five minutes scaled
+    the replica to zero, and each next visit would spend one of the day's
+    live games on an endpoint that is still broken. The time is the wall
+    clock's, since a monotonic clock starts again with the process.
+    """
+
+    def __init__(
+        self, path: Path, seconds: float, clock: Callable[[], float] = time.time
+    ):
+        self.path = path
+        self.seconds = seconds
+        self.clock = clock
+        self._failed_at = self._load()
+
+    def _load(self) -> float | None:
+        if not self.path.exists():
+            return None
+        try:
+            return float(json.loads(self.path.read_text(encoding="utf-8"))["failed_at"])
+        except (OSError, ValueError, KeyError, TypeError) as problem:
+            log.warning(
+                "The cool-down at %s is unreadable (%s); it starts again now.",
+                self.path,
+                problem,
+            )
+            return self.clock()
+
+    def start(self) -> None:
+        self._failed_at = self.clock()
+        try:
+            write_json(self.path, {"failed_at": self._failed_at})
+        except OSError as problem:
+            log.warning(
+                "Could not save the cool-down at %s (%s); it holds until a restart.",
+                self.path,
+                problem,
+            )
+
+    def active(self) -> bool:
+        return (
+            self._failed_at is not None
+            and self.clock() - self._failed_at < self.seconds
+        )
 
 
 class StreamLimits:

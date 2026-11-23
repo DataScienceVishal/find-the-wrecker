@@ -5,7 +5,12 @@ import pytest
 from helpers import Calendar
 
 from deadpan.server import guards
-from deadpan.server.guards import DailyBook, StreamLimits, client_address
+from deadpan.server.guards import (
+    CoolDown,
+    DailyBook,
+    StreamLimits,
+    client_address,
+)
 
 
 def book_at(path, calendar, games=2, hours=1.0):
@@ -47,6 +52,51 @@ def test_a_failed_write_keeps_the_count_and_logs_it(tmp_path, monkeypatch, caplo
     with caplog.at_level(logging.WARNING):
         assert book.take_game() is True
     assert book.games_left() == 1
+    assert "the share is not answering" in caplog.text
+
+
+class Clock:
+    def __init__(self):
+        self.now = 1_000_000.0
+
+    def __call__(self):
+        return self.now
+
+
+def test_a_cool_down_outlasts_a_restart_and_ends_on_time(tmp_path):
+    clock = Clock()
+    path = tmp_path / "cool-down.json"
+    CoolDown(path, 900, clock).start()
+    clock.now += 899
+    assert CoolDown(path, 900, clock).active()
+    clock.now += 1
+    assert not CoolDown(path, 900, clock).active()
+    assert not CoolDown(tmp_path / "never-written.json", 900, clock).active()
+
+
+def test_an_unreadable_cool_down_counts_as_one_begun_at_start(tmp_path, caplog):
+    clock = Clock()
+    path = tmp_path / "cool-down.json"
+    path.write_text("{", encoding="utf-8")
+    with caplog.at_level(logging.WARNING):
+        cool_down = CoolDown(path, 900, clock)
+    assert cool_down.active()
+    assert str(path) in caplog.text
+    clock.now += 900
+    assert not cool_down.active()
+
+
+def test_a_cool_down_that_cannot_be_saved_still_holds_in_memory(
+    tmp_path, monkeypatch, caplog
+):
+    def refuse(path, value):
+        raise OSError("the share is not answering")
+
+    monkeypatch.setattr(guards, "write_json", refuse)
+    cool_down = CoolDown(tmp_path / "cool-down.json", 900, Clock())
+    with caplog.at_level(logging.WARNING):
+        cool_down.start()
+    assert cool_down.active()
     assert "the share is not answering" in caplog.text
 
 

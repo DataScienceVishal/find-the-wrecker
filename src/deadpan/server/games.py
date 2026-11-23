@@ -7,7 +7,6 @@ that reason in full; viewers get a shorter notice.
 
 import logging
 import random
-import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -24,7 +23,7 @@ from deadpan.players.recorded import play_again, replays_exactly
 from deadpan.players.scripted import ScriptedPlayer
 from deadpan.review import load_transcript
 from deadpan.server.events import game_event
-from deadpan.server.guards import DailyBook
+from deadpan.server.guards import CoolDown, DailyBook
 
 log = logging.getLogger(__name__)
 
@@ -52,13 +51,13 @@ UNWRITABLE = (
 # A game stopped by a failed call has still taken one of the day's live games,
 # so with no wait a broken endpoint would use the whole day up in minutes.
 COOL_DOWN_SECONDS = 15 * 60
-COOLING_DOWN = f"a call to Azure failed less than {COOL_DOWN_SECONDS // 60} minutes ago"
+COOLING_DOWN = f"a live game failed less than {COOL_DOWN_SECONDS // 60} minutes ago"
 
 USED_UP_NOTICE = "Today's live games are used up; this is a recorded game."
 SPENT_NOTICE = "Live games have used their budget; this is a recorded game."
 COOLING_DOWN_NOTICE = (
-    f"Live games pause for {COOL_DOWN_SECONDS // 60} minutes after a call to Azure "
-    "fails; this is a recorded game."
+    f"Live games pause for {COOL_DOWN_SECONDS // 60} minutes after one fails; "
+    "this is a recorded game."
 )
 PAUSED_NOTICE = "Live games are paused; this is a recorded game."
 NO_RECORDINGS_NOTICE = (
@@ -181,7 +180,7 @@ class Programme:
         persistent: bool,
         transcripts: Path,
         rng: random.Random,
-        clock: Callable[[], float] = time.monotonic,
+        cool_down: CoolDown,
     ):
         self.players = players
         self.live_enabled = live_enabled
@@ -193,8 +192,7 @@ class Programme:
         self.persistent = persistent
         self.transcripts = transcripts
         self.rng = rng
-        self.clock = clock
-        self._azure_failed_at: float | None = None
+        self.cool_down = cool_down
         self._ledger_failed = False
 
     def blocked(self) -> str | None:
@@ -232,10 +230,7 @@ class Programme:
             return NO_LEDGER
         # Checked last, so that when the day is used up or the budget spent,
         # /status names that rather than a wait that will be over in minutes.
-        if (
-            self._azure_failed_at is not None
-            and self.clock() - self._azure_failed_at < COOL_DOWN_SECONDS
-        ):
+        if self.cool_down.active():
             return COOLING_DOWN
         return None
 
@@ -302,14 +297,26 @@ class Programme:
         model = provider.settings.model
 
         def play(observer: Observer) -> GameState:
-            game = play_agent_game(
-                seed,
-                self.board,
-                self._walkers(seed),
-                provider,
-                self.transcripts,
-                observer,
-            )
+            try:
+                game = play_agent_game(
+                    seed,
+                    self.board,
+                    self._walkers(seed),
+                    provider,
+                    self.transcripts,
+                    observer,
+                )
+            except GameStopped:
+                # Nobody watching, or the server stopping: ends planned, not
+                # failures, and the next live game may start at once.
+                raise
+            except Exception:
+                self.cool_down.start()
+                log.warning(
+                    "A live game failed; no live game starts for the next %d minutes.",
+                    COOL_DOWN_SECONDS // 60,
+                )
+                raise
             if game.transcript is not None:
                 self.pool.add(game.transcript)
             # Before the BudgetExceeded branch, since LedgerUnwritable is one.
@@ -324,7 +331,7 @@ class Programme:
                 log.warning("A live game stopped at the ceiling: %s", game.failure)
                 raise GameStopped(BUDGET_SPENT) from game.failure
             if game.failure is not None:
-                self._azure_failed_at = self.clock()
+                self.cool_down.start()
                 log.warning(
                     "%s\nNo live game starts for the next %d minutes.",
                     explain_failure(game.failure, provider.settings),

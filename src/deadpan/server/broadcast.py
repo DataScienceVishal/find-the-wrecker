@@ -51,8 +51,12 @@ UNWATCHED_LIVE_SECONDS = 60
 STOPPING = "the server is stopping, so the game ends here"
 
 
-class _Stopping(Exception):
-    """Ends a game at its next observer hook once stop() has been called."""
+class _Stopping(GameStopped):
+    """Ends a game at its next observer hook once stop() has been called.
+
+    A GameStopped, so that games.py, which cannot import this module, takes
+    it for a planned end and starts no cool-down.
+    """
 
 
 class _PlannedStops(logging.Filter):

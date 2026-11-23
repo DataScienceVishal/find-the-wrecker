@@ -31,7 +31,7 @@ from deadpan.server.games import (
     Programme,
     ReplayPool,
 )
-from deadpan.server.guards import DailyBook
+from deadpan.server.guards import CoolDown, DailyBook
 
 REPO = Path(__file__).parent.parent
 PILOT = REPO / "transcripts" / "pilot"
@@ -47,8 +47,9 @@ def priced(path, ceiling=20.0, **kwargs):
     )
 
 
-def programme(tmp_path, **changes):
+def programme(tmp_path, clock=None, **changes):
     ledger = changes.pop("ledger", None) or priced(tmp_path / "spend.json")
+    waits = {"clock": clock} if clock else {}
     settings = {
         "players": "agents",
         "live_enabled": True,
@@ -60,6 +61,7 @@ def programme(tmp_path, **changes):
         "persistent": True,
         "transcripts": tmp_path / "transcripts",
         "rng": random.Random(1),
+        "cool_down": CoolDown(tmp_path / "cool-down.json", COOL_DOWN_SECONDS, **waits),
     }
     settings.update(changes)
     return Programme(**settings)
@@ -210,6 +212,48 @@ def test_another_azure_failure_starts_the_cool_down_again(tmp_path):
     now += COOL_DOWN_SECONDS - 1
     assert chosen.blocked() == COOLING_DOWN
     assert chosen.book.games_left() == 8
+
+
+def test_any_failure_in_a_live_game_starts_the_cool_down(tmp_path):
+    def breaks(messages):
+        return RuntimeError("a failure that is not a ProviderError")
+
+    ledger = priced(tmp_path / "spend.json")
+    chosen = programme(tmp_path, provider=FakeAzure(breaks, ledger), ledger=ledger)
+    with pytest.raises(RuntimeError):
+        chosen.next_game().play(SILENT)
+    assert chosen.blocked() == COOLING_DOWN
+
+
+def test_a_restart_on_the_same_share_keeps_the_cool_down(tmp_path):
+    now = 1_000_000.0
+    first = failing_azure(tmp_path, lambda: now)
+    with pytest.raises(GameStopped):
+        first.next_game().play(SILENT)
+    # Scaled to zero, then started again by the next visitor, on the same share.
+    now += 300
+    again = programme(tmp_path, clock=lambda: now)
+    assert again.blocked() == COOLING_DOWN
+    now += COOL_DOWN_SECONDS - 300
+    assert again.blocked() is None
+
+
+class LeavesAtFirstTick:
+    """An observer whose game is stopped as nobody is watching, as the
+    broadcast stops an unwatched live game."""
+
+    def __getattr__(self, name):
+        return lambda *args: None
+
+    def tick(self, state):
+        raise GameStopped("The live game stopped early: nobody was watching.")
+
+
+def test_a_live_game_stopped_on_purpose_starts_no_cool_down(tmp_path):
+    chosen = programme(tmp_path)
+    with pytest.raises(GameStopped):
+        chosen.next_game().play(LeavesAtFirstTick())
+    assert chosen.blocked() is None
 
 
 def test_the_pool_keeps_only_finished_games_that_replay_exactly(tmp_path):

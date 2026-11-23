@@ -35,9 +35,10 @@ from deadpan.llm.adapter import AzureProvider, Settings, env_number
 from deadpan.llm.budget import SpendLedger
 from deadpan.server.broadcast import Broadcast
 from deadpan.server.events import LAYOUTS
-from deadpan.server.games import Programme, ReplayPool
+from deadpan.server.games import COOL_DOWN_SECONDS, Programme, ReplayPool
 from deadpan.server.guards import (
     MINUTES_PER_ADDRESS,
+    CoolDown,
     DailyBook,
     StreamLimits,
     client_address,
@@ -225,6 +226,7 @@ class ServerParts:
             persistent=persistent,
             transcripts=transcripts,
             rng=random.Random(),
+            cool_down=CoolDown(share / "live-cool-down.json", COOL_DOWN_SECONDS),
         )
         return cls(
             settings=settings,
