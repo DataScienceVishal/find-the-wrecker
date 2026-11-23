@@ -1,6 +1,5 @@
 import logging
 import threading
-import time
 
 import pytest
 from helpers import Calendar
@@ -76,21 +75,25 @@ def test_the_address_is_the_rightmost_forwarded_entry(forwarded, peer, address):
 
 
 def test_a_slow_write_to_the_share_does_not_hold_up_readers(tmp_path, monkeypatch):
+    # The write lasts until the reader is done, so a reader that waited on it
+    # would never finish while it is held.
     book = book_at(tmp_path / "today.json", Calendar())
-    writing = threading.Event()
+    writing, done = threading.Event(), threading.Event()
 
-    def slow(path, value):
+    def held(path, value):
         writing.set()
-        time.sleep(0.5)
+        done.wait(10)
 
-    monkeypatch.setattr(guards, "write_json", slow)
+    monkeypatch.setattr(guards, "write_json", held)
     taker = threading.Thread(target=book.take_game)
     taker.start()
-    writing.wait(2)
-    began = time.monotonic()
-    left = book.streaming_left()
-    waited = time.monotonic() - began
-    taker.join()
-    assert left == 3600
-    assert waited < 0.2
+    assert writing.wait(10)
+    read = []
+    reader = threading.Thread(target=lambda: read.append(book.streaming_left()))
+    reader.start()
+    reader.join(10)
+    still_writing = taker.is_alive()
+    done.set()
+    taker.join(10)
+    assert (read, still_writing) == ([3600], True)
     assert book.games_left() == 1

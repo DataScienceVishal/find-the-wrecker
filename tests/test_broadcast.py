@@ -27,8 +27,10 @@ from deadpan.server.games import GameStopped, Programme, ReplayPool
 from deadpan.server.guards import DailyBook
 
 
-async def watch(broadcast, last_id=None, until=None):
-    events = []
+async def watch(broadcast, last_id=None, until=None, events=None):
+    """The events a viewer is sent. Given `events`, they are kept there as
+    they come, so a viewer that is cancelled still leaves what it saw."""
+    events = [] if events is None else events
     async with contextlib.aclosing(broadcast.subscribe(last_id)) as stream:
         async for event in stream:
             events.append(event)
@@ -100,7 +102,7 @@ def test_a_late_viewer_catches_up_and_then_sees_what_everyone_sees():
 
     async def scenario():
         first = asyncio.create_task(watch(broadcast))
-        await asyncio.to_thread(game.half_time.wait, 10)
+        assert await asyncio.to_thread(game.half_time.wait, 10)
         late = asyncio.create_task(watch(broadcast))
         await asyncio.sleep(0.05)
         game.go_on.set()
@@ -117,7 +119,7 @@ def test_a_reconnect_resumes_after_the_last_event_it_saw():
 
     async def scenario():
         first = asyncio.create_task(watch(broadcast))
-        await asyncio.to_thread(game.half_time.wait, 10)
+        assert await asyncio.to_thread(game.half_time.wait, 10)
         seen = await watch(broadcast, until=lambda events: len(events) == 2)
         resumed = asyncio.create_task(watch(broadcast, last_id=seen[-1].id))
         await asyncio.sleep(0.05)
@@ -158,7 +160,7 @@ def test_an_id_from_another_game_or_server_gets_the_game_from_its_start(last_id)
 
     async def scenario():
         first = asyncio.create_task(watch(broadcast))
-        await asyncio.to_thread(game.half_time.wait, 10)
+        assert await asyncio.to_thread(game.half_time.wait, 10)
         stale = asyncio.create_task(watch(broadcast, last_id=last_id))
         await asyncio.sleep(0.05)
         game.go_on.set()
@@ -214,19 +216,41 @@ def test_a_viewer_who_joins_in_the_interval_is_told_the_seconds_left():
     assert run(broadcast, scenario) == (20, ["intermission"], 5)
 
 
+class OutlookHeld(Stub):
+    """Holds the interval at its start, in outlook(), until `release` is set."""
+
+    def __init__(self, *plays):
+        super().__init__(*plays)
+        self.interval_begins = threading.Event()
+        self.release = threading.Event()
+
+    def outlook(self):
+        self.interval_begins.set()
+        if not self.release.wait(10):
+            raise TimeoutError("nothing let the interval begin")
+        return super().outlook()
+
+
 def test_after_an_interval_nobody_watched_the_next_viewer_gets_a_new_game():
+    # The viewer leaves while the interval is held at its start, so nobody is
+    # there when it ends, however slowly the event loop handles the leaving.
     pacing = Pacing(tick=0, reveal=0, think=0, intermission=0.05)
-    broadcast = Broadcast(Stub(scripted_game, scripted_game), pacing, stop_after=2)
+    stub = OutlookHeld(scripted_game, scripted_game)
+    broadcast = Broadcast(stub, pacing, stop_after=2)
 
     async def scenario():
-        first = await watch(broadcast, until=lambda e: e[-1].type == "intermission")
-        for _ in range(100):
+        seen = []
+        visit = asyncio.create_task(watch(broadcast, events=seen))
+        assert await asyncio.to_thread(stub.interval_begins.wait, 10)
+        await leave(visit)
+        stub.release.set()
+        for _ in range(500):
             if broadcast.showing == "idle":
                 break
-            await asyncio.sleep(0.02)
+            await asyncio.sleep(0.01)
         showing = broadcast.showing
         second = await watch(broadcast)
-        return first[0].data["game_id"], showing, second
+        return seen[0].data["game_id"], showing, second
 
     first_game, showing, second = run(broadcast, scenario)
     assert showing == "idle"
@@ -282,7 +306,7 @@ def test_closing_for_the_day_lets_the_game_finish_then_closes_every_stream():
 
     async def scenario():
         watching = asyncio.create_task(watch(broadcast))
-        await asyncio.to_thread(game.half_time.wait, 10)
+        assert await asyncio.to_thread(game.half_time.wait, 10)
         broadcast.close_for_today("Live viewing is closed for today.")
         game.go_on.set()
         return await watching
@@ -304,7 +328,7 @@ def test_a_new_day_reopens_the_real_broadcast(tmp_path):
 
     async def scenario():
         watching = asyncio.create_task(watch(broadcast))
-        await asyncio.to_thread(game.half_time.wait, 10)
+        assert await asyncio.to_thread(game.half_time.wait, 10)
         count_streaming(book, broadcast, 3600)
         game.go_on.set()
         first = await watching
@@ -370,7 +394,8 @@ class HeldReply:
         self.calls += 1
         if self.calls == 1:
             self.in_flight.set()
-            self.release.wait(10)
+            if not self.release.wait(10):
+                raise TimeoutError("nothing released the held reply")
         return plays_safe(messages)
 
 
@@ -411,7 +436,7 @@ def test_a_live_game_stopped_mid_call_books_that_call_and_makes_no_other(
 
     async def scenario():
         watching = asyncio.create_task(watch(broadcast))
-        await asyncio.to_thread(held.in_flight.wait, 10)
+        assert await asyncio.to_thread(held.in_flight.wait, 10)
         threading.Timer(0.1, held.release.set).start()
         broadcast.stop()
         ended = not broadcast.alive
@@ -433,7 +458,7 @@ def test_stop_waits_out_the_llm_timeout_then_warns_a_call_may_go_unbooked(
 
     async def scenario():
         watching = asyncio.create_task(watch(broadcast))
-        await asyncio.to_thread(held.in_flight.wait, 10)
+        assert await asyncio.to_thread(held.in_flight.wait, 10)
         started = time.monotonic()
         broadcast.stop()
         waited, left_running = time.monotonic() - started, broadcast.alive
@@ -458,7 +483,7 @@ def test_a_visit_shorter_than_the_wait_takes_no_live_game():
 
     async def scenario():
         visit = asyncio.create_task(watch(broadcast))
-        await asyncio.to_thread(stub.looked_ahead.wait, 10)
+        assert await asyncio.to_thread(stub.looked_ahead.wait, 10)
         await leave(visit)
 
     run(broadcast, scenario)
@@ -472,7 +497,7 @@ def test_a_live_game_starts_once_its_first_viewer_has_stayed_for_the_wait():
 
     async def scenario():
         first = asyncio.create_task(watch(broadcast))
-        await asyncio.to_thread(stub.looked_ahead.wait, 10)
+        assert await asyncio.to_thread(stub.looked_ahead.wait, 10)
         asked_while_waiting = stub.asked
         clock.now += WATCH_BEFORE_LIVE_SECONDS
         # In the server the game thread wakes by itself when the wait is up.
@@ -505,7 +530,7 @@ def test_a_viewer_who_drops_inside_the_watch_wait_starts_it_again():
     async def scenario():
         arrived = clock.now
         visit = asyncio.create_task(watch(broadcast))
-        await asyncio.to_thread(stub.looked_ahead.wait, 10)
+        assert await asyncio.to_thread(stub.looked_ahead.wait, 10)
         clock.now = arrived + 5
         await leave(visit)
         clock.now = returned = arrived + 6
@@ -544,7 +569,7 @@ def test_only_a_live_game_left_unwatched_past_the_grace_stops(
 
     async def scenario():
         visit = asyncio.create_task(watch(broadcast))
-        await asyncio.to_thread(game.half_time.wait, 10)
+        assert await asyncio.to_thread(game.half_time.wait, 10)
         await leave(visit)
         clock.now += away
         game.go_on.set()
@@ -566,7 +591,7 @@ def test_a_viewer_who_comes_back_starts_the_grace_again(at_once):
 
     async def scenario():
         visit = asyncio.create_task(watch(broadcast))
-        await asyncio.to_thread(game.half_time.wait, 10)
+        assert await asyncio.to_thread(game.half_time.wait, 10)
         await leave(visit)
         clock.now += away
         # Back for long enough to catch up, then gone again.
@@ -591,7 +616,7 @@ def test_an_unwatched_live_game_keeps_what_it_paid_for_and_asks_no_more(
 
     async def scenario():
         visit = asyncio.create_task(watch(broadcast))
-        await asyncio.to_thread(held.in_flight.wait, 10)
+        assert await asyncio.to_thread(held.in_flight.wait, 10)
         await leave(visit)
         clock.now += UNWATCHED_LIVE_SECONDS
         held.release.set()
