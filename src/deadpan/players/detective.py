@@ -17,8 +17,9 @@ DISPROVED_CLAIM = 2
 LAST_WITH_THE_VICTIM = 1
 
 
-class DetectivePlayer:
-    """Scores every other player still in, and votes for the single top scorer.
+def choose(view: View) -> str:
+    """The detective's vote from a vote view. It scores every other player
+    still in, and votes for the single top scorer:
 
     - WITNESSED points for a strike the detective saw them make since the last
       meeting.
@@ -30,16 +31,6 @@ class DetectivePlayer:
 
     It skips when nobody scores, or when the top score is shared.
     """
-
-    def take_turn(self, view: View) -> dict:
-        if view.phase == "vote":
-            return {"vote": choose(view), "reason": ""}
-        if view.phase == "speak":
-            return {"claims": [], "suspect": None, "speech": ""}
-        return {"do": "wait"}
-
-
-def choose(view: View) -> str:
     meeting = view.meeting_now
     first, _ = view.claim_ticks()
     mine = {s.tick: s for s in view.seen}

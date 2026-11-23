@@ -2,7 +2,7 @@ from helpers import SMALL_BOARD, make_state
 
 from deadpan.game.state import Claim, Meeting, Sighting, Statement, Strike
 from deadpan.game.views import view_for
-from deadpan.players.detective import DetectivePlayer
+from deadpan.players.detective import choose
 
 
 def ada_votes(statements=(), sightings=(), strikes=(), body=None, out=(), held=()):
@@ -26,8 +26,7 @@ def ada_votes(statements=(), sightings=(), strikes=(), body=None, out=(), held=(
         meetings=list(held),
         pending=meeting,
     )
-    view = view_for(state, SMALL_BOARD, "Ada", "vote")
-    return DetectivePlayer().take_turn(view)["vote"]
+    return choose(view_for(state, SMALL_BOARD, "Ada", "vote"))
 
 
 def claims(seat, *claims):
@@ -137,12 +136,3 @@ def test_it_never_votes_for_a_player_already_out():
         out=["Dev", "Esme"],
     )
     assert vote == "Cleo"
-
-
-def test_it_never_speaks_or_moves():
-    state = make_state(pending=Meeting(number=1, tick=1, called_by="Ada", cause="bell"))
-    detective = DetectivePlayer()
-    speak = detective.take_turn(view_for(state, SMALL_BOARD, "Ada", "speak"))
-    assert speak == {"claims": [], "suspect": None, "speech": ""}
-    act = detective.take_turn(view_for(make_state(), SMALL_BOARD, "Ada", "act"))
-    assert act == {"do": "wait"}

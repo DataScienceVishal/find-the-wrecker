@@ -306,16 +306,16 @@ def truth_text(state: GameState) -> str:
             lines.append(
                 f"  {seat:<6} tick {c.tick:<3} {c.room:<12} {c.verdict}{_detail(c)}"
             )
-    tally = Tally()
-    tally.add(state, checks)
-    return "\n".join([*lines, "", *tally.lines()])
+    totals = Tally()
+    totals.add(state, checks)
+    return "\n".join([*lines, "", *totals.lines()])
 
 
 def totals_text(states: list[GameState]) -> str:
-    tally = Tally()
+    totals = Tally()
     for state in states:
-        tally.add(state, check_claims(state))
-    return "\n".join([f"All {len(states)} games together:", *tally.lines()])
+        totals.add(state, check_claims(state))
+    return "\n".join([f"All {len(states)} games together:", *totals.lines()])
 
 
 def truth():

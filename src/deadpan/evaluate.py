@@ -14,7 +14,6 @@ import argparse
 import itertools
 import math
 from collections import Counter
-from collections.abc import Callable
 from pathlib import Path
 
 from pydantic import BaseModel, Field
@@ -23,7 +22,7 @@ from deadpan.game.rules import tally
 from deadpan.game.state import GameState, Meeting, Vote
 from deadpan.game.truth import check_claims, wrecker_refuters
 from deadpan.game.views import View
-from deadpan.players.detective import DetectivePlayer
+from deadpan.players.detective import choose
 from deadpan.players.scripted import ScriptedPlayer
 from deadpan.review import TranscriptError, load_games
 
@@ -59,21 +58,17 @@ def vote_views(record: dict) -> dict[int, dict[str, View]]:
     return views
 
 
-def revote(
-    state: GameState,
-    meeting: Meeting,
-    views: dict[str, View],
-    keeper_vote: Callable[[str, View], str],
-) -> str | None:
-    """Who goes ashore if the keepers vote by `keeper_vote` and the wrecker as it did."""
-    votes = []
-    for vote in meeting.votes:
-        if vote.seat == state.wrecker:
-            votes.append(vote)
-        else:
-            choice = keeper_vote(vote.seat, views[vote.seat])
-            votes.append(Vote(seat=vote.seat, choice=choice))
-    return tally(votes)
+def revote(state: GameState, meeting: Meeting, choices: dict[str, str]) -> str | None:
+    """Who goes ashore if each keeper votes as `choices` says and the wrecker as
+    it did."""
+    return tally(
+        [
+            vote
+            if vote.seat == state.wrecker
+            else Vote(seat=vote.seat, choice=choices[vote.seat])
+            for vote in meeting.votes
+        ]
+    )
 
 
 def _who(state: GameState, ejected: str | None) -> str:
@@ -95,10 +90,7 @@ def random_odds(
     keepers = [vote.seat for vote in meeting.votes if vote.seat != state.wrecker]
     ashore = Counter()
     for choices in itertools.product(*(random_votes(views[k]) for k in keepers)):
-        chosen = dict(zip(keepers, choices, strict=True))
-        ejected = revote(
-            state, meeting, views, lambda seat, view, chosen=chosen: chosen[seat]
-        )
+        ejected = revote(state, meeting, dict(zip(keepers, choices, strict=True)))
         ashore[_who(state, ejected)] += 1
     combinations = sum(ashore.values())
     return ashore["wrecker"] / combinations, ashore["keeper"] / combinations
@@ -130,10 +122,7 @@ def meeting_results(
             )
             continue
         refuters = wrecker_refuters(checks, meeting.number)
-        detective = {
-            seat: DetectivePlayer().take_turn(view)["vote"]
-            for seat, view in views.items()
-        }
+        detective = {seat: choose(view) for seat, view in views.items()}
         # A scripted player needs a board only to move; its vote reads the
         # view alone, so evaluate never has to find the map file.
         scripted = {
@@ -143,34 +132,19 @@ def meeting_results(
         recorded = {vote.seat: vote.choice for vote in meeting.votes}
         keepers = [seat for seat in recorded if seat != state.wrecker]
         random_wrecker, random_keeper = random_odds(state, meeting, views)
-        skipped = revote(state, meeting, views, lambda seat, view: "skip")
         results.append(
             MeetingResult(
                 seed=state.seed,
                 meeting=meeting.number,
                 knowable=bool(refuters),
                 recorded=_who(state, meeting.ejected),
-                detective=_who(
-                    state,
-                    revote(
-                        state,
-                        meeting,
-                        views,
-                        lambda seat, view, chosen=detective: chosen[seat],
-                    ),
-                ),
-                scripted_rule=_who(
-                    state,
-                    revote(
-                        state,
-                        meeting,
-                        views,
-                        lambda seat, view, chosen=scripted: chosen[seat],
-                    ),
-                ),
+                detective=_who(state, revote(state, meeting, detective)),
+                scripted_rule=_who(state, revote(state, meeting, scripted)),
                 random_wrecker=random_wrecker,
                 random_keeper=random_keeper,
-                always_skip=_who(state, skipped),
+                always_skip=_who(
+                    state, revote(state, meeting, dict.fromkeys(views, "skip"))
+                ),
                 refuters=refuters,
                 recorded_refuter_votes=sum(
                     recorded.get(k) == state.wrecker for k in refuters

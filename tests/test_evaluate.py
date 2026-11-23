@@ -142,7 +142,7 @@ def test_keepers_who_all_skip_send_nobody_ashore():
     record, state = first_seed_with_a_meeting()
     meeting = state.meetings[0]
     views = vote_views(record)[meeting.number]
-    assert revote(state, meeting, views, lambda seat, view: "skip") is None
+    assert revote(state, meeting, dict.fromkeys(views, "skip")) is None
 
 
 def test_one_result_per_meeting_that_kept_its_turns():
