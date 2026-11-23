@@ -477,39 +477,58 @@ def test_stop_waits_out_the_llm_timeout_then_warns_a_call_may_go_unbooked(
     assert held.calls == 1
 
 
-def test_a_visit_shorter_than_the_wait_takes_no_live_game():
-    stub = LiveStub(scripted_game)
-    broadcast = Broadcast(stub, NO_WAIT, clock=Clock())
+def looking_ahead(programme, monkeypatch):
+    """An event the broadcast sets when it asks whether the next game is live,
+    which it does just before the watch wait."""
+    looked = threading.Event()
+    asks = programme.next_calls_llm
+
+    def next_calls_llm():
+        looked.set()
+        return asks()
+
+    monkeypatch.setattr(programme, "next_calls_llm", next_calls_llm)
+    return looked
+
+
+def test_a_visit_shorter_than_the_wait_takes_no_live_game(tmp_path, monkeypatch):
+    programme = live_programme(tmp_path, plays_safe)
+    looked = looking_ahead(programme, monkeypatch)
+    broadcast = Broadcast(programme, NO_WAIT, clock=Clock())
 
     async def scenario():
         visit = asyncio.create_task(watch(broadcast))
-        assert await asyncio.to_thread(stub.looked_ahead.wait, 10)
+        assert await asyncio.to_thread(looked.wait, 10)
         await leave(visit)
 
     run(broadcast, scenario)
-    assert stub.asked == 0
+    assert programme.book.games_left() == 10
+    assert programme.ledger.project_total().calls == 0
 
 
-def test_a_live_game_starts_once_its_first_viewer_has_stayed_for_the_wait():
+def test_a_live_game_starts_once_its_first_viewer_has_stayed_for_the_wait(
+    tmp_path, monkeypatch
+):
     clock = Clock()
-    stub = LiveStub(scripted_game)
-    broadcast = Broadcast(stub, NO_WAIT, stop_after=1, clock=clock)
+    programme = live_programme(tmp_path, plays_safe)
+    looked = looking_ahead(programme, monkeypatch)
+    broadcast = Broadcast(programme, NO_WAIT, stop_after=1, clock=clock)
 
     async def scenario():
         first = asyncio.create_task(watch(broadcast))
-        assert await asyncio.to_thread(stub.looked_ahead.wait, 10)
-        asked_while_waiting = stub.asked
+        assert await asyncio.to_thread(looked.wait, 10)
+        left_while_waiting = programme.book.games_left()
         clock.now += WATCH_BEFORE_LIVE_SECONDS
         # In the server the game thread wakes by itself when the wait is up.
         # This clock does not move in real time, so a second viewer wakes it.
         second = await watch(broadcast)
-        return asked_while_waiting, await first, second
+        return left_while_waiting, await first, second
 
-    asked_while_waiting, first, second = run(broadcast, scenario)
-    assert asked_while_waiting == 0
-    assert first[0].type == "game"
+    left_while_waiting, first, second = run(broadcast, scenario)
+    assert left_while_waiting == 10
+    assert (first[0].type, first[0].data["mode"]) == ("game", "live")
     assert second == first
-    assert stub.asked == 1
+    assert programme.book.games_left() == 9
 
 
 async def look_in(broadcast):

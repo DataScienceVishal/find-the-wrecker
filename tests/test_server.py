@@ -479,23 +479,29 @@ def test_the_server_is_wired_from_its_settings(tmp_path, monkeypatch):
     assert "Azure settings" in llm.blocked()
 
 
-class Threads:
-    """Stands in for the broadcast where only the threads that start and stop
-    it matter."""
+def test_the_lifespan_stops_the_broadcast_without_holding_up_the_event_loop(
+    tmp_path, caplog
+):
+    # The game thread goes on only after the open stream has ended, which takes
+    # the event loop. A stop() that held the loop would wait out its 5 s for
+    # the game thread and warn that a call might go unbooked.
+    game = Paused()
+    app = create_app(parts_for(tmp_path, game=game))
+    with (
+        caplog.at_level(logging.WARNING, logger="deadpan.server.broadcast"),
+        TestClient(app) as client,
+    ):
+        watching, sent = open_live(client, app)
+        assert game.half_time.wait(10)
 
-    def start(self, loop):
-        self.started_on = threading.current_thread()
+        async def release_once_the_stream_ends():
+            await asyncio.wrap_future(watching)
+            game.go_on.set()
 
-    def stop(self):
-        self.stopped_on = threading.current_thread()
-
-
-def test_the_lifespan_stops_the_broadcast_off_the_event_loop(tmp_path):
-    parts = parts_for(tmp_path)
-    parts.broadcast = Threads()
-    with TestClient(create_app(parts)):
-        pass
-    assert parts.broadcast.stopped_on is not parts.broadcast.started_on
+        client.portal.start_task_soon(release_once_the_stream_ends)
+    assert game.go_on.is_set()
+    assert "still running" not in caplog.text
+    assert sent[-1] == {"type": "http.response.body", "body": b"", "more_body": False}
 
 
 def test_a_stream_open_when_the_server_stops_is_finished_not_dropped(

@@ -1,21 +1,24 @@
 """The adapter, the CrewAI bridge and the spend ledger, all offline.
 
-AzureProvider is built with made-up settings and never sends a request. Its
-payload is checked before anything would be sent, and where complete() runs, a
-recording fake has taken the SDK client's place.
+AzureProvider is built with made-up settings, and no request leaves the
+process. Where complete() runs, either a recording fake has taken the SDK
+client's place, or the SDK's own client builds each request and hands it to
+httpx.MockTransport, which answers in place of Azure, so a test can read the
+address, the body and the timeout the SDK would send.
 """
 
+import functools
 import json
 import re
 from pathlib import Path
 from types import SimpleNamespace
 
 import httpx
+import openai
 import pytest
 
-# The SDK's own classes: the clients the adapter builds, and errors for it to
-# turn into ProviderError.
-from openai import APITimeoutError, AzureOpenAI, NotFoundError, OpenAI
+# The SDK's own errors, for the adapter to turn into ProviderError.
+from openai import APITimeoutError, NotFoundError
 from stand_in import StandInProvider, empty_reply, in_order
 
 from deadpan.llm.adapter import (
@@ -93,20 +96,70 @@ def test_no_request_goes_out_without_the_callers_output_limit(tmp_path):
     assert requests == []
 
 
-def test_a_v1_endpoint_uses_the_plain_openai_client(tmp_path):
-    settings = Settings(
-        endpoint="https://example.openai.azure.com/openai/v1/", api_key="test"
-    )
-    provider = AzureProvider(settings, SpendLedger(path=tmp_path / "ledger.json"))
-    assert type(provider._client) is OpenAI
-    assert (
-        str(provider._client.base_url) == "https://example.openai.azure.com/openai/v1/"
-    )
+# A chat completion as Azure returns it, holding a vote.
+VOTE = {
+    "id": "chatcmpl-test",
+    "object": "chat.completion",
+    "created": 0,
+    "model": "gpt-5-mini",
+    "choices": [
+        {
+            "index": 0,
+            "finish_reason": "stop",
+            "message": {"role": "assistant", "content": '{"vote": "skip"}'},
+        }
+    ],
+    "usage": {"prompt_tokens": 12, "completion_tokens": 3, "total_tokens": 15},
+}
 
 
-def test_a_bare_endpoint_uses_the_azure_client(tmp_path):
-    provider = provider_for("gpt-5-mini", tmp_path / "ledger.json")
-    assert isinstance(provider._client, AzureOpenAI)
+def on_the_wire(monkeypatch, ledger_path, answer=None, **settings):
+    """An AzureProvider whose SDK client sends through httpx.MockTransport,
+    and the list of requests it has sent. `answer` makes each response, and
+    by default every request gets VOTE."""
+    sent = []
+
+    def handle(request):
+        sent.append(request)
+        return answer(request) if answer else httpx.Response(200, json=VOTE)
+
+    client = httpx.Client(transport=httpx.MockTransport(handle))
+    for name in ("OpenAI", "AzureOpenAI"):
+        built = functools.partial(getattr(openai, name), http_client=client)
+        monkeypatch.setattr(openai, name, built)
+    settings = Settings(**{"api_key": "test", **settings})
+    return AzureProvider(settings, SpendLedger(path=ledger_path)), sent
+
+
+@pytest.mark.parametrize(
+    ("endpoint", "url"),
+    [
+        (
+            "https://example.openai.azure.com/openai/v1/",
+            "https://example.openai.azure.com/openai/v1/chat/completions",
+        ),
+        (
+            "https://example.openai.azure.com",
+            (
+                "https://example.openai.azure.com/openai/deployments/gpt-5-mini"
+                "/chat/completions?api-version=2024-10-21"
+            ),
+        ),
+    ],
+    ids=["v1-endpoint", "bare-endpoint"],
+)
+def test_a_request_goes_to_the_address_its_endpoint_calls_for(
+    tmp_path, monkeypatch, endpoint, url
+):
+    provider, sent = on_the_wire(
+        monkeypatch, tmp_path / "ledger.json", endpoint=endpoint
+    )
+    provider.complete(MESSAGES, max_output_tokens=MAX_OUTPUT_TOKENS)
+    [request] = sent
+    body = json.loads(request.content)
+    assert (request.method, str(request.url)) == ("POST", url)
+    assert "temperature" not in body
+    assert body["max_completion_tokens"] == MAX_OUTPUT_TOKENS
 
 
 def test_missing_settings_stop_before_any_call():
@@ -252,11 +305,29 @@ def test_a_failed_call_reaches_callers_as_a_provider_error(
     assert caught.value.__cause__ is raised
 
 
+def busy(request):
+    # Azure's answer while it limits the rate. The SDK retries it, and this
+    # header makes it retry at once rather than back off for seconds.
+    return httpx.Response(
+        429, headers={"retry-after-ms": "1"}, json={"error": {"message": "busy"}}
+    )
+
+
+def tries_and_wait(monkeypatch, ledger_path):
+    """How many requests one call sends while Azure stays busy, and how long
+    the SDK gives each one to answer."""
+    provider, sent = on_the_wire(
+        monkeypatch, ledger_path, busy, endpoint="https://example.invalid/openai/v1/"
+    )
+    with pytest.raises(ProviderError, match="RateLimitError"):
+        provider.complete(MESSAGES, max_output_tokens=MAX_OUTPUT_TOKENS)
+    return len(sent), sent[0].extensions["timeout"]["read"]
+
+
 def test_the_wait_for_azure_comes_from_the_settings(tmp_path, monkeypatch):
     monkeypatch.setenv("LLM_TIMEOUT_SECONDS", "60")
     monkeypatch.setenv("LLM_MAX_RETRIES", "1")
-    provider = provider_for("gpt-5-mini", tmp_path / "ledger.json")
-    assert (provider._client.timeout, provider._client.max_retries) == (60.0, 1)
+    assert tries_and_wait(monkeypatch, tmp_path / "ledger.json") == (2, 60)
 
 
 def test_a_setting_that_is_not_a_number_is_named(monkeypatch):
@@ -307,9 +378,8 @@ def test_zero_is_still_a_setting_a_cap_or_a_count_may_hold(tmp_path, monkeypatch
     assert SpendLedger(path=tmp_path / "ledger.json").project_ceiling_usd == 0
 
 
-def test_the_cli_keeps_its_long_wait(tmp_path):
-    provider = provider_for("gpt-5-mini", tmp_path / "ledger.json")
-    assert (provider._client.timeout, provider._client.max_retries) == (300.0, 2)
+def test_the_cli_keeps_its_long_wait(tmp_path, monkeypatch):
+    assert tries_and_wait(monkeypatch, tmp_path / "ledger.json") == (3, 300)
 
 
 def test_the_image_gives_each_call_a_single_attempt(tmp_path, monkeypatch):
@@ -317,5 +387,4 @@ def test_the_image_gives_each_call_a_single_attempt(tmp_path, monkeypatch):
     image_settings = re.findall(r"\b(LLM_[A-Z_]+)=(\S+)", dockerfile.read_text())
     for name, value in image_settings:
         monkeypatch.setenv(name, value)
-    provider = provider_for("gpt-5-mini", tmp_path / "ledger.json")
-    assert (provider._client.timeout, provider._client.max_retries) == (60.0, 0)
+    assert tries_and_wait(monkeypatch, tmp_path / "ledger.json") == (1, 60)
