@@ -74,6 +74,23 @@ def test_the_address_is_the_rightmost_forwarded_entry(forwarded, peer, address):
     assert client_address(forwarded, peer) == address
 
 
+@pytest.mark.parametrize(
+    ("forwarded", "address"),
+    [
+        # The ingress appended the visitor, then the activator itself.
+        (["198.51.100.7, 100.100.1.42"], "198.51.100.7"),
+        (["6.6.6.6, 198.51.100.7, 100.100.1.42"], "198.51.100.7"),
+        (["2001:db8::7, 100.100.1.42"], "2001:db8::7"),
+        # A client that sends an address in the range still ends up named by
+        # the one the ingress appends after it.
+        (["100.100.9.9, 198.51.100.7"], "198.51.100.7"),
+        (["100.64.0.1, 100.127.255.254"], "100.127.255.254"),
+    ],
+)
+def test_the_activators_own_address_is_passed_over(forwarded, address):
+    assert client_address(forwarded, "100.100.1.42") == address
+
+
 def test_a_slow_write_to_the_share_does_not_hold_up_readers(tmp_path, monkeypatch):
     # The write lasts until the reader is done, so a reader that waited on it
     # would never finish while it is held.

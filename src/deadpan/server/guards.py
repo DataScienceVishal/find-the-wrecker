@@ -4,6 +4,7 @@ The day's counts sit in a small JSON file on the Azure Files share, so a
 restart after scaling to zero does not hand them back. Days are UTC days.
 """
 
+import ipaddress
 import json
 import logging
 import threading
@@ -18,6 +19,12 @@ log = logging.getLogger(__name__)
 
 STREAMS_PER_ADDRESS = 3
 STREAMS_IN_ALL = 200
+
+# RFC 6598's shared address space, used inside carriers' NAT and so never the
+# address a visitor reaches Azure from. On the first request after
+# scale-to-zero on 2026-11-22, the last X-Forwarded-For entry was
+# 100.100.1.42, the activator's own address, after the visitor's.
+AZURE_INTERNAL = ipaddress.ip_network("100.64.0.0/10")
 
 
 def utc_today() -> str:
@@ -148,13 +155,22 @@ class StreamLimits:
             del self._open[address]
 
 
+def _inside_azure(entry: str) -> bool:
+    try:
+        return ipaddress.ip_address(entry) in AZURE_INTERNAL
+    except ValueError:
+        return False
+
+
 def client_address(forwarded: list[str], peer: str | None) -> str:
     """The visitor's address as Azure's ingress reports it.
 
     `forwarded` is every X-Forwarded-For line in the request, in order. The
-    ingress appends the address it saw, so the rightmost entry across all of
-    them is the visitor's. Anything to its left came from the client, and
-    anyone can write anything there, a whole header line of their own included.
+    ingress appends the address it saw, so walking from the right, the first
+    entry outside AZURE_INTERNAL is the visitor's. Anything to its left came
+    from the client, and anyone can write anything there, a whole header line
+    of their own included, but nothing a client sends can come after the
+    entry the ingress appends.
     """
     entries = [
         entry.strip()
@@ -162,6 +178,9 @@ def client_address(forwarded: list[str], peer: str | None) -> str:
         for entry in line.split(",")
         if entry.strip()
     ]
+    for entry in reversed(entries):
+        if not _inside_azure(entry):
+            return entry
     if entries:
         return entries[-1]
     return peer or "unknown"

@@ -296,6 +296,32 @@ def test_status_reports_the_guards_and_the_address_it_sees(tmp_path):
     }
 
 
+def test_cold_start_visitors_behind_the_activator_each_get_a_stream(tmp_path):
+    # On the first request after scale-to-zero, the activator's address is the
+    # last X-Forwarded-For entry, after the visitor's.
+    game = Paused()
+    app = create_app(parts_for(tmp_path, game=game))
+    via = "100.100.0.7"
+    with TestClient(app) as client:
+        streams = [
+            open_live(
+                client, app, [(b"x-forwarded-for", f"198.51.100.{n}, {via}".encode())]
+            )
+            for n in (1, 2, 3, 4)
+        ]
+        assert game.half_time.wait(10)
+        bodies = [sent for _, sent in streams]
+        assert until(lambda: all("event:" in body_of(sent) for sent in bodies))
+        status = client.get(
+            "/status", headers={"x-forwarded-for": f"203.0.113.50, {via}"}
+        ).json()
+        game.go_on.set()
+        for watching, _ in streams:
+            watching.result(timeout=10)
+    assert [events_in(body_of(sent))[0][0] for sent in bodies] == ["game"] * 4
+    assert status["your_address"] == "203.0.113.50"
+
+
 def test_status_answers_with_a_ledger_that_parses_but_lacks_its_counts(tmp_path):
     (tmp_path / "spend.json").write_text(
         json.dumps({"total": {}, "projects": {}}), encoding="utf-8"
