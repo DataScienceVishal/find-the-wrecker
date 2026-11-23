@@ -12,7 +12,8 @@ The server was deployed on 2026-11-22 with the steps under [On Azure Container A
 | `LIVE_GAMES_ENABLED` | `true` | `false` shows recorded games only |
 | `LIVE_GAMES_PER_DAY` | `10` | live LLM games per UTC day |
 | `STREAMING_HOURS_PER_DAY` | `3` | hours of streaming per UTC day |
-| `DEADPAN_DATA_DIR` | `/data` | the mounted share: ledger, daily counts, saved games |
+| `STREAMING_MINUTES_PER_ADDRESS` | `30` | minutes of streaming one address may use per UTC day; `0` turns the limit off |
+| `DEADPAN_DATA_DIR` | `/data` | the mounted share: ledger, daily counts, cool-down, saved games |
 | `DEADPAN_ORIGINS` | the site, and localhost ports 5173 and 5180 | CORS origins, comma-separated, each with its scheme |
 | `DEADPAN_COMMIT` | unset | the commit written into each saved game. Unset, the code asks git for the short hash, and writes `unknown` without git; the image sets it from the build argument `GIT_COMMIT`, which the workflow passes as the commit's full SHA |
 | `LLM_PROJECT_CEILING_USD` | `4` | the server's lifetime spend ceiling; the deployment sets 20 |
@@ -30,23 +31,23 @@ The server was deployed on 2026-11-22 with the steps under [On Azure Container A
 
 A value that does not parse, such as `LIVE_GAMES_PER_DAY=ten`, and a negative or non-finite one, such as `-1` or `nan`, stops the server at start with the variable's name in the error.
 
-Every live game that had at least one call answered is saved on the share, and each one that finished joins the recorded games, so a game paid for once can be shown again for nothing.
+Every live game that had at least one call answered is saved on the share, and each one that finished joins the recorded games, so a game paid for once can be shown again for nothing. Games scripted players played are never replayed, so `kickoff --save` and rehearsal output stay out. The share's saved games are checked in a thread after the port opens, so `recorded_games` climbs for a while after a start.
 
 ## On a laptop
 
 The README's [Running it on your machine](../README.md#running-it-on-your-machine) starts a local server with scripted players. On the stream that `curl -N` prints from it, each event is an `id:` line, an `event:` line and a `data:` line holding JSON, and the first also carries `retry: 1000`. The kinds are `game`, `tick`, `meeting`, `thinking`, `statement`, `voted`, `result`, `end`, `intermission`, `notice` and `closed`, and a `: ping` line every 15 seconds keeps the connection open.
 
-A stream the server refuses gets one `closed` event with no `id:` line and `retry: 3600000`, so that a page which never closes its EventSource asks again in an hour rather than every second. A fourth stream from one address is told "This address already has 3 streams open. Close one, then press Watch again.", and any stream once the day's hours are used, "Live viewing is closed for today. It opens again at midnight UTC."
+A stream the server refuses gets one `closed` event with no `id:` line, and a `retry` that keeps a page which never closes its EventSource from asking every second. A full island, or a fourth stream from one address ("This address already has 3 streams open. Close one, then press Watch again."), asks for 5 minutes. A closed day ("Live viewing is closed for today. It opens again at midnight UTC.") or an address that has used its minutes asks for one minute past midnight UTC.
 
 A scripted game shows as `"mode": "live", "played_by": "scripted"`, with empty speech and reasons, and a recorded one as `"mode": "replay"`, with `played_by` taken from its transcript, `gpt-5-mini` for the pilot. A game played through the Flow, live or scripted, also prints its record in the server's log; a replay does not.
 
-`curl http://127.0.0.1:8000/status` shows the players in use, how many recorded games loaded, what is playing, the viewers, the live games and streaming minutes left today, `live_blocked`, which names the guard refusing live LLM games and is null when none does, whether the data is on persistent storage, and `your_address`, the address the stream limit counts. With scripted players and `LIVE_GAMES_ENABLED` left on, `live_blocked` is null.
+`curl http://127.0.0.1:8000/status` shows the players in use, how many recorded games loaded, what is playing, the viewers, the live games and streaming minutes left today, `live_blocked`, which names the guard refusing live LLM games and is null when none does, whether the data is on persistent storage, and `your_address`, the address the stream limits count. With scripted players and `LIVE_GAMES_ENABLED` left on, `live_blocked` is null.
 
 A laptop has no `/data`, so the server's first warning says it is using a temporary folder instead, names it, and says that live LLM games are refused there; the server removes that folder when it stops. To stop a server started in the background without a terminal, signal the uv process alone: a SIGINT sent to its whole process group reaches the server twice, and uvicorn takes the second as a force quit.
 
 ## On Azure Container Apps
 
-`.github/workflows/image.yml` runs the tests, then builds the image and publishes it to GHCR, tagged `latest` and with the commit's SHA, on every push to main that changes the code, the map, the recorded games, the tests, the lockfile or the Dockerfile. The image is public there, so the app needs no registry credentials. The Container App was created once, by hand, following Microsoft's [Use storage mounts in Azure Container Apps](https://learn.microsoft.com/en-us/azure/container-apps/storage-mounts).
+`.github/workflows/image.yml` runs the tests, then builds the image and publishes it to GHCR, tagged `latest` and with the commit's SHA, on every push to main that changes the code, the map, the recorded games, the tests, the lockfile or the Dockerfile. The image is public there, so the app needs no registry credentials. Both its base images are pinned by digest, and it runs as root; the Dockerfile says what a user of its own would take. The Container App was created once, by hand, following Microsoft's [Use storage mounts in Azure Container Apps](https://learn.microsoft.com/en-us/azure/container-apps/storage-mounts).
 
 Keep this order. The app starts with recorded games only, with no key, no endpoint and no prices, so it can be checked while no paid call is possible, and the key goes in last.
 
@@ -121,7 +122,15 @@ az containerapp update -n find-the-wrecker-api -g $RG --yaml app.yaml
 
 The 75 seconds are for stopping: Container Apps sends SIGTERM and kills the replica 30 seconds later unless the template says otherwise. If a live game has a call to Azure in flight then, the server waits up to `LLM_TIMEOUT_SECONDS` plus 5 seconds, 65 with the image's settings, for the reply to come back and be booked in the spend ledger, and ends the game before its next turn.
 
-75 covers that wait and the second or so uvicorn takes to close the streams first, so raising `LLM_TIMEOUT_SECONDS` means raising this too. A re-ask after a rejected reply can start a second call inside that wait, which the 75 seconds do not cover.
+75 covers that wait and the second or so uvicorn takes to close the streams first, so raising `LLM_TIMEOUT_SECONDS` means raising this too. No call goes to Azure once stopping has begun, a re-ask after a rejected reply included, so the wait is for one call at most.
+
+With the share mounted, a new share needs a spend ledger. Without one the server keeps live games off, recorded games go on, `/status` answers 200, and its `live_blocked` says to run `serve --create-ledger` once. That writes an empty `deadpan-spend.json` into `DEADPAN_DATA_DIR` and exits, and it refuses if a ledger is already there, if a `.part` file sits beside it, or if the folder does not exist. On the app it would be the line below. It has not been run, and the live share does not need it, because its ledger already exists.
+
+```bash
+az containerapp exec -n find-the-wrecker-api -g $RG --command "serve --create-ledger"
+```
+
+The ledger, `live-today.json` and `live-cool-down.json` are each written to a `.part` beside the file and renamed over it, so a failed rename can leave `.part` files on the share. A ledger's `.part` holds its last write: restore the ledger from it rather than writing a new one.
 
 Last, the key, the endpoint and both prices. From the repository's root, with `.env` filled in, load it into the shell:
 
@@ -145,13 +154,13 @@ On revision `find-the-wrecker-api--0000002`, after these steps, `/status` gave `
 az containerapp show -n find-the-wrecker-api -g $RG --query properties.configuration.ingress.fqdn -o tsv
 ```
 
-`your_address` in `/status` is the address the limit of 3 streams counts. The first request after the replica scaled up from zero showed 100.100.1.42, an internal address of the activator in front of the app, and later requests showed the caller's public address. That was seen from one Mac; a phone on mobile data has not been tried. If every visitor showed one address, the limit would apply to all of them together.
+`your_address` in `/status` is the address the stream limits count. On 2026-11-22 the first request after the replica scaled up from zero showed 100.100.1.42, an internal address of the activator in front of the app, which it appends after the visitor's, and later requests showed the caller's public address; that was seen from one Mac. The code now passes over one trailing entry in 100.64.0.0/10, never more than one, so a cold start shows the visitor too. A phone on mobile data has not been tried.
 
-`az containerapp logs show -n find-the-wrecker-api -g $RG --tail 30` shows the server's log. Each new image is rolled out with the `az containerapp update ... --image` line that the workflow's run summary prints.
+`az containerapp logs show -n find-the-wrecker-api -g $RG --tail 30` shows the server's log. A ledger problem is logged once when it begins and once when it ends, and a missing endpoint or key is logged at start with the hint that `DEADPAN_PLAYERS=scripted` needs no Azure. Each new image is rolled out with the `az containerapp update ... --image` line that the workflow's run summary prints.
 
 ## Streams longer than 240 seconds
 
-Container Apps' HTTP ingress ends every request at 240 seconds: [Ingress in Azure Container Apps](https://learn.microsoft.com/en-us/azure/container-apps/ingress-overview) gives "Request time out is 240 seconds", with no setting for it. A game that runs longer has its stream cut part way. The page's EventSource then reconnects after the 1,000 ms the stream's first event asked for, sending the last id it got as `Last-Event-ID`, and the server sends only the events after that one; `tests/test_server.py` checks the resume.
+Container Apps' HTTP ingress ends every request at 240 seconds: [Ingress in Azure Container Apps](https://learn.microsoft.com/en-us/azure/container-apps/ingress-overview) gives "Request time out is 240 seconds", with no setting for it. A game that runs longer has its stream cut part way. The page's EventSource then reconnects after the 1,000 ms the stream's first event asked for, sending the last id it got as `Last-Event-ID`, and the server sends only the events after that one; `tests/test_server.py` checks the resume. A reconnect that missed `end` gets the rest of the game and `end`, and no new game starts for it.
 
 Nobody has seen that happen on Azure yet. The first public game, at about 23:46 UTC on 2026-11-22, took 76 seconds, timed from the page's stream in headless Chrome, and ended at its first meeting, with the wrecker sent ashore. Its transcript is on the share, not in this repository.
 
@@ -161,7 +170,9 @@ Nothing connects until a reader presses Watch, and the page asks for one game a 
 
 A live game that no stream has watched for 60 seconds ends at its next step, and the part already paid for is saved on the share. A reader who comes back to the tab within that minute and presses Watch gets the same game, caught up from its start.
 
-After 3 hours of streaming in a UTC day, the server stops streaming anything, recorded games included, until midnight UTC, and it allows at most 3 open streams from one address and 200 in all. A client that holds a stream open can use up the day's 3 hours by itself, because nothing shares them out by address.
+After 3 hours of streaming in a UTC day, the server stops streaming anything, recorded games included, until midnight UTC, and it allows at most 3 open streams from one address and 200 in all. An address that has watched for 30 minutes in a UTC day is refused until midnight UTC with "This address has watched for 30 minutes today, the most one address may. It can watch again from midnight UTC." That count is kept in memory, so a restart hands it back, and it counts raw addresses, so a client whose IPv6 address rotates gets past it.
+
+Past a closed day or a used-up address, a reconnect is let in only if the server saw that address watching the game in play when the limit hit, one stream at a time, and that stream ends with the game.
 
 ## What it costs
 

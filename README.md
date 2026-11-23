@@ -99,15 +99,15 @@ Three more call nothing. `uv run replay <transcript> --turns` prints a saved gam
 
 ## The live server
 
-`uv run serve` starts the server in `src/deadpan/server/`, which plays one game at a time and streams it over Server-Sent Events to every viewer. A game is live, with gpt-5-mini playing through the same Flow, when every guard below allows it, and otherwise a recorded game played again through the engine; `tests/test_recorded.py` checks that each pilot game comes out the same, apart from the log of rejected replies.
+`uv run serve` starts the server in `src/deadpan/server/`, which plays one game at a time and streams it over Server-Sent Events to every viewer. A game is live, with gpt-5-mini playing through the same Flow, when every guard below allows it, and otherwise a recorded game of LLM players, played again through the engine; `tests/test_recorded.py` checks that each pilot game comes out the same, apart from the log of rejected replies.
 
 The guards on live LLM games, in the order `Programme.blocked()` in `server/games.py` checks them:
 
 1. `LIVE_GAMES_ENABLED`. False means recorded games only.
 2. The Azure settings, both token prices, and the share mounted at `/data`. Without prices the ledger cannot stop at a dollar figure, and without the share the counts reset at every restart.
 3. 10 live games a UTC day, counting a game that fails part way.
-4. The server's own spend ledger, a file on the share, which stops live games once they have cost `LLM_PROJECT_CEILING_USD`: 4 USD by default, 20 on the deployment. The 20 belongs to that share, and the 30 USD cap on a laptop's ledger cannot see it. The guard also refuses when the ledger cannot be read, and, until a restart, once it has failed to book a call.
-5. A 15-minute wait after a live game stops on a failed call to Azure, so a broken endpoint cannot use up the day's 10 in minutes.
+4. The server's own spend ledger, a file on the share, which stops live games once they have cost `LLM_PROJECT_CEILING_USD`: 4 USD by default, 20 on the deployment. The 20 belongs to that share, and the 30 USD cap on a laptop's ledger cannot see it. The guard also refuses when the ledger is missing or cannot be read, and, until a restart, once it has failed to book a call; a new share needs `serve --create-ledger` once.
+5. A 15-minute wait after any live game fails, kept on the share so a restart does not end it, so that a broken endpoint cannot use up the day's 10 in minutes.
 
 When a guard refuses, the server shows recorded games, and `/status` names the first guard that refused; scripted players skip guards 2 to 5. [docs/deploy.md](docs/deploy.md) has the limits on watching, the settings, the deploy steps and the costs.
 
