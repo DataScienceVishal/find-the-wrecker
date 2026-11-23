@@ -256,7 +256,10 @@ def play_with_agents(
 def check_azure():
     """`uv run --env-file .env check-azure`: where calls would go. It calls nothing."""
     settings = Settings()
-    print(f"Calls would go to {describe_endpoint(settings)}.")
+    if settings.endpoint:
+        print(f"Calls would go to {describe_endpoint(settings)}.")
+    else:
+        print("No endpoint is set, so a call would have nowhere to go.")
     if settings.missing:
         print(f"Not set: {', '.join(settings.missing)}.")
     else:
