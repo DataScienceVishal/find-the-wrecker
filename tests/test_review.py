@@ -15,7 +15,8 @@ from deadpan.players.scripted import ScriptedPlayer
 from deadpan.review import TranscriptError, load_games, load_transcript, replay_text
 
 PILOT = Path(__file__).parent.parent / "transcripts" / "pilot"
-FIRST_LIVE_GAME = PILOT / "seed-7-agents.json"
+# Seed 7, the first game gpt-5-mini played.
+SEED_7 = PILOT / "seed-7-agents.json"
 
 
 def saved_scripted_game(folder, seed=7):
@@ -64,7 +65,7 @@ def test_a_replay_with_turns_shows_every_prompt_and_reply(tmp_path):
 
 
 def test_a_transcript_from_before_turns_were_kept_still_replays():
-    record, state = load_transcript(FIRST_LIVE_GAME)
+    record, state = load_transcript(SEED_7)
     text = replay_text(record, state, ISLAND, turns=True)
     assert "10 calls, 7,372 tokens in, 4,152 out, 0.0101 USD" in text
     assert "Bram was sent ashore, and was a keeper." in text
@@ -90,7 +91,7 @@ def test_every_pilot_transcript_loads():
     loaded = [load_transcript(path) for path in sorted(PILOT.glob("*.json"))]
     assert len(loaded) == 11
     # Seed 7 was saved before turns were recorded, and stays the old format.
-    record, _ = load_transcript(FIRST_LIVE_GAME)
+    record, _ = load_transcript(SEED_7)
     assert ("format" in record, record.get("turns")) == (False, None)
 
 

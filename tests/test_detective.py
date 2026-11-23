@@ -88,7 +88,7 @@ def test_it_counts_only_strikes_since_the_last_meeting():
 
 def test_it_votes_for_whoever_claims_to_have_been_last_with_the_victim():
     # Cleo's own true claim puts Cleo with Dev in the Yard, where Dev was found:
-    # the clue nobody used in the first live game.
+    # the clue nobody used in seed 7, the first game gpt-5-mini played.
     vote = ada_votes(
         statements=[claims("Cleo", Claim(tick=3, room="Yard", saw=["Dev"]))],
         body=("Dev", "Yard"),

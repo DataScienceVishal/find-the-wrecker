@@ -13,7 +13,8 @@ from deadpan.game.truth import (
 from deadpan.review import Tally, load_transcript, truth_text
 
 PILOT = Path(__file__).parent.parent / "transcripts" / "pilot"
-FIRST_LIVE_GAME = PILOT / "seed-7-agents.json"
+# Seed 7, the first game gpt-5-mini played.
+SEED_7 = PILOT / "seed-7-agents.json"
 
 # Where everyone was at the end of tick 4. Bram is the wrecker, as in every
 # state from helpers.make_state.
@@ -277,9 +278,8 @@ def test_a_keeper_who_lies_gives_nobody_a_disproof_to_hold():
     assert refuters_voting_for_the_wrecker(state, checks) == (0, 0)
 
 
-@pytest.mark.skipif(not FIRST_LIVE_GAME.exists(), reason="no first live game recorded")
-def test_the_first_live_game():
-    _, state = load_transcript(FIRST_LIVE_GAME)
+def test_in_seed_7_every_claim_the_wrecker_made_was_true():
+    _, state = load_transcript(SEED_7)
     checks = check_claims(state)
     by_side = verdicts(checks)
     assert by_side["keepers"] == {"true": 10, "named a body": 1}
