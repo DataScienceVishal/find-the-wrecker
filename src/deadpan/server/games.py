@@ -120,8 +120,9 @@ class ReplayPool:
         except Exception:
             log.exception("Not replaying %s: it cannot be read.", path)
             return False
-        # Recorded games are there to show again games an LLM played, and
-        # `uv run batch` and `kickoff --save` write scripted ones beside them.
+        # Recorded games are there to show again games an LLM played, and a
+        # scripted game saved under transcripts/, as `kickoff --save` saves
+        # one, would otherwise be shown as one of them.
         if record.get("players") == "scripted":
             log.info("Not replaying %s: it was played by scripted players.", path)
             return False
