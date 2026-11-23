@@ -1,6 +1,8 @@
-# Running the server on Azure Container Apps
+# Running the server
 
-These are the settings and the steps for deploying the server behind a page on vishalkhan.me. It is not deployed yet. None of the `az` steps below has been run: they were checked against the code and Microsoft's page, not against Azure, and only the anonymous image pull has been tried. They put the app in the resource group and Container Apps environment that already run the backend of the [AI Digital Twin](https://github.com/DataScienceVishal/ai-professional-twin), so the commands start from that app's names. To deploy your own, put your resource group in `RG` and an existing environment's name in `ENV`, change the image and `DEADPAN_ORIGINS` in the create command, and change the `-g` in the roll-out line the workflow prints, which names `ai-twin-rg`.
+The server behind [vishalkhan.me/find-the-wrecker](https://vishalkhan.me/find-the-wrecker/) runs on Azure Container Apps, Consumption plan, as `find-the-wrecker-api` in the environment `ai-twin-env` and the resource group `ai-twin-rg`, in France Central. That environment already ran the backend of the [AI Digital Twin](https://github.com/DataScienceVishal/ai-professional-twin), so the commands below start from that app's names.
+
+The server was deployed on 2026-11-22 with the steps under [On Azure Container Apps](#on-azure-container-apps), in the order given. To deploy your own, put your resource group in `RG` and an existing environment's name in `ENV`, change the image and `DEADPAN_ORIGINS` in the create command, and change the `-g` in the roll-out line the workflow prints, which names `ai-twin-rg`.
 
 ## Settings
 
@@ -12,11 +14,14 @@ These are the settings and the steps for deploying the server behind a page on v
 | `STREAMING_HOURS_PER_DAY` | `3` | hours of streaming per UTC day |
 | `DEADPAN_DATA_DIR` | `/data` | the mounted share: ledger, daily counts, saved games |
 | `DEADPAN_ORIGINS` | the site, and localhost ports 5173 and 5180 | CORS origins, comma-separated, each with its scheme |
-| `LLM_PROJECT_CEILING_USD` | `4` | the server's lifetime spend ceiling; the deploy command sets 20 |
+| `DEADPAN_COMMIT` | unset | the commit written into each saved game. Unset, the code asks git for the short hash, and writes `unknown` without git; the image sets it from the build argument `GIT_COMMIT`, which the workflow passes as the commit's full SHA |
+| `LLM_PROJECT_CEILING_USD` | `4` | the server's lifetime spend ceiling; the deployment sets 20 |
 | `LLM_BUDGET_USD` | `30` | the ledger's cap over every project booking into it; the server's ledger holds only this project's calls, so the ceiling above stops first |
+| `LLM_SPEND_LEDGER` | `~/.azure-llm-spend.json` | the ledger file that `kickoff --agents`, `batch --agents` and `spend` use; the server ignores it and books into `deadpan-spend.json` on the share |
 | `LLM_PRICE_INPUT_PER_M`, `LLM_PRICE_OUTPUT_PER_M` | unset | per-million-token prices; live games need both |
 | `LLM_TIMEOUT_SECONDS`, `LLM_MAX_RETRIES` | `300`, `2` | the image sets 60 and 0, so a stalled call ends a game in about a minute |
 | `LLM_REASONING_EFFORT` | `low` | sent with every call when `LLM_MODEL` starts with gpt-5, o1, o3 or o4; set it empty for a deployment that rejects the parameter |
+| `LLM_TEMPERATURE` | `0.3` | sent only when `LLM_MODEL` does not start with gpt-5, o1, o3 or o4, because gpt-5-mini rejects any temperature but its default |
 | `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY` | unset | your Azure resource |
 | `AZURE_OPENAI_API_VERSION` | `2024-10-21` | only for an endpoint that does not end in `/openai/v1` |
 | `LLM_MODEL` | `gpt-5-mini` | the Azure deployment's name. A name starting with gpt-5, o1, o3 or o4 is treated as a reasoning deployment, so a gpt-5-mini deployment under another name is sent a temperature and gets HTTP 400 |
@@ -27,11 +32,23 @@ A value that does not parse, such as `LIVE_GAMES_PER_DAY=ten`, and a negative or
 
 Every live game that had at least one call answered is saved on the share, and each one that finished joins the recorded games, so a game paid for once can be shown again for nothing.
 
-## Deploying it
+## On a laptop
 
-`.github/workflows/image.yml` runs the tests and then builds the image and publishes it to GHCR, on every push to main that changes the code, the map, the recorded games, the tests, the lockfile or the Dockerfile. The image is public there (an anonymous pull of its manifest works), so the app needs no registry credentials. The Container App is created once, by hand, and the commands follow Microsoft's [Use storage mounts in Azure Container Apps](https://learn.microsoft.com/en-us/azure/container-apps/storage-mounts) page.
+The README's [Running it on your machine](../README.md#running-it-on-your-machine) starts a local server with scripted players. On the stream that `curl -N` prints from it, each event is an `id:` line, an `event:` line and a `data:` line holding JSON, and the first also carries `retry: 1000`. The kinds are `game`, `tick`, `meeting`, `thinking`, `statement`, `voted`, `result`, `end`, `intermission`, `notice` and `closed`, and a `: ping` line every 15 seconds keeps the connection open.
 
-The create command reads the endpoint, the key and both prices from your shell. If they live in `.env`, load them first with `set -a; . ./.env; set +a`. One that is unset goes in empty, with no error. A missing endpoint or key is logged when the app starts, missing prices show only in the `/status` check at the end, and either way the app refuses live games.
+A stream the server refuses gets one `closed` event with no `id:` line and `retry: 3600000`, so that a page which never closes its EventSource asks again in an hour rather than every second. A fourth stream from one address is told "This address already has 3 streams open. Close one, then press Watch again.", and any stream once the day's hours are used, "Live viewing is closed for today. It opens again at midnight UTC."
+
+A scripted game shows as `"mode": "live", "played_by": "scripted"`, with empty speech and reasons, and a recorded one as `"mode": "replay"`, with `played_by` taken from its transcript, `gpt-5-mini` for the pilot. A game played through the Flow, live or scripted, also prints its record in the server's log; a replay does not.
+
+`curl http://127.0.0.1:8000/status` shows the players in use, how many recorded games loaded, what is playing, the viewers, the live games and streaming minutes left today, `live_blocked`, which names the guard refusing live LLM games and is null when none does, whether the data is on persistent storage, and `your_address`, the address the stream limit counts. With scripted players and `LIVE_GAMES_ENABLED` left on, `live_blocked` is null.
+
+A laptop has no `/data`, so the server's first warning says it is using a temporary folder instead, names it, and says that live LLM games are refused there; the server removes that folder when it stops. To stop a server started in the background without a terminal, signal the uv process alone: a SIGINT sent to its whole process group reaches the server twice, and uvicorn takes the second as a force quit.
+
+## On Azure Container Apps
+
+`.github/workflows/image.yml` runs the tests, then builds the image and publishes it to GHCR, tagged `latest` and with the commit's SHA, on every push to main that changes the code, the map, the recorded games, the tests, the lockfile or the Dockerfile. The image is public there, so the app needs no registry credentials. The Container App was created once, by hand, following Microsoft's [Use storage mounts in Azure Container Apps](https://learn.microsoft.com/en-us/azure/container-apps/storage-mounts).
+
+Keep this order. The app starts with recorded games only, with no key, no endpoint and no prices, so it can be checked while no paid call is possible, and the key goes in last.
 
 ```bash
 RG=ai-twin-rg
@@ -40,15 +57,25 @@ LOCATION=$(az containerapp env show -n $ENV -g $RG --query location -o tsv)
 STORAGE=wreckerdata$RANDOM
 ```
 
-A storage account and a classic SMB file share for `/data`:
+A storage account that accepts TLS 1.2 or later and allows no public blob access, and a classic SMB file share for `/data`:
 
 ```bash
-az storage account create -g $RG -n $STORAGE -l "$LOCATION" --kind StorageV2 --sku Standard_LRS
+az storage account create -g $RG -n $STORAGE -l "$LOCATION" --kind StorageV2 --sku Standard_LRS --min-tls-version TLS1_2 --allow-blob-public-access false
 ```
 
 ```bash
 az storage share-rm create -g $RG --storage-account $STORAGE -n wrecker-data --quota 1 --enabled-protocols SMB
 ```
+
+The app, with recorded games only. `$SHA` is the full SHA of a commit whose image the workflow published, as the Pushed line of a run's summary gives it; the commit's tag rather than `latest` means the revision names the code it runs. The CORS origins are set exactly rather than left to the default, which also allows two localhost ports.
+
+```bash
+az containerapp create -n find-the-wrecker-api -g $RG --environment $ENV --image ghcr.io/datasciencevishal/find-the-wrecker-api:$SHA --ingress external --target-port 8000 --min-replicas 0 --max-replicas 1 --cpu 0.25 --memory 0.5Gi --env-vars DEADPAN_PLAYERS=agents LLM_MODEL=gpt-5-mini LLM_PROJECT_CEILING_USD=20 DEADPAN_ORIGINS="https://vishalkhan.me,https://www.vishalkhan.me"
+```
+
+With no endpoint or key, `/status` now gives `live_blocked` as "the Azure settings are missing".
+
+One replica at most, because every viewer watches the same game and the limits live in its memory. The smallest size, because one game on the stand-in provider, with the server's modules loaded, peaked at 252 MB on macOS, measured once with `resource.getrusage`. On Azure, Azure Monitor's WorkingSetBytes, as the maximum in each minute, was 327 MB the minute after the replica woke and 347 MB during and after the first public game, against the 0.5 GiB limit. If the logs show the replica restarting, 0.5 vCPU and 1 GiB is the next size up.
 
 The share linked to the environment, with the storage account key. Microsoft recommends a managed identity for new SMB mounts, which takes an identity, a role assignment and an SMB setting on the account; for one small share the key is the shorter path.
 
@@ -56,15 +83,7 @@ The share linked to the environment, with the storage account key. Microsoft rec
 az containerapp env storage set -n $ENV -g $RG --storage-name wreckerdata --storage-type AzureFile --azure-file-account-name $STORAGE --azure-file-account-key "$(az storage account keys list -g $RG -n $STORAGE --query '[0].value' -o tsv)" --azure-file-share-name wrecker-data --access-mode ReadWrite
 ```
 
-The app itself, with the CORS origins set exactly rather than left to the default, which also allows two localhost ports:
-
-```bash
-az containerapp create -n find-the-wrecker-api -g $RG --environment $ENV --image ghcr.io/datasciencevishal/find-the-wrecker-api:latest --ingress external --target-port 8000 --min-replicas 0 --max-replicas 1 --cpu 0.25 --memory 0.5Gi --secrets azure-key="$AZURE_OPENAI_API_KEY" --env-vars DEADPAN_PLAYERS=agents AZURE_OPENAI_API_KEY=secretref:azure-key AZURE_OPENAI_ENDPOINT="$AZURE_OPENAI_ENDPOINT" LLM_MODEL=gpt-5-mini LLM_PRICE_INPUT_PER_M="$LLM_PRICE_INPUT_PER_M" LLM_PRICE_OUTPUT_PER_M="$LLM_PRICE_OUTPUT_PER_M" LLM_PROJECT_CEILING_USD=20 DEADPAN_ORIGINS="https://vishalkhan.me,https://www.vishalkhan.me"
-```
-
-One replica at most, because every viewer watches the same game and the limits live in its memory. The smallest size, because one game on the stand-in provider, with the server's modules loaded, peaked at 252 MB on macOS; that was measured once, by a throwaway script reading `resource.getrusage` (whose `ru_maxrss` is in bytes on macOS and kilobytes on Linux). Linux may use more, and if the logs show the replica restarting, 0.5 vCPU and 1 GiB is the next size up.
-
-The share is mounted at `/data`, a liveness probe on `/health` is added, and the replica gets time to finish a call before it is killed, all through the app's YAML: export it, edit it, and update. `app.yaml` is in `.gitignore` and `.dockerignore`, because it holds the endpoint and the subscription's ids.
+The share is mounted at `/data`, a liveness probe on `/health` is added, and the replica gets time to finish a call before it is killed, all through the app's YAML: export it, edit it, and update. `app.yaml` is in `.gitignore` and `.dockerignore`, because it holds the subscription's ids, and the endpoint once that is set.
 
 ```bash
 az containerapp show -n find-the-wrecker-api -g $RG -o yaml > app.yaml
@@ -98,20 +117,64 @@ probes:
 az containerapp update -n find-the-wrecker-api -g $RG --yaml app.yaml
 ```
 
-`/health` fails if the game thread has stopped, so the probe restarts the replica rather than leaving a page that never starts a game. The 75 seconds are for stopping: Container Apps sends SIGTERM and kills the replica 30 seconds later unless the template says otherwise. If a live game has a call to Azure in flight then, the server waits up to `LLM_TIMEOUT_SECONDS` plus 5 seconds, 65 with the image's settings, for the reply to come back and be booked in the spend ledger, and ends the game before its next turn. 75 covers that wait and the second or so uvicorn takes to close the streams first, so raising `LLM_TIMEOUT_SECONDS` means raising this too. A re-ask after a rejected reply can start a second call inside that wait, which the 75 seconds do not cover.
+`/health` fails if the game thread has stopped, so the probe restarts the replica rather than leaving a page that never starts a game.
 
-Then check that `/status` shows `"players": "agents"`, `"persistent": true`, `"live_blocked": null` and at least 11 `recorded_games`, and that `your_address` from a phone on mobile data is the phone's own address. If every visitor showed the same address, the 3-streams limit would apply to all of them together. The page needs the app's address:
+The 75 seconds are for stopping: Container Apps sends SIGTERM and kills the replica 30 seconds later unless the template says otherwise. If a live game has a call to Azure in flight then, the server waits up to `LLM_TIMEOUT_SECONDS` plus 5 seconds, 65 with the image's settings, for the reply to come back and be booked in the spend ledger, and ends the game before its next turn.
+
+75 covers that wait and the second or so uvicorn takes to close the streams first, so raising `LLM_TIMEOUT_SECONDS` means raising this too. A re-ask after a rejected reply can start a second call inside that wait, which the 75 seconds do not cover.
+
+Last, the key, the endpoint and both prices. From the repository's root, with `.env` filled in, load it into the shell:
+
+```bash
+set -a; . ./.env; set +a
+```
+
+```bash
+az containerapp secret set -n find-the-wrecker-api -g $RG --secrets azure-key="$AZURE_OPENAI_API_KEY"
+```
+
+```bash
+az containerapp update -n find-the-wrecker-api -g $RG --set-env-vars AZURE_OPENAI_ENDPOINT="$AZURE_OPENAI_ENDPOINT" AZURE_OPENAI_API_KEY=secretref:azure-key LLM_PRICE_INPUT_PER_M="$LLM_PRICE_INPUT_PER_M" LLM_PRICE_OUTPUT_PER_M="$LLM_PRICE_OUTPUT_PER_M"
+```
+
+Check that all four are set in the shell first. An endpoint or key that reaches the app empty is logged when it starts, empty prices show only in `/status`, and either way the app refuses live games.
+
+On revision `find-the-wrecker-api--0000002`, after these steps, `/status` gave `"players": "agents"`, `"persistent": true`, `"live_blocked": null`, 11 `recorded_games`, 10 live games and 180 streaming minutes left. CORS sent `access-control-allow-origin` for `https://vishalkhan.me` and nothing for another origin, `/live` answered 200 with `text/event-stream`, and `/health` answered 200. When checking `/live` by hand, hang up within 10 seconds, with curl's `--max-time 5` for instance: a stream held longer can start a live game, which is paid for. The page needs the app's address:
 
 ```bash
 az containerapp show -n find-the-wrecker-api -g $RG --query properties.configuration.ingress.fqdn -o tsv
 ```
 
-After that, each new image is rolled out with the `az containerapp update ... --image` line that the workflow's run summary prints.
+`your_address` in `/status` is the address the limit of 3 streams counts. The first request after the replica scaled up from zero showed 100.100.1.42, an internal address of the activator in front of the app, and later requests showed the caller's public address. That was seen from one Mac; a phone on mobile data has not been tried. If every visitor showed one address, the limit would apply to all of them together.
+
+`az containerapp logs show -n find-the-wrecker-api -g $RG --tail 30` shows the server's log. Each new image is rolled out with the `az containerapp update ... --image` line that the workflow's run summary prints.
+
+## Streams longer than 240 seconds
+
+Container Apps' HTTP ingress ends every request at 240 seconds: [Ingress in Azure Container Apps](https://learn.microsoft.com/en-us/azure/container-apps/ingress-overview) gives "Request time out is 240 seconds", with no setting for it. A game that runs longer has its stream cut part way. The page's EventSource then reconnects after the 1,000 ms the stream's first event asked for, sending the last id it got as `Last-Event-ID`, and the server sends only the events after that one; `tests/test_server.py` checks the resume.
+
+Nobody has seen that happen on Azure yet. The first public game, at about 23:46 UTC on 2026-11-22, took 76 seconds and ended at its first meeting, with the wrecker sent ashore. Its transcript is on the share, not in this repository.
+
+## Limits on watching
+
+Nothing connects until a reader presses Watch, and the page asks for one game a press. It closes its stream after `end`, so a tab left open does not keep the replica awake, and also as soon as its tab is hidden, saying "Stopped watching while this tab was in the background."; the reader then presses Watch again. A live game with LLM players starts only once someone has watched for 10 seconds without a break, so a visit of a moment takes none of the day's 10, while replays and scripted games start at once.
+
+A live game that no stream has watched for 60 seconds ends at its next step, and the part already paid for is saved on the share. A reader who comes back to the tab within that minute and presses Watch gets the same game, caught up from its start.
+
+After 3 hours of streaming in a UTC day, the server stops streaming anything, recorded games included, until midnight UTC, and it allows at most 3 open streams from one address and 200 in all. A client that holds a stream open can use up the day's 3 hours by itself, because nothing shares them out by address.
 
 ## What it costs
 
-At the size above, 0.25 vCPU and 0.5 GiB, and consumption list rates of 0.000024 USD a vCPU-second and 0.000003 USD a GiB-second, 3 hours awake a day for 31 days comes to about 2.5 USD a month. That is before the monthly free grant of 180,000 vCPU-seconds and 360,000 GiB-seconds. Over 31 days the server alone would use 83,700 vCPU-seconds and 167,400 GiB-seconds, under half of it, so whether the bill is above zero depends on how much of the grant the twin's app already uses. At the next size up, 0.5 vCPU and 1 GiB, the same hours come to about 5 USD, the figure the README gave before. Check both rates against the Azure pricing page before relying on either figure.
+At the size above, 0.25 vCPU and 0.5 GiB, and consumption list rates of 0.000024 USD a vCPU-second and 0.000003 USD a GiB-second, 3 hours awake a day for 31 days comes to about 2.5 USD a month. That is before the monthly free grant of 180,000 vCPU-seconds and 360,000 GiB-seconds. Over 31 days the server alone would use 83,700 vCPU-seconds and 167,400 GiB-seconds, under half of it, so whether the bill is above zero depends on how much of the grant the twin's app already uses.
 
-The streaming cap does not bound this. Container Apps keeps a replica awake until 300 seconds pass with no request, so a script that asks for `/health` every 4 minutes keeps it up all day, about 20 USD a month at these rates, and nothing in the code can stop Azure billing a request. Two settings limit how long that goes unnoticed and what logging adds to it: a budget on the resource group, for example 5 USD a month, twice the expected 2.5, with an actual and a forecast alert, since cost data arrives hours late; and a daily cap of 0.2 GB on the Log Analytics workspace the environment writes to, which the twin's app shares. The server writes no access log, so a long URL does not become a long log line, and Container Apps' ingress HTTP logs, which are off by default, should stay off for the same reason.
+At the next size up, 0.5 vCPU and 1 GiB, the same hours come to about 5 USD. Check both rates against the Azure pricing page before relying on either figure.
 
-Last, a 25 USD budget on the subscription in Cost Management, with an alert at 100%. It only warns: the guards in the README are what stop the spending on calls, and it is the one figure that covers the server's ledger and a laptop's together.
+The streaming cap does not bound this. Container Apps keeps a replica awake until 300 seconds pass with no request, so a script that asks for `/health` every 4 minutes keeps it up all day, about 20 USD a month at these rates, and nothing in the code can stop Azure billing a request. The server writes no access log, so a long URL does not become a long log line, and Container Apps' ingress HTTP logs, which are off by default, should stay off for the same reason.
+
+Two settings would limit how long that goes unnoticed and what logging adds to it, and neither is in place yet. The first is a budget on the app's own resources, the Container App and its storage account, rather than on `ai-twin-rg`, which also holds the twin's app: about 5 USD a month, twice the expected 2.5, with an actual and a forecast alert, since cost data arrives hours late.
+
+In the portal's budget form the filter for this is ResourceId, as there is no plain Resource filter, and a resource created that day is not listed until its cost data catches up, 8 to 24 hours later.
+
+The second is a daily cap of 0.2 GB on the Log Analytics workspace the environment writes to, which the twin's app shares.
+
+A 25 USD budget on the subscription in Cost Management, with an alert at 100%, would only warn, since the guards in the README are what stop the spending on calls, but it is the one figure that covers the server's ledger and a laptop's together. Every budget amount is in the subscription's billing currency, so a USD figure has to be converted first.
