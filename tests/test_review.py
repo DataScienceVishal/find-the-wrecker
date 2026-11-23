@@ -131,6 +131,10 @@ def test_a_copy_saved_with_other_details_is_still_the_same_game(tmp_path):
     ]
 
 
+def a_later_format(record):
+    record["format"] = 3
+
+
 def strip_turns(record):
     record["turns"] = []
 
@@ -202,6 +206,7 @@ def a_meeting_never_held(record):
 @pytest.mark.parametrize(
     ("change", "problem"),
     [
+        (a_later_format, "format 3 is not one this code reads"),
         (strip_turns, "it is format 2 and has meetings but no turns"),
         (
             another_wrecker,

@@ -5,10 +5,11 @@ from deadpan.game.views import view_for
 from deadpan.players.detective import DetectivePlayer
 
 
-def ada_votes(statements=(), sightings=(), strikes=(), body=None, out=()):
-    """Ada's vote, as a detective, in a meeting at tick 5. Bram is the wrecker."""
+def ada_votes(statements=(), sightings=(), strikes=(), body=None, out=(), held=()):
+    """Ada's vote, as a detective, in a meeting at tick 5 after the meetings
+    `held`. Bram is the wrecker."""
     meeting = Meeting(
-        number=1,
+        number=len(held) + 1,
         tick=5,
         called_by="Esme",
         cause="body" if body else "bell",
@@ -22,6 +23,7 @@ def ada_votes(statements=(), sightings=(), strikes=(), body=None, out=()):
         sightings=list(sightings),
         strikes=list(strikes),
         out={name: "taken" for name in out},
+        meetings=list(held),
         pending=meeting,
     )
     view = view_for(state, SMALL_BOARD, "Ada", "vote")
@@ -69,6 +71,22 @@ def test_it_votes_for_a_strike_it_saw():
     assert ada_votes(strikes=[strike], out=["Dev"]) == "Bram"
 
 
+def test_it_counts_only_strikes_since_the_last_meeting():
+    # Ada saw Bram take Dev at tick 2, and meeting 1 at tick 3 has been held
+    # since, so the strike scores nothing now.
+    strike = Strike(tick=2, by="Bram", target="Dev", room="Hall", witnesses=["Ada"])
+    earlier = Meeting(
+        number=1,
+        tick=3,
+        called_by="Ada",
+        cause="body",
+        body="Dev",
+        body_room="Hall",
+        announced_out=["Dev"],
+    )
+    assert ada_votes(strikes=[strike], out=["Dev"], held=[earlier]) == "skip"
+
+
 def test_it_votes_for_whoever_claims_to_have_been_last_with_the_victim():
     # Cleo's own true claim puts Cleo with Dev in the Yard, where Dev was found:
     # the clue nobody used in the first live game.
@@ -99,6 +117,26 @@ def test_only_the_latest_sighting_of_the_victim_counts():
         out=["Dev"],
     )
     assert vote == "Finn"
+
+
+def test_its_own_sightings_show_who_was_last_with_the_victim():
+    vote = ada_votes(
+        sightings=[Sighting(tick=4, seat="Ada", room="Dock", others=["Cleo", "Esme"])],
+        body=("Esme", "Dock"),
+        out=["Esme"],
+    )
+    assert vote == "Cleo"
+
+
+def test_it_never_votes_for_a_player_already_out():
+    # Cleo's claim puts Cleo and Dev with Esme where Esme was found, and Dev
+    # has been taken since, which leaves Cleo the only one to vote for.
+    vote = ada_votes(
+        statements=[claims("Cleo", Claim(tick=3, room="Dock", saw=["Dev", "Esme"]))],
+        body=("Esme", "Dock"),
+        out=["Dev", "Esme"],
+    )
+    assert vote == "Cleo"
 
 
 def test_it_never_speaks_or_moves():

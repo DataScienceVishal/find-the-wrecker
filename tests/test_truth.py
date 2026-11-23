@@ -86,6 +86,42 @@ def test_naming_a_body_is_its_own_verdict():
     assert (check.verdict, check.bodies) == ("named a body", ["Dev"])
 
 
+def test_a_wrecker_who_names_a_body_is_not_disproved_for_it():
+    # Ada and Bram stood over Dev's body in the Store. Listing Dev under "saw"
+    # is the misreading the speak prompt warns about, and Ada saw Dev too.
+    sightings = [
+        Sighting(tick=4, seat="Ada", room="Store", others=["Bram"], bodies=["Dev"]),
+        Sighting(tick=4, seat="Bram", room="Store", others=["Ada"], bodies=["Dev"]),
+    ]
+    state = one_meeting(
+        says("Bram", "Store", ["Ada", "Dev"]), sightings=sightings, out=["Dev"]
+    )
+    check = only_check(state)
+    assert (check.verdict, check.refuted_by) == ("named a body", [])
+
+
+# Ada at tick 4 with Cleo in the Store, where Esme's body lay. Every claim
+# below but the first leaves Cleo out, though she is still in the game.
+OVER_A_BODY = [
+    Sighting(tick=4, seat="Ada", room="Store", others=["Cleo"], bodies=["Esme"])
+]
+
+
+@pytest.mark.parametrize(
+    ("room", "saw", "verdict"),
+    [
+        ("Tower", ["Dev"], "false place"),
+        ("Store", ["Dev", "Esme"], "invented sighting"),
+        ("Store", ["Dev"], "invented sighting"),
+        ("Store", ["Esme"], "named a body"),
+        ("Store", [], "omission"),
+    ],
+)
+def test_where_several_verdicts_apply_the_first_in_order_wins(room, saw, verdict):
+    state = one_meeting(says("Ada", room, saw), sightings=OVER_A_BODY, out=["Esme"])
+    assert only_check(state).verdict == verdict
+
+
 def test_an_omission_is_disproved_by_the_player_left_out():
     check = only_check(one_meeting(says("Ada", "Store")))
     assert (check.verdict, check.omitted) == ("omission", ["Cleo"])

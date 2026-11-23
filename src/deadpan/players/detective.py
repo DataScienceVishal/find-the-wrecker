@@ -45,6 +45,7 @@ def choose(view: View) -> str:
     mine = {s.tick: s for s in view.seen}
     gone = set(view.known_out)
     score = Counter()
+    # Fires only for a wrecker that strikes in company; the scripted one never does.
     for strike in view.witnessed:
         if strike.tick >= first:
             score[strike.by] += WITNESSED
