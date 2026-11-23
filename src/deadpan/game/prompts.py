@@ -28,8 +28,8 @@ SPEAK_WRECKER = (
     "disprove. Name a keeper as your suspect if it helps you."
 )
 CLAIM_TICKS = "Claims may be about ticks {first} to {last}."
-# Added after the first live game, where a keeper listed a body under "saw" and
-# the wrecker called that a claim that the victim was alive.
+# A body listed under "saw" reads as a claim that the victim was alive: in pilot
+# seed 7, played before this line, the wrecker accused a keeper of exactly that.
 CLAIM_SAW = (
     'In "saw", list only players still in the game; a body is not someone you saw.'
 )

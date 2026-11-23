@@ -17,8 +17,8 @@ from deadpan.game.state import GameState
 from deadpan.game.views import View, render
 from deadpan.players.base import Player
 
-# A transcript with no format field is the first live game, saved before turns
-# were recorded. 2 adds the turns.
+# A transcript with no format field is pilot seed 7, the first game gpt-5-mini
+# played, saved before turns were recorded. 2 adds the turns.
 FORMAT = 2
 
 
