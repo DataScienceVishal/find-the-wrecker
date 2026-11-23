@@ -38,9 +38,10 @@ def utc_today() -> str:
 class DailyBook:
     """Today's live games and seconds of streaming, against the daily limits.
 
-    The file is read once, when the server starts. After that the counts live
-    in memory and every change is written through, so a write that fails (the
-    share not answering) costs nothing but the next restart's memory of it.
+    The file is read when the server starts and again inside each save, which
+    writes what the file holds plus this replica's counts not yet written. So
+    a second replica sharing the book during a rollout loses neither's count,
+    and a write that fails (the share not answering) goes in with the next.
     """
 
     def __init__(
@@ -60,17 +61,21 @@ class DailyBook:
         # and writes still land in order, each with the latest counts.
         self._writing = threading.Lock()
         self._day, self._games, self._streamed = self._load()
+        self._unsaved_games, self._unsaved_streamed = 0, 0.0
+
+    def _read(self) -> tuple[str, int, float]:
+        book = json.loads(self.path.read_text(encoding="utf-8"))
+        return (
+            str(book["day"]),
+            int(book["live_games"]),
+            float(book["streaming_seconds"]),
+        )
 
     def _load(self) -> tuple[str, int, float]:
         if not self.path.is_file():
             return self.today(), 0, 0.0
         try:
-            book = json.loads(self.path.read_text(encoding="utf-8"))
-            return (
-                str(book["day"]),
-                int(book["live_games"]),
-                float(book["streaming_seconds"]),
-            )
+            return self._read()
         except (OSError, ValueError, KeyError, TypeError) as problem:
             # Read as empty, a damaged book would hand the whole day back.
             log.warning(
@@ -84,18 +89,37 @@ class DailyBook:
         today = self.today()
         if today != self._day:
             self._day, self._games, self._streamed = today, 0, 0.0
+            self._unsaved_games, self._unsaved_streamed = 0, 0.0
 
     def _save(self) -> None:
         with self._writing:
+            try:
+                day, games, streamed = self._read()
+            except (OSError, ValueError, KeyError, TypeError):
+                # Missing or damaged: what this replica knows is all there is.
+                day = None
             with self._lock:
+                if day == self._day:
+                    # Never lower: a replica that writes its counts whole can
+                    # leave the file below what this one has already seen.
+                    self._games = max(self._games, games + self._unsaved_games)
+                    self._streamed = max(
+                        self._streamed, streamed + self._unsaved_streamed
+                    )
+                written = (self._day, self._unsaved_games, self._unsaved_streamed)
                 book = {
                     "day": self._day,
                     "live_games": self._games,
                     "streaming_seconds": self._streamed,
                 }
-            self._write(book)
+            if self._write(book):
+                with self._lock:
+                    # A new day since the counts were taken has emptied them.
+                    if self._day == written[0]:
+                        self._unsaved_games -= written[1]
+                        self._unsaved_streamed -= written[2]
 
-    def _write(self, book: dict) -> None:
+    def _write(self, book: dict) -> bool:
         try:
             write_json(self.path, book)
         except OSError as problem:
@@ -104,6 +128,8 @@ class DailyBook:
                 self.path,
                 problem,
             )
+            return False
+        return True
 
     def games_left(self) -> int:
         with self._lock:
@@ -116,6 +142,7 @@ class DailyBook:
             if self._games >= self.games_per_day:
                 return False
             self._games += 1
+            self._unsaved_games += 1
         self._save()
         return True
 
@@ -123,6 +150,7 @@ class DailyBook:
         with self._lock:
             self._roll_over()
             self._streamed += seconds
+            self._unsaved_streamed += seconds
         self._save()
 
     def streaming_left(self) -> float:

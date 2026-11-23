@@ -33,6 +33,51 @@ def test_the_book_survives_a_restart(tmp_path):
     assert book_at(tmp_path / "today.json", calendar).games_left() == 1
 
 
+def test_two_replicas_on_one_book_lose_nothing_either_counted(tmp_path):
+    # During a rollout the old replica and the new one share the book.
+    calendar = Calendar()
+    old = DailyBook(tmp_path / "today.json", 10, 3.0, today=calendar)
+    new = DailyBook(tmp_path / "today.json", 10, 3.0, today=calendar)
+    old.take_game()
+    old.take_game()
+    new.take_game()
+    old.add_streaming(60)
+    new.add_streaming(30)
+    after = DailyBook(tmp_path / "today.json", 10, 3.0, today=calendar)
+    assert (after.games_left(), after.streaming_left()) == (7, 3 * 3600 - 90)
+
+
+def test_a_count_whose_write_failed_goes_in_with_the_next_one(tmp_path, monkeypatch):
+    calendar = Calendar()
+    book = DailyBook(tmp_path / "today.json", 10, 3.0, today=calendar)
+    written = guards.write_json
+
+    def refuse(path, value):
+        raise OSError("the share is not answering")
+
+    monkeypatch.setattr(guards, "write_json", refuse)
+    book.take_game()
+    monkeypatch.setattr(guards, "write_json", written)
+    book.take_game()
+    after = DailyBook(tmp_path / "today.json", 10, 3.0, today=calendar)
+    assert after.games_left() == 8
+
+
+def test_a_lower_count_on_file_does_not_lower_this_replicas(tmp_path):
+    # A replica that writes its own counts whole, as one without this change
+    # does, can leave the file lower than what this replica has seen.
+    calendar = Calendar()
+    book = DailyBook(tmp_path / "today.json", 10, 3.0, today=calendar)
+    book.take_game()
+    guards.write_json(
+        tmp_path / "today.json",
+        {"day": calendar.day, "live_games": 0, "streaming_seconds": 0.0},
+    )
+    book.take_game()
+    assert book.games_left() == 8
+    assert DailyBook(tmp_path / "today.json", 10, 3.0, today=calendar).games_left() == 8
+
+
 def test_an_unreadable_book_counts_today_as_used_up(tmp_path):
     calendar = Calendar()
     (tmp_path / "today.json").write_text("{", encoding="utf-8")
