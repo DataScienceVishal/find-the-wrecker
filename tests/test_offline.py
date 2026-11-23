@@ -1,11 +1,10 @@
-"""The suite makes no call to Azure. pytest-socket blocks sockets inside a
-test, but the OpenAI SDK catches the error it raises, so a test that built a
-real AzureProvider by mistake would see an ordinary ProviderError, the game
-would treat it as Azure failing, and the test could pass. Collection also runs
-outside pytest-socket's reach, before any fixture. These check the two guards
-in conftest.py that close those gaps."""
+"""The two guards in conftest.py that keep the suite away from Azure: no
+request through httpx's real transport, and no Azure setting at collection."""
 
 import os
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 from helpers import NetworkCallInTest
@@ -26,3 +25,22 @@ def test_a_real_provider_built_by_mistake_fails_the_test(tmp_path):
 
 def test_no_azure_setting_from_the_shell_reaches_collection():
     assert AZURE_AT_IMPORT == []
+
+
+def test_the_collection_guard_holds_when_a_setting_is_exported():
+    # Nothing is exported in CI, so the test above passes there with or without
+    # the guard. A child run with a setting exported fails without it.
+    env = {**os.environ, "AZURE_OPENAI_ENDPOINT": "https://127.0.0.1:9/"}
+    child = subprocess.run(
+        [
+            sys.executable, "-m", "pytest", "-p", "no:cacheprovider",
+            f"{Path(__file__).name}::test_no_azure_setting_from_the_shell_reaches_collection",
+        ],
+        cwd=Path(__file__).parent,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    assert child.returncode == 0, child.stdout[-1500:]

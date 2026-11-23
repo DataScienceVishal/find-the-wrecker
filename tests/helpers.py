@@ -100,6 +100,5 @@ class RecordingPlayer:
 
 
 class NetworkCallInTest(BaseException):
-    """Raised by conftest.py in place of any request through httpx's real
-    transport. A BaseException, because the OpenAI SDK catches Exception,
-    pytest-socket's error included, and retries it into an APIConnectionError."""
+    """Raised in place of any request through httpx's real transport; conftest's
+    no_http_requests says why it is a BaseException."""
