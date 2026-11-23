@@ -115,7 +115,9 @@ def test_a_scripted_batch_saves_games_the_read_commands_accept(
     }
     monkeypatch.setattr("sys.argv", ["evaluate", *commands["evaluate"]])
     evaluate.main()
-    assert "from 3 games" in capsys.readouterr().out
+    printed = capsys.readouterr().out
+    assert "Meetings re-voted: 3 from 3 of the 3 games;" in printed
+    assert "No LLM played these games" in printed
 
 
 def test_a_seed_is_saved_under_its_own_name_or_a_numbered_copy(tmp_path):

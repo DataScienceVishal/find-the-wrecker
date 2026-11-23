@@ -40,7 +40,7 @@ class _Recorded:
         self.inner = inner
         self.turns = turns
 
-    def take_turn(self, view: View) -> dict:
+    def take_turn(self, view: View) -> dict | str:
         reply = self.inner.take_turn(view)
         if view.phase != "act":
             self.turns.append(
