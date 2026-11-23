@@ -48,6 +48,20 @@ def runs(seeds: list[int]) -> str:
     )
 
 
+def saved(folder: Path, seed: int, players: str) -> list[Path]:
+    """Every transcript of `seed` by `players` in `folder`. save_transcript
+    names the first seed-7-agents.json and any later one seed-7-agents-2.json,
+    -3 and so on.
+
+    Only the names are read. A game that stopped part way counts as saved too,
+    because its calls were paid for, and playing the seed again would leave
+    two different games under one seed.
+    """
+    name = re.compile(rf"seed-{seed}-{players}(?:-\d+)?\.json")
+    found = folder.glob(f"seed-{seed}-{players}*.json")
+    return sorted(path for path in found if name.fullmatch(path.name))
+
+
 def read_commands(out: Path, players: str) -> list[str]:
     # One kind of player only. A folder can hold both kinds, such as games
     # kickoff saved with gpt-5-mini beside a scripted batch.
@@ -58,11 +72,22 @@ def read_commands(out: Path, players: str) -> list[str]:
 def play_batch(seeds: list[int], out: Path) -> None:
     config = GameConfig()
     board = load_board(config.map_path)
+    finished, skipped = [], []
     for count, seed in enumerate(seeds, start=1):
-        print(f"Seed {seed}, {count} of {len(seeds)}.")
+        place = f"Seed {seed}, {count} of {len(seeds)}"
+        already = saved(out, seed, "scripted")
+        if already:
+            names = ", ".join(path.name for path in already)
+            print(f"{place}: skipped, the folder holds {names}.")
+            skipped.append(seed)
+            continue
+        print(f"{place}.")
         walkers = {name: ScriptedPlayer(name, seed, board) for name in config.names}
         play_scripted_game(seed, board, walkers, out)
-    print(f"\nFinished: {runs(seeds)}.")
+        finished.append(seed)
+    print(f"\nFinished: {runs(finished) or 'none'}.")
+    if skipped:
+        print(f"Skipped, already saved: {runs(skipped)}.")
     print(f"Read the games in {out} with:")
     for command in read_commands(out, "scripted"):
         print(f"  {command}")
