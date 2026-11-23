@@ -6,13 +6,13 @@ restart after scaling to zero does not hand them back. Days are UTC days.
 
 import json
 import logging
-import os
-import tempfile
 import threading
 from collections import Counter
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
+
+from deadpan.llm.jsonfile import write_json
 
 log = logging.getLogger(__name__)
 
@@ -22,20 +22,6 @@ STREAMS_IN_ALL = 200
 
 def utc_today() -> str:
     return datetime.now(UTC).strftime("%Y-%m-%d")
-
-
-def write_json(path: Path, value: dict) -> None:
-    """Written beside the file and renamed over it, so a crash cannot leave half."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, part = tempfile.mkstemp(
-        prefix=f".{path.name}.", suffix=".part", dir=path.parent
-    )
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as sink:
-            sink.write(json.dumps(value) + "\n")
-        os.replace(part, path)
-    finally:
-        Path(part).unlink(missing_ok=True)
 
 
 class DailyBook:

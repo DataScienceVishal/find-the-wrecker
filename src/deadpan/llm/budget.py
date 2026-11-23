@@ -24,11 +24,11 @@ from __future__ import annotations
 
 import json
 import os
-import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
 from deadpan.llm.env import env_number
+from deadpan.llm.jsonfile import write_json
 
 DEFAULT_LEDGER = Path.home() / ".azure-llm-spend.json"
 DEFAULT_BUDGET_USD = 30.0
@@ -173,18 +173,7 @@ class SpendLedger:
             scope["calls"] += 1
             scope["prompt_tokens"] += prompt_tokens
             scope["completion_tokens"] += completion_tokens
-
-        # Written beside the ledger and renamed over it: a Ctrl-C during a plain
-        # write could truncate the one file every project's cap depends on.
-        target = self.path.resolve()
-        target.parent.mkdir(parents=True, exist_ok=True)
-        fd, part = tempfile.mkstemp(
-            prefix=f".{target.name}.", suffix=".part", dir=target.parent
-        )
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8") as sink:
-                sink.write(json.dumps(book, indent=2) + "\n")
-            os.replace(part, target)
-        finally:
-            Path(part).unlink(missing_ok=True)
+        # Not a plain write: a Ctrl-C part way through one could truncate the
+        # one file every project's cap depends on.
+        write_json(self.path, book, indent=2)
         return self.total()
