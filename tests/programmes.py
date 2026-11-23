@@ -58,11 +58,15 @@ def scripted_game(observer):
 
 
 class Paused:
-    """A scripted game that holds after its first tick until `go_on` is set."""
+    """A scripted game that holds after each of the given ticks, the first one
+    if none is given, until the test sets that tick's event in `go`.
+    `half_time` and `go_on` are the first hold's two events."""
 
-    def __init__(self):
-        self.half_time = threading.Event()
-        self.go_on = threading.Event()
+    def __init__(self, *ticks):
+        self.at = {tick: threading.Event() for tick in ticks or (1,)}
+        self.go = {tick: threading.Event() for tick in ticks or (1,)}
+        first = min(self.at)
+        self.half_time, self.go_on = self.at[first], self.go[first]
 
     def __call__(self, observer):
         paused = self
@@ -73,8 +77,13 @@ class Paused:
 
             def tick(self, state):
                 observer.tick(state)
-                if state.tick == 1:
-                    paused.half_time.set()
-                    paused.go_on.wait(10)
+                if state.tick in paused.at:
+                    paused.at[state.tick].set()
+                    # Raised rather than played on, so that a test which never
+                    # lets the game go on fails here and not at a later count.
+                    if not paused.go[state.tick].wait(10):
+                        raise TimeoutError(
+                            f"nothing let the game go on after tick {state.tick}"
+                        )
 
         return scripted_game(Holding())

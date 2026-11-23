@@ -4,6 +4,7 @@ import logging
 import re
 import tempfile
 import threading
+import time
 from pathlib import Path
 
 import anyio
@@ -16,6 +17,7 @@ from sse_starlette.sse import AppStatus
 
 from deadpan.server.app import (
     CLOSED_FOR_TODAY,
+    RECONNECT_MS,
     ServerParts,
     ServerSettings,
     count_streaming,
@@ -44,19 +46,25 @@ def parts_for(tmp_path, hours=3.0, game=scripted_game):
     )
 
 
-def events_in(body):
+def fields_in(body):
+    """Each event's fields as sent, such as its id, event, data and retry."""
     found = []
     for block in body.replace("\r\n", "\n").split("\n\n"):
         lines = [line for line in block.splitlines() if not line.startswith(":")]
         fields = dict(line.split(": ", 1) for line in lines if ": " in line)
         if "event" in fields:
-            found.append((fields["event"], json.loads(fields["data"])))
+            found.append(fields)
     return found
 
 
-def open_live(client, app, headers=()):
+def events_in(body):
+    return [(fields["event"], json.loads(fields["data"])) for fields in fields_in(body)]
+
+
+def open_live(client, app, headers=(), leave=None):
     """Starts GET /live straight through the app, on the TestClient's event
-    loop, and returns its future and the ASGI messages the app sends.
+    loop, and returns its future and the ASGI messages the app sends. Setting
+    `leave` disconnects the viewer, as the ingress does when it cuts a stream.
 
     TestClient re-encodes every header value as UTF-8, so through it the byte
     0xb2 arrives as "Â²"; uvicorn passes a header's bytes on as they came.
@@ -66,11 +74,15 @@ def open_live(client, app, headers=()):
 
     async def receive():
         nonlocal asked
-        if asked:
+        if not asked:
+            asked = True
+            return {"type": "http.request", "body": b"", "more_body": False}
+        if leave is None:
             # This viewer never leaves, so only the server can end the stream.
             await anyio.sleep_forever()
-        asked = True
-        return {"type": "http.request", "body": b"", "more_body": False}
+        while not leave.is_set():
+            await anyio.sleep(0.01)
+        return {"type": "http.disconnect"}
 
     async def send(message):
         sent.append(message)
@@ -218,6 +230,50 @@ def test_a_last_event_id_from_the_game_resumes_after_that_event(tmp_path):
         third = re.findall(r"^id: (\d+)", whole, re.MULTILINE)[2]
         rest = client.get("/live", headers={"last-event-id": third}).text
     assert events_in(rest) == events_in(whole)[3:]
+
+
+def until(happened, seconds=10):
+    deadline = time.monotonic() + seconds
+    while not happened():
+        if time.monotonic() > deadline:
+            return False
+        time.sleep(0.01)
+    return True
+
+
+def test_a_stream_dropped_mid_game_resumes_over_http(tmp_path):
+    # The game holds after tick 1, where the viewer is cut off, and again after
+    # tick 2, played while nobody watched, where the browser comes back.
+    game = Paused(1, 2)
+    parts = parts_for(tmp_path, game=game)
+    app = create_app(parts)
+    with TestClient(app) as client:
+        cut = threading.Event()
+        watching, sent = open_live(client, app, leave=cut)
+        assert game.at[1].wait(10)
+        assert until(lambda: "event: tick" in body_of(sent))
+        cut.set()
+        watching.result(timeout=10)
+        before = fields_in(body_of(sent))
+        slots = [parts.limits.open("203.0.113.9") for _ in range(3)]
+        for _ in range(3):
+            parts.limits.close("203.0.113.9")
+        viewers = parts.broadcast.viewers
+        game.go[1].set()
+        assert game.at[2].wait(10)
+        last = [(b"last-event-id", before[-1]["id"].encode())]
+        resumed, again = open_live(client, app, last)
+        game.go[2].set()
+        resumed.result(timeout=10)
+    after = fields_in(body_of(again))
+    ids = [int(fields["id"]) for fields in before + after]
+    assert ids == list(range(ids[0], ids[0] + len(ids)))
+    kinds = [fields["event"] for fields in before + after]
+    assert (kinds.count("game"), kinds[-1]) == (1, "end")
+    assert after[0]["event"] == "tick"
+    # The dropped stream gave its slot back, and left the room empty.
+    assert (slots, viewers) == ([None, None, None], 0)
+    assert before[0]["retry"] == after[0]["retry"] == str(RECONNECT_MS)
 
 
 def test_status_reports_the_guards_and_the_address_it_sees(tmp_path):

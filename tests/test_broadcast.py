@@ -7,11 +7,12 @@ import threading
 import time
 
 import pytest
-from helpers import ISLAND
+from helpers import ISLAND, Calendar
 from programmes import LiveStub, Paused, Stub, scripted_game
 from stand_in import FakeAzure, plays_safe
 
 from deadpan.llm.budget import SpendLedger
+from deadpan.server.app import count_streaming
 from deadpan.server.broadcast import (
     CHOICE_FAILED,
     NO_WAIT,
@@ -128,6 +129,28 @@ def test_a_reconnect_resumes_after_the_last_event_it_saw():
     assert resumed == first[2:]
 
 
+def test_an_ingress_cut_mid_live_game_does_not_stop_it(at_once):
+    clock = Clock()
+    game = Paused()
+    stub = LiveStub(game)
+    broadcast = Broadcast(stub, NO_WAIT, stop_after=1, clock=clock)
+
+    async def scenario():
+        seen = await watch(broadcast, until=lambda events: events[-1].type == "tick")
+        # The browser is back a second after the cut.
+        clock.now += 1
+        back = asyncio.create_task(watch(broadcast, last_id=seen[-1].id))
+        await asyncio.sleep(0)
+        game.go_on.set()
+        return await back
+
+    back = run(broadcast, scenario)
+    assert [e.data["text"] for e in back if e.type == "notice"] == []
+    assert back[-1].type == "end"
+    assert back[-1].data["reason"] != "stopped"
+    assert stub.asked == 1
+
+
 @pytest.mark.parametrize("last_id", [1, 10**15])
 def test_an_id_from_another_game_or_server_gets_the_game_from_its_start(last_id):
     game = Paused()
@@ -211,6 +234,21 @@ def test_after_an_interval_nobody_watched_the_next_viewer_gets_a_new_game():
     assert second[0].data["game_id"] != first_game
 
 
+def test_a_reconnect_during_the_interval_gets_the_next_game_not_a_repeat():
+    pacing = Pacing(tick=0, reveal=0, think=0, intermission=0.5)
+    broadcast = Broadcast(Stub(scripted_game, scripted_game), pacing, stop_after=2)
+
+    async def scenario():
+        first = await watch(broadcast, until=lambda e: e[-1].type == "intermission")
+        back = await watch(broadcast, last_id=first[-1].id)
+        return first, back
+
+    first, back = run(broadcast, scenario)
+    assert back[0].type == "game"
+    assert back[0].data["game_id"] != first[0].data["game_id"]
+    assert back[-1].type == "end"
+
+
 class OutlookFails(Stub):
     def outlook(self):
         raise OSError("the share is not answering")
@@ -254,6 +292,30 @@ def test_closing_for_the_day_lets_the_game_finish_then_closes_every_stream():
     assert events[-1].data["text"] == "Live viewing is closed for today."
     assert stub.asked == 1
     assert broadcast.closed
+
+
+def test_a_new_day_reopens_the_real_broadcast(tmp_path):
+    calendar = Calendar()
+    book = DailyBook(
+        tmp_path / "today.json", games_per_day=10, streaming_hours=1.0, today=calendar
+    )
+    game = Paused()
+    broadcast = Broadcast(Stub(game, scripted_game), NO_WAIT, stop_after=2)
+
+    async def scenario():
+        watching = asyncio.create_task(watch(broadcast))
+        await asyncio.to_thread(game.half_time.wait, 10)
+        count_streaming(book, broadcast, 3600)
+        game.go_on.set()
+        first = await watching
+        calendar.day = "2026-11-23"
+        count_streaming(book, broadcast, 15)
+        return first, await watch(broadcast)
+
+    first, second = run(broadcast, scenario)
+    assert [e.type for e in first][-2:] == ["end", "closed"]
+    assert (second[0].type, second[-1].type) == ("game", "end")
+    assert second[0].data["game_id"] != first[0].data["game_id"]
 
 
 def test_a_real_programme_plays_through_the_flow_in_the_game_thread(tmp_path):
@@ -423,6 +485,46 @@ def test_a_live_game_starts_once_its_first_viewer_has_stayed_for_the_wait():
     assert first[0].type == "game"
     assert second == first
     assert stub.asked == 1
+
+
+async def look_in(broadcast):
+    """A visit of a moment, which wakes the game thread to read the clock again."""
+    visit = asyncio.create_task(watch(broadcast))
+    # One turn of the loop runs the visit up to its first wait, subscribed.
+    await asyncio.sleep(0)
+    await leave(visit)
+
+
+def test_a_viewer_who_drops_inside_the_watch_wait_starts_it_again():
+    # Cut off 5 s into the wait and back 1 s later, the browser waits the full
+    # WATCH_BEFORE_LIVE_SECONDS again: a cut costs at most that much.
+    clock = Clock()
+    stub = LiveStub(scripted_game)
+    broadcast = Broadcast(stub, NO_WAIT, stop_after=1, clock=clock)
+
+    async def scenario():
+        arrived = clock.now
+        visit = asyncio.create_task(watch(broadcast))
+        await asyncio.to_thread(stub.looked_ahead.wait, 10)
+        clock.now = arrived + 5
+        await leave(visit)
+        clock.now = returned = arrived + 6
+        back = asyncio.create_task(watch(broadcast))
+        await asyncio.sleep(0)
+        clock.now = arrived + WATCH_BEFORE_LIVE_SECONDS
+        await look_in(broadcast)
+        at_the_first_deadline = stub.asked
+        clock.now = returned + WATCH_BEFORE_LIVE_SECONDS
+        await look_in(broadcast)
+        for _ in range(500):
+            if stub.asked:
+                break
+            await asyncio.sleep(0.01)
+        return at_the_first_deadline, stub.asked, await back
+
+    at_the_first_deadline, after_the_return, played = run(broadcast, scenario)
+    assert (at_the_first_deadline, after_the_return) == (0, 1)
+    assert played[-1].type == "end"
 
 
 @pytest.mark.parametrize(
