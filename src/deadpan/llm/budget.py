@@ -54,8 +54,27 @@ class Spend:
         )
 
 
+COUNTS = ("calls", "prompt_tokens", "completion_tokens")
+
+
 def _zero() -> dict[str, int]:
-    return {"calls": 0, "prompt_tokens": 0, "completion_tokens": 0}
+    return dict.fromkeys(COUNTS, 0)
+
+
+def _is_scope(scope: object) -> bool:
+    # type() rather than isinstance(), which would let True and False count.
+    return isinstance(scope, dict) and all(
+        type(scope.get(count)) is int and scope[count] >= 0 for count in COUNTS
+    )
+
+
+def _is_book(book: object) -> bool:
+    return (
+        isinstance(book, dict)
+        and _is_scope(book.get("total"))
+        and isinstance(book.get("projects"), dict)
+        and all(_is_scope(scope) for scope in book["projects"].values())
+    )
 
 
 class SpendLedger:
@@ -110,9 +129,11 @@ class SpendLedger:
             book = json.loads(text)
         except json.JSONDecodeError:
             book = None
-        if not isinstance(book, dict) or not {"total", "projects"} <= book.keys():
+        if not _is_book(book):
             # Never reset here: read as empty, a truncated ledger would hand every
-            # project its whole cap back.
+            # project its whole cap back. Every count is checked: one missing
+            # from a single project would raise KeyError, which gets past every
+            # caller that fails closed on this ValueError.
             raise ValueError(
                 f"the spend ledger at {self.path} is not one this module wrote "
                 f"({len(text.encode('utf-8')):,} bytes). It holds every project's spend "

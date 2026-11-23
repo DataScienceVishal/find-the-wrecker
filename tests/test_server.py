@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 from helpers import Calendar
 from programmes import Paused, Stub, scripted_game
 from sse_starlette.sse import AppStatus
+from test_games import programme
 
 from deadpan.server.app import (
     CLOSED_FOR_TODAY,
@@ -27,6 +28,7 @@ from deadpan.server.app import (
     serve,
 )
 from deadpan.server.broadcast import NO_WAIT, Broadcast
+from deadpan.server.games import NO_LEDGER
 from deadpan.server.guards import DailyBook, StreamLimits
 
 REPO = Path(__file__).parent.parent
@@ -292,6 +294,18 @@ def test_status_reports_the_guards_and_the_address_it_sees(tmp_path):
         "persistent": True,
         "your_address": "203.0.113.9",
     }
+
+
+def test_status_answers_with_a_ledger_that_parses_but_lacks_its_counts(tmp_path):
+    (tmp_path / "spend.json").write_text(
+        json.dumps({"total": {}, "projects": {}}), encoding="utf-8"
+    )
+    parts = parts_for(tmp_path)
+    parts.blocked = programme(tmp_path).blocked
+    with TestClient(create_app(parts), raise_server_exceptions=False) as client:
+        status = client.get("/status")
+    assert status.status_code == 200
+    assert status.json()["live_blocked"] == NO_LEDGER
 
 
 def test_the_address_is_read_from_every_forwarded_header_line(tmp_path):

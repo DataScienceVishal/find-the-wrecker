@@ -243,6 +243,35 @@ def test_a_damaged_ledger_is_refused_rather_than_reset(tmp_path):
         SpendLedger(path=path).total()
 
 
+@pytest.mark.parametrize(
+    "book",
+    [
+        {"total": {}, "projects": {}},
+        {"total": {"calls": 1}, "projects": []},
+        {
+            "total": {"calls": 1, "prompt_tokens": 9, "completion_tokens": 2},
+            "projects": {"deadpan": {"calls": 1, "completion_tokens": 2}},
+        },
+        {
+            "total": {"calls": 1, "prompt_tokens": "9", "completion_tokens": 2},
+            "projects": {},
+        },
+        {
+            "total": {"calls": 1, "prompt_tokens": -9, "completion_tokens": 2},
+            "projects": {},
+        },
+    ],
+    ids=["no-counts", "projects-a-list", "project-lacks-one", "a-string", "negative"],
+)
+def test_a_ledger_whose_counts_are_damaged_is_refused_like_a_cut_one(tmp_path, book):
+    path = tmp_path / "ledger.json"
+    path.write_text(json.dumps(book), encoding="utf-8")
+    ledger = priced_ledger(path, project="deadpan")
+    for read in (ledger.check, ledger.total, ledger.project_total):
+        with pytest.raises(ValueError, match="not one this module wrote"):
+            read()
+
+
 def test_a_spent_ceiling_stops_the_call_before_it_is_sent(tmp_path):
     ledger = priced_ledger(
         tmp_path / "ledger.json", project="deadpan", project_ceiling_usd=0.001

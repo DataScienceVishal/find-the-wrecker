@@ -239,6 +239,17 @@ def test_an_unreadable_ledger_means_recorded_games_not_a_crash(tmp_path):
     assert (game.mode, game.notice) == ("replay", PAUSED_NOTICE)
 
 
+def test_a_ledger_that_parses_but_lacks_its_counts_means_recorded_games(tmp_path):
+    (tmp_path / "spend.json").write_text(
+        json.dumps({"total": {}, "projects": {}}), encoding="utf-8"
+    )
+    chosen = programme(tmp_path)
+    assert chosen.blocked() == NO_LEDGER
+    assert chosen.next_calls_llm() is False
+    game = chosen.next_game()
+    assert (game.mode, game.notice) == ("replay", PAUSED_NOTICE)
+
+
 def test_the_azure_settings_come_before_the_daily_count(tmp_path):
     book = DailyBook(tmp_path / "today.json", games_per_day=0, streaming_hours=3)
     assert programme(tmp_path, book=book, provider=None).blocked() == NO_AZURE
