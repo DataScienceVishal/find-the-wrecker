@@ -116,7 +116,7 @@ def test_a_transcript_passed_twice_counts_once(command, tmp_path, monkeypatch, c
     if command is review.truth:
         assert "All 2 games together:" in out
     else:
-        assert "Meetings re-voted: 3 from 2 games" in out
+        assert "Meetings re-voted: 3 from 2 of the 2 games;" in out
 
 
 def test_a_copy_saved_with_other_details_is_still_the_same_game(tmp_path):

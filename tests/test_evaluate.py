@@ -1,3 +1,5 @@
+import json
+import re
 import sys
 from pathlib import Path
 
@@ -9,6 +11,7 @@ from deadpan.evaluate import (
     main,
     mcnemar_p,
     meeting_results,
+    p_text,
     random_votes,
     revote,
     vote_views,
@@ -187,7 +190,7 @@ def test_always_skipping_keepers_send_nobody_ashore():
     # and then the two tie, so this row is the floor the detective's sits on.
     record, state = three_left({"Ada": "Bram", "Bram": "Ada", "Cleo": "Bram"})
     [row], [] = meeting_results(record, state)
-    assert (row.llm, row.always_skip) == ("wrecker", "nobody")
+    assert (row.recorded, row.always_skip) == ("wrecker", "nobody")
 
 
 def test_the_table_has_an_always_skip_row():
@@ -207,7 +210,7 @@ def test_the_scripted_rule_casts_the_votes_scripted_keepers_cast():
     for seed in range(1, 21):
         rows += meeting_results(*recorded(seed))[0]
     assert len(rows) == 22
-    assert [r.scripted_rule for r in rows] == [r.llm for r in rows]
+    assert [r.scripted_rule for r in rows] == [r.recorded for r in rows]
 
 
 def test_the_scripted_rule_row_on_the_pilot():
@@ -248,7 +251,7 @@ def test_a_holder_counts_once_however_many_claims_they_disprove():
     )
     [row], [] = meeting_results(record, state)
     assert row.refuters == ["Ada"]
-    assert (row.llm_refuter_votes, row.detective_refuter_votes) == (1, 1)
+    assert (row.recorded_refuter_votes, row.detective_refuter_votes) == (1, 1)
     assert "LLM 1 of 1, detective 1 of 1." in evaluate_text([row], 1)
 
 
@@ -318,4 +321,139 @@ def test_evaluate_says_which_meeting_it_left_out_and_why(tmp_path, monkeypatch, 
         f"Left out of the re-vote: seed {state.seed} meeting {number}, "
         f"which has no vote view for {keeper}." in out
     )
-    assert f"Meetings re-voted: {len(state.meetings) - 1} from 1 games" in out
+    assert f"Meetings re-voted: {len(state.meetings) - 1} from " in out
+    assert " of the 1 games;" in out
+
+
+def saved(folder, seed):
+    record, state = recorded(seed)
+    return save_transcript(
+        state, folder, "scripted", {"finished": True}, record["turns"]
+    )
+
+
+def pilot_copy(tmp_path, seed, change, name=None):
+    """A pilot transcript with `change` made to its JSON, saved in tmp_path."""
+    record = json.loads((PILOT / f"seed-{seed}-agents.json").read_text("utf-8"))
+    change(record)
+    path = tmp_path / (name or f"seed-{seed}-agents.json")
+    path.write_text(json.dumps(record), encoding="utf-8")
+    return path
+
+
+def evaluated(monkeypatch, capsys, *paths):
+    monkeypatch.setattr(sys, "argv", ["evaluate", *map(str, paths)])
+    main()
+    return capsys.readouterr().out
+
+
+def refused(monkeypatch, capsys, *paths):
+    monkeypatch.setattr(sys, "argv", ["evaluate", *map(str, paths)])
+    with pytest.raises(SystemExit) as stopped:
+        main()
+    assert capsys.readouterr().out == ""
+    return str(stopped.value)
+
+
+def test_llm_and_scripted_games_cannot_share_a_table(tmp_path, monkeypatch, capsys):
+    scripted = saved(tmp_path, 1)
+    pilot = [PILOT / "seed-1-agents.json", PILOT / "seed-2-agents.json"]
+    assert refused(monkeypatch, capsys, *pilot, scripted) == (
+        "These transcripts mix kinds of player, and one table holds one kind: "
+        f"{scripted.name} by scripted players; the rest by gpt-5-mini."
+    )
+
+
+def test_a_run_of_scripted_games_is_labelled_for_its_players(
+    tmp_path, monkeypatch, capsys
+):
+    out = evaluated(monkeypatch, capsys, *(saved(tmp_path, s) for s in (1, 2, 3)))
+    notes, table = out.split("\n\n", 1)
+    assert notes.startswith("No LLM played these games: every seat was a scripted")
+    assert "LLM" not in table
+    assert "Scripted keepers with no disproof who voted for the wrecker: " in out
+    [played] = [
+        line.split()[1:]
+        for line in out.splitlines()
+        if re.match(r"  scripted +\d", line)
+    ]
+    [rule] = [
+        line.split()[2:]
+        for line in out.splitlines()
+        if line.startswith("  scripted rule")
+    ]
+    assert played == rule
+
+
+def test_a_seed_saved_twice_for_the_same_players_is_refused(
+    tmp_path, monkeypatch, capsys
+):
+    # A second game of seed 1 by gpt-5-mini, as main.py would save it beside
+    # the first. Any difference in the state makes it another game.
+    def played_again(record):
+        record["state"]["meetings"][0]["votes"][0]["reason"] = "Another reason."
+
+    again = pilot_copy(tmp_path, 1, played_again, "seed-1-agents-2.json")
+    assert refused(monkeypatch, capsys, PILOT / "seed-1-agents.json", again) == (
+        "Seed 1 is saved more than once for the same players: "
+        "seed-1-agents.json, seed-1-agents-2.json. Pass one of them."
+    )
+
+
+def cut_off(record):
+    """The game as if it had stopped before its last meeting's vote."""
+    state = record["state"]
+    last = state["meetings"].pop()
+    state["pending"] = dict(last, votes=[], ejected=None, ejected_role=None)
+    if last["ejected"] is not None:
+        del state["out"][last["ejected"]]
+    state["winner"], state["reason"] = None, ""
+    record["finished"] = False
+    record["turns"] = [
+        t
+        for t in record["turns"]
+        if (t["meeting"], t["phase"]) != (last["number"], "vote")
+    ]
+
+
+@pytest.mark.parametrize(
+    ("seed", "meeting", "header"),
+    [
+        (1, 1, "Meetings re-voted: 1 from 1 of the 2 games;"),
+        (2, 2, "Meetings re-voted: 2 from 2 of the 2 games;"),
+    ],
+)
+def test_an_unfinished_game_counts_the_meetings_that_ended(
+    seed, meeting, header, tmp_path, monkeypatch, capsys
+):
+    stopped = pilot_copy(tmp_path, seed, cut_off)
+    out = evaluated(monkeypatch, capsys, stopped, PILOT / "seed-3-agents.json")
+    assert (
+        "Unfinished, so counted only up to the last meeting that ended: "
+        f"seed-{seed}-agents.json (meeting {meeting} cut off part way)."
+    ) in out
+    assert header in out
+
+
+def test_games_recorded_at_two_commits_get_a_note(monkeypatch, capsys):
+    pilot = [PILOT / f"seed-{seed}-agents.json" for seed in (1, 2, 7)]
+    out = evaluated(monkeypatch, capsys, *pilot)
+    assert (
+        "Recorded at 2 commits: seed-7-agents.json at 5de384c; the rest at fcfc8e8.\n"
+        in out
+    )
+
+
+def test_the_header_counts_the_games_with_no_meeting(tmp_path, monkeypatch, capsys):
+    # Seed 16's scripted keepers finish their jobs before any meeting.
+    _, state = recorded(1)
+    out = evaluated(monkeypatch, capsys, saved(tmp_path, 1), saved(tmp_path, 16))
+    assert f"Meetings re-voted: {len(state.meetings)} from 1 of the 2 games;" in out
+
+
+@pytest.mark.parametrize(
+    ("p", "text"),
+    [(1.0, "p = 1.000"), (0.25, "p = 0.250"), (mcnemar_p(24, 1), "p < 0.001")],
+)
+def test_a_p_value_below_what_three_places_show_is_given_as_a_bound(p, text):
+    assert p_text(p) == text

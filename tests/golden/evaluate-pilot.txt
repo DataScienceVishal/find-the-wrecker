@@ -1,6 +1,7 @@
 Skipped, saved before turns were kept: seed-7-agents.json.
+Recorded at 2 commits: seed-7-agents.json at 5de384c; the rest at fcfc8e8.
 
-Meetings re-voted: 12 from 10 games; 5 knowable, 7 not.
+Meetings re-voted: 12 from 10 of the 10 games; 5 knowable, 7 not.
 
 Wrecker sent ashore (all / knowable / not knowable), then a keeper sent ashore:
   LLM             7 of 12 /   2 of 5 /   5 of 7   keeper: 3 of 12

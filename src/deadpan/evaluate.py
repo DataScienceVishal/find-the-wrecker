@@ -4,7 +4,7 @@ For every meeting in a transcript that kept its turns, each keeper's recorded
 vote view is handed to a rule-based detective, to the vote rule of the scripted
 keepers in players/scripted.py, and to random voters, while the wrecker's own
 recorded vote stays as it was. No LLM is asked anything: every kind of keeper
-is compared on exactly the evidence the LLM keepers had. The random row is
+is compared on exactly the evidence the recorded keepers had. The random row is
 exact, not sampled: every combination of random keeper votes is tallied. A
 keeper picks one of the others still in, or skip, so with six players a meeting
 has at most 7,776 combinations, 6 choices for 5 keepers.
@@ -32,17 +32,21 @@ class MeetingResult(BaseModel):
     seed: int
     meeting: int
     knowable: bool
-    llm: str
+    recorded: str
     detective: str
     scripted_rule: str
     random_wrecker: float
     random_keeper: float
     always_skip: str
     refuters: list[str] = Field(default_factory=list)
-    llm_refuter_votes: int = 0
+    recorded_refuter_votes: int = 0
     detective_refuter_votes: int = 0
     keeper_votes: int = 0
-    llm_for_wrecker: int = 0
+    recorded_for_wrecker: int = 0
+
+
+# What the first row calls the players a transcript's `players` field names.
+VOTERS = {"agents": "LLM", "scripted": "scripted"}
 
 
 def vote_views(record: dict) -> dict[int, dict[str, View]]:
@@ -106,7 +110,7 @@ def meeting_results(
     """Every meeting re-voted, and a note for each meeting left out.
 
     A meeting is left out when a keeper who voted in it has no recorded vote
-    view. Keeping that keeper's LLM vote would put LLM votes inside the
+    view. Keeping that keeper's recorded vote would put it inside the
     detective and random rows.
     """
     views_by_meeting = vote_views(record)
@@ -145,7 +149,7 @@ def meeting_results(
                 seed=state.seed,
                 meeting=meeting.number,
                 knowable=bool(refuters),
-                llm=_who(state, meeting.ejected),
+                recorded=_who(state, meeting.ejected),
                 detective=_who(
                     state,
                     revote(
@@ -168,14 +172,14 @@ def meeting_results(
                 random_keeper=random_keeper,
                 always_skip=_who(state, skipped),
                 refuters=refuters,
-                llm_refuter_votes=sum(
+                recorded_refuter_votes=sum(
                     recorded.get(k) == state.wrecker for k in refuters
                 ),
                 detective_refuter_votes=sum(
                     detective.get(k) == state.wrecker for k in refuters
                 ),
                 keeper_votes=len(keepers),
-                llm_for_wrecker=sum(recorded[k] == state.wrecker for k in keepers),
+                recorded_for_wrecker=sum(recorded[k] == state.wrecker for k in keepers),
             )
         )
     return results, left_out
@@ -190,6 +194,11 @@ def mcnemar_p(b: int, c: int) -> float:
     return min(1.0, 2 * tail)
 
 
+def p_text(p: float) -> str:
+    # An exact p can be far smaller than three decimal places can show.
+    return "p < 0.001" if p < 0.001 else f"p = {p:.3f}"
+
+
 def _rate(results: list[MeetingResult], side: str, outcome: str) -> str:
     if side == "random":
         field = "random_wrecker" if outcome == "wrecker" else "random_keeper"
@@ -200,23 +209,26 @@ def _rate(results: list[MeetingResult], side: str, outcome: str) -> str:
 
 
 def _without_a_disproof(results: list[MeetingResult]) -> tuple[int, int]:
-    """LLM votes for the wrecker, and seats, among keepers holding no disproof."""
+    """Recorded votes for the wrecker, and seats, among keepers holding no disproof."""
     seats = sum(r.keeper_votes - len(r.refuters) for r in results)
-    votes = sum(r.llm_for_wrecker - r.llm_refuter_votes for r in results)
+    votes = sum(r.recorded_for_wrecker - r.recorded_refuter_votes for r in results)
     return votes, seats
 
 
-def evaluate_text(results: list[MeetingResult], games: int) -> str:
+def evaluate_text(results: list[MeetingResult], games: int, voters: str = "LLM") -> str:
+    """The comparison, with `voters` naming the players whose votes were recorded."""
     knowable = [r for r in results if r.knowable]
     unknowable = [r for r in results if not r.knowable]
     counts = f"{len(knowable)} knowable, {len(unknowable)} not"
+    # main refuses a seed saved twice for the same players, so a seed is a game.
+    met = len({r.seed for r in results})
     lines = [
-        f"Meetings re-voted: {len(results)} from {games} games; {counts}.",
+        f"Meetings re-voted: {len(results)} from {met} of the {games} games; {counts}.",
         "",
         "Wrecker sent ashore (all / knowable / not knowable), then a keeper sent ashore:",
     ]
     for side, label in (
-        ("llm", "LLM"),
+        ("recorded", voters),
         ("detective", "detective"),
         ("scripted_rule", "scripted rule"),
         ("random", "random"),
@@ -231,35 +243,89 @@ def evaluate_text(results: list[MeetingResult], games: int) -> str:
         "  (random: expected counts, exact over every combination of random votes)"
     )
     holding = sum(len(r.refuters) for r in results)
-    llm_holding = sum(r.llm_refuter_votes for r in results)
+    recorded_holding = sum(r.recorded_refuter_votes for r in results)
     lines.append("")
     lines.append(
         "Keepers holding a disproof who voted for the wrecker: "
-        f"LLM {llm_holding} of {holding}, "
+        f"{voters} {recorded_holding} of {holding}, "
         f"detective {sum(r.detective_refuter_votes for r in results)} of {holding}."
     )
     # The rate without a disproof is what the rate with one has to beat
-    # before the LLM can be said to have used it. Split by meeting, because in
+    # before the voters can be said to have used it. Split by meeting, because in
     # a meeting nobody could decide by evidence the keepers may still find the
     # wrecker some other way, and pooling the two kinds hides that.
     in_votes, in_seats = _without_a_disproof(knowable)
     out_votes, out_seats = _without_a_disproof(unknowable)
     lines.append(
-        "LLM keepers with no disproof who voted for the wrecker: "
-        f"{in_votes + out_votes} of {in_seats + out_seats}; "
+        f"{voters[0].upper()}{voters[1:]} keepers with no disproof who voted for "
+        f"the wrecker: {in_votes + out_votes} of {in_seats + out_seats}; "
         f"{in_votes} of {in_seats} in knowable meetings, "
         f"{out_votes} of {out_seats} in the rest."
     )
-    only_llm = sum(r.llm == "wrecker" and r.detective != "wrecker" for r in knowable)
+    only_recorded = sum(
+        r.recorded == "wrecker" and r.detective != "wrecker" for r in knowable
+    )
     only_detective = sum(
-        r.detective == "wrecker" and r.llm != "wrecker" for r in knowable
+        r.detective == "wrecker" and r.recorded != "wrecker" for r in knowable
     )
     lines.append(
         "Knowable meetings where only one table sent the wrecker ashore: "
-        f"only LLM {only_llm}, only detective {only_detective}, "
-        f"McNemar p = {mcnemar_p(only_llm, only_detective):.3f}."
+        f"only {voters} {only_recorded}, only detective {only_detective}, "
+        f"McNemar {p_text(mcnemar_p(only_recorded, only_detective))}."
     )
     return "\n".join(lines)
+
+
+def kind_of_player(record: dict) -> str:
+    """Who played a recorded game: scripted players, or the LLM that did."""
+    if record.get("players") == "scripted":
+        return "scripted players"
+    return record.get("model") or record.get("players", "unknown players")
+
+
+def _names(paths: list[Path]) -> str:
+    return ", ".join(path.name for path in paths)
+
+
+def _the_rest(groups: dict[str, list[Path]], joint: str) -> str:
+    # The largest group is "the rest", so a batch with one odd file names
+    # that file and not the other 59.
+    largest = max(groups, key=lambda key: len(groups[key]))
+    named = [
+        f"{_names(paths)} {joint} {key}"
+        for key, paths in groups.items()
+        if key != largest
+    ]
+    return "; ".join([*named, f"the rest {joint} {largest}"])
+
+
+def refusals(loaded: list[tuple[Path, dict, GameState]]) -> list[str]:
+    """Why these games cannot share one table, if they cannot.
+
+    The first row is the recorded voters, so it holds one kind of player: a
+    run with LLM and scripted games together would put scripted votes in the
+    LLM row. A seed saved twice for the same players, as main.py saves a
+    second game of a seed beside the first, would count that seed twice.
+    """
+    problems = []
+    kinds: dict[str, list[Path]] = {}
+    seeds: dict[tuple[str, int], list[Path]] = {}
+    for path, record, state in loaded:
+        kind = kind_of_player(record)
+        kinds.setdefault(kind, []).append(path)
+        seeds.setdefault((kind, state.seed), []).append(path)
+    if len(kinds) > 1:
+        problems.append(
+            "These transcripts mix kinds of player, and one table holds one "
+            f"kind: {_the_rest(kinds, 'by')}."
+        )
+    for (_, seed), paths in seeds.items():
+        if len(paths) > 1:
+            problems.append(
+                f"Seed {seed} is saved more than once for the same players: "
+                f"{_names(paths)}. Pass one of them."
+            )
+    return problems
 
 
 def main():
@@ -272,7 +338,17 @@ def main():
         loaded, notes = load_games(args.transcripts)
     except TranscriptError as error:
         raise SystemExit(str(error)) from None
-    results, games, skipped, left_out = [], 0, [], []
+    problems = refusals(loaded)
+    if problems:
+        raise SystemExit("\n".join(problems))
+    players = loaded[0][1].get("players", "unknown")
+    voters = VOTERS.get(players, players)
+    if voters == "scripted":
+        notes.append(
+            "No LLM played these games: every seat was a scripted player, so the "
+            "first row holds the scripted keepers' own votes."
+        )
+    results, games, skipped, unfinished, left_out = [], 0, [], [], []
     for path, record, state in loaded:
         # load_games refused any format 2 file with meetings and no turns, so
         # a game with meetings and no turns here was saved before format 2.
@@ -280,12 +356,27 @@ def main():
             skipped.append(path.name)
             continue
         games += 1
+        if state.winner is None:
+            cut = state.pending
+            unfinished.append(
+                path.name + (f" (meeting {cut.number} cut off part way)" if cut else "")
+            )
         revoted, missing = meeting_results(record, state)
         results.extend(revoted)
         left_out.extend(missing)
     if skipped:
         notes.append(f"Skipped, saved before turns were kept: {', '.join(skipped)}.")
+    if unfinished:
+        notes.append(
+            "Unfinished, so counted only up to the last meeting that ended: "
+            f"{', '.join(unfinished)}."
+        )
+    commits: dict[str, list[Path]] = {}
+    for path, record, _ in loaded:
+        commits.setdefault(record.get("commit", "unknown"), []).append(path)
+    if len(commits) > 1:
+        notes.append(f"Recorded at {len(commits)} commits: {_the_rest(commits, 'at')}.")
     notes += [f"Left out of the re-vote: {note}." for note in left_out]
     if notes:
         print("\n".join(notes) + "\n")
-    print(evaluate_text(results, games))
+    print(evaluate_text(results, games, voters))
