@@ -17,6 +17,8 @@ import tempfile
 import time
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from datetime import time as dt_time
 from pathlib import Path
 from typing import Literal
 
@@ -51,10 +53,15 @@ STREAMING_SAMPLE_SECONDS = 15
 LONGEST_SAMPLE_SECONDS = 60
 # How soon a browser reconnects after the ingress cuts a stream.
 RECONNECT_MS = 1000
-# Sent with `closed`, so that a page which never closes its EventSource asks
-# again once an hour, not every second until midnight UTC, each time a request
-# the app is billed for.
-CLOSED_RECONNECT_MS = 3_600_000
+# Sent with a refusal because the island, or the address's own streams, are
+# full, either of which frees up within minutes. A page that never closes its
+# EventSource then asks again that often, not every second, each time a
+# request the app is billed for.
+BUSY_RECONNECT_MS = 5 * 60_000
+# A refusal that lasts the rest of the UTC day asks the browser back this long
+# after midnight: the broadcast reopens at the first streaming sample of the
+# new day, up to STREAMING_SAMPLE_SECONDS after it, later when samples run late.
+RESET_MARGIN_MS = 60_000
 # Once the server starts to stop, how long a stream is given to end before
 # sse-starlette cancels it, which leaves its response unfinished.
 STOPPING_GRACE_SECONDS = 5
@@ -277,12 +284,16 @@ def _last_id(request: Request) -> int | None:
     return int(raw) if re.fullmatch(r"[0-9]{1,20}", raw) else None
 
 
-def _closed(text: str) -> dict:
-    return {
-        "event": "closed",
-        "data": json.dumps({"text": text}),
-        "retry": CLOSED_RECONNECT_MS,
-    }
+def until_reset_ms(now: datetime | None = None) -> int:
+    """Milliseconds until RESET_MARGIN_MS past the next midnight UTC, when
+    the day's limits start again."""
+    now = now or datetime.now(UTC)
+    midnight = datetime.combine(now.date() + timedelta(days=1), dt_time(), UTC)
+    return int((midnight - now) / timedelta(milliseconds=1)) + RESET_MARGIN_MS
+
+
+def _closed(text: str, retry_ms: int) -> dict:
+    return {"event": "closed", "data": json.dumps({"text": text}), "retry": retry_ms}
 
 
 async def _only(event: dict) -> AsyncIterator[dict]:
@@ -298,16 +309,16 @@ async def _stream(
     # it and the try that returns it.
     refusal = parts.limits.open(address)
     if refusal is not None:
-        yield _closed(refusal)
+        yield _closed(refusal, BUSY_RECONNECT_MS)
         return
     retry = {"retry": RECONNECT_MS}
     try:
         async with contextlib.aclosing(parts.broadcast.subscribe(last_id)) as events:
             async for event in events:
                 if event.type == "closed":
-                    # As in _closed(): a page that never closes its stream asks
-                    # again in an hour, not every second until midnight.
-                    retry = {"retry": CLOSED_RECONNECT_MS}
+                    # The day has closed: a page that never closes its stream
+                    # asks again after midnight, not every second until then.
+                    retry = {"retry": until_reset_ms()}
                 yield {
                     "id": str(event.id),
                     "event": event.type,
@@ -376,7 +387,9 @@ def create_app(parts: ServerParts | None = None) -> FastAPI:
     @app.get("/live")
     async def live(request: Request) -> EventSourceResponse:
         if parts.book.streaming_left() <= 0 or parts.broadcast.closed:
-            return EventSourceResponse(_only(_closed(CLOSED_FOR_TODAY)))
+            return EventSourceResponse(
+                _only(_closed(CLOSED_FOR_TODAY, until_reset_ms()))
+            )
         stream = _stream(parts, _address(request), _last_id(request))
         return EventSourceResponse(
             stream,

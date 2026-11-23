@@ -5,6 +5,7 @@ import re
 import tempfile
 import threading
 import time
+from datetime import UTC, datetime
 from pathlib import Path
 
 import anyio
@@ -17,6 +18,7 @@ from sse_starlette.sse import AppStatus
 from test_games import programme
 
 from deadpan.server.app import (
+    BUSY_RECONNECT_MS,
     CLOSED_FOR_TODAY,
     RECONNECT_MS,
     ServerParts,
@@ -26,6 +28,7 @@ from deadpan.server.app import (
     keep_counting,
     prepare_data_dir,
     serve,
+    until_reset_ms,
 )
 from deadpan.server.broadcast import NO_WAIT, Broadcast
 from deadpan.server.games import NO_LEDGER, NO_LEDGER_FILE
@@ -185,31 +188,59 @@ def test_after_the_days_hours_no_stream_opens(tmp_path):
     assert events_in(body) == [("closed", {"text": CLOSED_FOR_TODAY})]
 
 
-def test_closed_asks_the_browser_to_wait_an_hour_before_it_reconnects(tmp_path):
+def test_closed_asks_the_browser_back_just_after_midnight_utc(tmp_path):
     parts = parts_for(tmp_path, hours=1.0)
     parts.book.add_streaming(3600)
     with TestClient(create_app(parts)) as client:
-        lines = client.get("/live").text.splitlines()
-    assert "event: closed" in lines
-    assert "retry: 3600000" in lines
+        latest = until_reset_ms()
+        [closed] = fields_in(client.get("/live").text)
+        earliest = until_reset_ms()
+    assert closed["event"] == "closed"
+    assert earliest <= int(closed["retry"]) <= latest
 
 
-def test_a_closed_sent_part_way_through_a_stream_also_asks_for_an_hour(tmp_path):
+def test_a_closed_sent_part_way_through_a_stream_also_waits_for_the_reset(tmp_path):
     game = Paused()
     parts = parts_for(tmp_path, game=game)
     # No stop_after here: that would end the streams before the day closes.
     parts = ServerParts(**{**vars(parts), "broadcast": Broadcast(Stub(game), NO_WAIT)})
     app = create_app(parts)
     with TestClient(app) as client:
+        latest = until_reset_ms()
         watching, sent = open_live(client, app)
         assert game.half_time.wait(10)
         parts.broadcast.close_for_today(CLOSED_FOR_TODAY)
         game.go_on.set()
         watching.result(timeout=10)
-    blocks = body_of(sent).replace("\r\n", "\n").split("\n\n")
-    closed = [block for block in blocks if "event: closed" in block]
+        earliest = until_reset_ms()
+    closed = [
+        fields for fields in fields_in(body_of(sent)) if fields["event"] == "closed"
+    ]
     assert closed, "no closed event reached the stream"
-    assert "retry: 3600000" in closed[0].splitlines()
+    assert earliest <= int(closed[0]["retry"]) <= latest
+
+
+@pytest.mark.parametrize(
+    ("limits", "text"),
+    [(StreamLimits(in_all=1), "island is full"), (StreamLimits(), "3 streams")],
+    ids=["island-full", "address-full"],
+)
+def test_a_refused_stream_asks_the_browser_back_in_minutes(tmp_path, limits, text):
+    parts = parts_for(tmp_path)
+    parts.limits = limits
+    for _ in range(3):
+        limits.open("testclient")
+    with TestClient(create_app(parts)) as client:
+        [refused] = fields_in(client.get("/live").text)
+    assert text in json.loads(refused["data"])["text"]
+    assert int(refused["retry"]) == BUSY_RECONNECT_MS
+    assert 60_000 <= BUSY_RECONNECT_MS <= 10 * 60_000
+
+
+def test_the_reset_is_a_minute_past_midnight_utc():
+    late = datetime(2026, 11, 23, 23, 59, 30, tzinfo=UTC)
+    assert until_reset_ms(late) == 90_000
+    assert until_reset_ms(datetime(2026, 11, 23, tzinfo=UTC)) == 86_460_000
 
 
 @pytest.mark.parametrize(
