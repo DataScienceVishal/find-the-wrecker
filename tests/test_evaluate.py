@@ -15,6 +15,7 @@ from deadpan.evaluate import (
     random_votes,
     revote,
     vote_views,
+    votes_by_name,
 )
 from deadpan.game.rules import tally
 from deadpan.game.state import Claim, GameConfig, Meeting, Sighting, Statement, Vote
@@ -233,6 +234,37 @@ def test_the_llm_keepers_vote_for_the_wrecker_without_a_disproof_too():
         "LLM keepers with no disproof who voted for the wrecker: 21 of 35; "
         "2 of 9 in knowable meetings, 19 of 26 in the rest."
     ) in text
+
+
+def test_votes_for_each_name_are_counted_out_of_the_seats_that_could_cast_them():
+    # Ada could vote for Bram or Cleo, and Cleo for Ada or Bram. Bram is the
+    # wrecker, and his own vote is not a keeper's.
+    record, state = three_left({"Ada": "Bram", "Bram": "Ada", "Cleo": "Ada"})
+    votes, seats = votes_by_name(meeting_results(record, state)[0])
+    assert dict(seats) == {("Bram", True): 2, ("Cleo", False): 1, ("Ada", False): 1}
+    assert {key: n for key, n in votes.items() if n} == {
+        ("Bram", True): 1,
+        ("Ada", False): 1,
+    }
+
+
+def test_the_pilot_keepers_voted_for_an_innocent_bram_far_more_than_anyone():
+    results, games = pilot_results()
+    lines = evaluate_text(results, games).splitlines()
+    heading = lines.index(
+        "LLM keepers' votes for each player, out of the seats that could cast one:"
+    )
+    rows = {}
+    for line in lines[heading + 1 :]:
+        name, *counts = line.split()
+        rows[name] = " ".join(counts)
+    assert rows["Bram"] == "innocent 7 of 17 the wrecker 14 of 15"
+    assert rows["Finn"] == "innocent 0 of 27 never the wrecker"
+    others = [
+        re.match(r"innocent (\d+) of (\d+)", rows[name]).groups()
+        for name in ("Ada", "Cleo", "Dev", "Esme", "Finn")
+    ]
+    assert [sum(map(int, column)) for column in zip(*others)] == [5, 105]
 
 
 def test_a_holder_counts_once_however_many_claims_they_disprove():

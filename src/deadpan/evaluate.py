@@ -42,6 +42,9 @@ class MeetingResult(BaseModel):
     detective_refuter_votes: int = 0
     keeper_votes: int = 0
     recorded_for_wrecker: int = 0
+    wrecker: str = ""
+    # Every recorded vote in the meeting, the wrecker's included.
+    recorded_votes: dict[str, str] = Field(default_factory=dict)
 
 
 # What the first row calls the players a transcript's `players` field names.
@@ -154,6 +157,8 @@ def meeting_results(
                 ),
                 keeper_votes=len(keepers),
                 recorded_for_wrecker=sum(recorded[k] == state.wrecker for k in keepers),
+                wrecker=state.wrecker,
+                recorded_votes=recorded,
             )
         )
     return results, left_out
@@ -189,11 +194,43 @@ def _without_a_disproof(results: list[MeetingResult]) -> tuple[int, int]:
     return votes, seats
 
 
+def votes_by_name(results: list[MeetingResult]) -> tuple[Counter, Counter]:
+    """Recorded keeper votes for each player, and the keeper seats that could
+    have cast one, keyed by the player's name and whether it was the wrecker.
+    Everyone still in votes, so the voters are the players a keeper could pick.
+    """
+    votes, seats = Counter(), Counter()
+    for r in results:
+        for keeper, choice in r.recorded_votes.items():
+            if keeper == r.wrecker:
+                continue
+            for name in r.recorded_votes:
+                if name != keeper:
+                    seats[name, name == r.wrecker] += 1
+                    votes[name, name == r.wrecker] += choice == name
+    return votes, seats
+
+
+def _by_name_lines(results: list[MeetingResult]) -> list[str]:
+    votes, seats = votes_by_name(results)
+    lines = []
+    for name in sorted({name for name, _ in seats}):
+        shares = [
+            f"{label} {votes[name, wrecker]} of {seats[name, wrecker]}"
+            if seats[name, wrecker]
+            else f"never {label}"
+            for wrecker, label in ((False, "innocent"), (True, "the wrecker"))
+        ]
+        lines.append(f"  {name:<6}{shares[0]:<20}{shares[1]}")
+    return lines
+
+
 def evaluate_text(results: list[MeetingResult], games: int, voters: str = "LLM") -> str:
     """The comparison, with `voters` naming the players whose votes were recorded."""
     knowable = [r for r in results if r.knowable]
     unknowable = [r for r in results if not r.knowable]
     counts = f"{len(knowable)} knowable, {len(unknowable)} not"
+    heading = voters[0].upper() + voters[1:]
     # main refuses a seed saved twice for the same players, so a seed is a game.
     met = len({r.seed for r in results})
     lines = [
@@ -231,8 +268,8 @@ def evaluate_text(results: list[MeetingResult], games: int, voters: str = "LLM")
     in_votes, in_seats = _without_a_disproof(knowable)
     out_votes, out_seats = _without_a_disproof(unknowable)
     lines.append(
-        f"{voters[0].upper()}{voters[1:]} keepers with no disproof who voted for "
-        f"the wrecker: {in_votes + out_votes} of {in_seats + out_seats}; "
+        f"{heading} keepers with no disproof who voted for the wrecker: "
+        f"{in_votes + out_votes} of {in_seats + out_seats}; "
         f"{in_votes} of {in_seats} in knowable meetings, "
         f"{out_votes} of {out_seats} in the rest."
     )
@@ -247,6 +284,15 @@ def evaluate_text(results: list[MeetingResult], games: int, voters: str = "LLM")
         f"only {voters} {only_recorded}, only detective {only_detective}, "
         f"McNemar {p_text(mcnemar_p(only_recorded, only_detective))}."
     )
+    # By name, because pilot keepers voted for an innocent Bram far more often
+    # than for any other innocent player, and only games with other deals can
+    # show whether that follows the name or the route he was dealt.
+    lines.append("")
+    lines.append(
+        f"{heading} keepers' votes for each player, out of the seats that could "
+        "cast one:"
+    )
+    lines += _by_name_lines(results)
     return "\n".join(lines)
 
 
