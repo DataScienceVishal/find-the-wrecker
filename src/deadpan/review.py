@@ -15,7 +15,7 @@ from pathlib import Path
 
 from deadpan.game.board import Board, load_board
 from deadpan.game.rules import tally
-from deadpan.game.state import GameState
+from deadpan.game.state import GameState, Meeting
 from deadpan.game.table import render_game
 from deadpan.game.transcript import FORMAT
 from deadpan.game.truth import (
@@ -89,6 +89,9 @@ def _problems(
                         f"{statement.seat} claims tick {claim.tick} in meeting "
                         f"{meeting.number}, with no sighting of {statement.seat} then"
                     )
+    by_number = {meeting.number: meeting for meeting in state.meetings}
+    if state.pending is not None:
+        by_number[state.pending.number] = state.pending
     for number, (meeting, seat, phase, view) in enumerate(turns, start=1):
         held = view.meeting_now.number if view.meeting_now else None
         if view.seat != seat:
@@ -100,7 +103,61 @@ def _problems(
                 f"turn {number} is filed as meeting {meeting}'s {phase} but holds "
                 f"meeting {held}'s {view.phase} view"
             )
+        elif meeting not in by_number:
+            problems.append(
+                f"turn {number} is filed under meeting {meeting}, which the game "
+                "does not hold"
+            )
+        else:
+            differs = _differs(state, by_number[meeting], view)
+            if differs:
+                problems.append(
+                    f"turn {number}'s view differs from the game in its "
+                    f"{' and '.join(differs)}"
+                )
     return problems
+
+
+def _differs(state: GameState, meeting: Meeting, view: View) -> list[str]:
+    """The parts of a recorded view that the game it was recorded in does not
+    bear out. `evaluate` re-votes on these views, so an edited one would move
+    every re-voted figure with nothing to show for it."""
+    differs = []
+    mine = [
+        s for s in state.sightings if s.seat == view.seat and s.tick <= meeting.tick
+    ]
+    if view.seen != mine:
+        differs.append("sightings")
+    if view.known_out != _known_out_at(state, meeting):
+        differs.append("list of players out")
+    said = view.meeting_now.statements
+    if view.phase == "vote":
+        told = said == meeting.statements
+    else:
+        after = meeting.statements[len(said) :]
+        # A speaker is shown every statement before its own. Its own can be
+        # missing only where the game stopped during its turn, and that can
+        # happen only in the meeting under way when the game was saved.
+        told = said == meeting.statements[: len(said)] and (
+            after[0].seat == view.seat if after else meeting is state.pending
+        )
+    if not told:
+        differs.append("statements")
+    return differs
+
+
+def _known_out_at(state: GameState, meeting: Meeting) -> dict[str, str]:
+    """Who the players in this meeting were told is out, built the way
+    views._known_out builds it from the meetings held so far."""
+    known = {}
+    for earlier in state.meetings[: meeting.number - 1]:
+        for name in earlier.announced_out:
+            known.setdefault(name, "taken")
+        if earlier.ejected is not None:
+            known[earlier.ejected] = "ejected"
+    for name in meeting.announced_out:
+        known.setdefault(name, "taken")
+    return known
 
 
 def load_games(

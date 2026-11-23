@@ -160,6 +160,45 @@ def lost_sighting(record):
     )
 
 
+def sightings_cut_back_with_the_tick(record):
+    # Bram's vote view, made to look as if it came at tick 8, not tick 10.
+    view = record["turns"][4]["view"]
+    view["tick"] = 8
+    view["seen"] = [s for s in view["seen"] if s["tick"] <= 8]
+
+
+def someone_else_out(record):
+    record["turns"][4]["view"]["known_out"]["Cleo"] = "taken"
+
+
+def a_claim_moved(record):
+    # Turn 6 is Cleo's vote, and the second statement is Bram's.
+    record["turns"][5]["view"]["meeting_now"]["statements"][1]["claims"][0]["room"] = (
+        "Kitchen"
+    )
+
+
+def a_statement_hidden_from_a_voter(record):
+    del record["turns"][5]["view"]["meeting_now"]["statements"][3]
+
+
+def a_statement_hidden_from_a_speaker(record):
+    # Turn 3 is Cleo speaking after Esme and Bram; this view shows only Esme.
+    statements = record["turns"][2]["view"]["meeting_now"]["statements"]
+    del statements[1:]
+
+
+def a_speaker_shown_what_came_after(record):
+    # Turn 3 is Cleo speaking; this view also shows her own statement and Dev's.
+    meeting = record["state"]["meetings"][0]
+    record["turns"][2]["view"]["meeting_now"]["statements"] = meeting["statements"]
+
+
+def a_meeting_never_held(record):
+    record["turns"][0]["meeting"] = 2
+    record["turns"][0]["view"]["meeting_now"]["number"] = 2
+
+
 @pytest.mark.parametrize(
     ("change", "problem"),
     [
@@ -178,6 +217,31 @@ def lost_sighting(record):
             lost_sighting,
             "Esme claims tick 5 in meeting 1, with no sighting of Esme then",
         ),
+        (
+            sightings_cut_back_with_the_tick,
+            "turn 5's view differs from the game in its sightings",
+        ),
+        (
+            someone_else_out,
+            "turn 5's view differs from the game in its list of players out",
+        ),
+        (a_claim_moved, "turn 6's view differs from the game in its statements"),
+        (
+            a_statement_hidden_from_a_voter,
+            "turn 6's view differs from the game in its statements",
+        ),
+        (
+            a_statement_hidden_from_a_speaker,
+            "turn 3's view differs from the game in its statements",
+        ),
+        (
+            a_speaker_shown_what_came_after,
+            "turn 3's view differs from the game in its statements",
+        ),
+        (
+            a_meeting_never_held,
+            "turn 1 is filed under meeting 2, which the game does not hold",
+        ),
     ],
 )
 def test_a_transcript_that_does_not_add_up_is_refused(tmp_path, change, problem):
@@ -187,6 +251,48 @@ def test_a_transcript_that_does_not_add_up_is_refused(tmp_path, change, problem)
     message = str(refused.value)
     assert message.startswith(f"{path} cannot be counted: ")
     assert problem in message
+
+
+def holders_sightings_blanked(record):
+    # Bram and Finn are the two keepers whose own sightings disprove Esme's
+    # claim. With these views the detective votes for her in neither seat.
+    for turn in record["turns"]:
+        if turn["phase"] == "vote" and turn["seat"] in ("Bram", "Finn"):
+            turn["view"]["seen"] = []
+
+
+def test_a_vote_view_edited_after_the_game_is_refused(tmp_path):
+    path = edited(tmp_path, holders_sightings_blanked, seed=10)
+    with pytest.raises(TranscriptError) as refused:
+        load_transcript(path)
+    # Turns 7 and 8 are Bram's vote and its retry, and turn 12 is Finn's vote.
+    assert str(refused.value) == (
+        f"{path} cannot be counted: "
+        "turn 7's view differs from the game in its sightings; "
+        "turn 8's view differs from the game in its sightings; "
+        "turn 12's view differs from the game in its sightings."
+    )
+
+
+def stopped_in_devs_turn(record):
+    """Seed 1 as if it had stopped while Dev, the last to speak in meeting 1,
+    was being asked again after a rejected reply: his turn is recorded and his
+    statement never made."""
+    state = record["state"]
+    [meeting] = state["meetings"]
+    meeting["statements"].pop()
+    del state["out"][meeting["ejected"]]
+    state["meetings"] = []
+    state["pending"] = dict(meeting, votes=[], ejected=None, ejected_role=None)
+    state["winner"], state["reason"] = None, ""
+    record["finished"] = False
+    record["turns"] = [t for t in record["turns"] if t["phase"] == "speak"]
+
+
+def test_a_speaker_cut_off_in_the_meeting_under_way_still_loads(tmp_path):
+    record, state = load_transcript(edited(tmp_path, stopped_in_devs_turn))
+    assert (state.winner, len(state.pending.statements)) == (None, 3)
+    assert record["turns"][-1]["seat"] == "Dev"
 
 
 @pytest.mark.parametrize(
