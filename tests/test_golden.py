@@ -9,8 +9,8 @@ TESTS = Path(__file__).parent
 PILOT = TESTS.parent / "transcripts" / "pilot"
 
 
-# The README's figures come from these two outputs, so any change to either
-# fails here. After a deliberate change, write them again and say why in the
+# The README's pilot figures come from these two outputs, so any change to
+# either fails here. After a deliberate change, write them again and say why in the
 # commit message:
 #   uv run truth transcripts/pilot/*.json > tests/golden/truth-pilot.txt
 #   uv run evaluate transcripts/pilot/*.json > tests/golden/evaluate-pilot.txt
