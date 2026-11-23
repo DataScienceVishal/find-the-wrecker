@@ -29,7 +29,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sse_starlette.sse import EventSourceResponse
 
-from deadpan.game.board import load_board
+from deadpan.game.board import Board, load_board
 from deadpan.game.state import GameConfig
 from deadpan.llm.adapter import AzureProvider, Settings, env_number
 from deadpan.llm.budget import SpendLedger
@@ -175,6 +175,19 @@ class ServerParts:
                 "so the page could not draw it."
             )
         share, persistent = prepare_data_dir(settings.data_dir)
+        with contextlib.ExitStack() as undo:
+            if not persistent:
+                # Removed again if anything below fails, as a bad LLM_ setting
+                # does, or a failed start leaves the folder behind.
+                undo.callback(_remove_temporary, share)
+            parts = cls._built(settings, board, share, persistent)
+            undo.pop_all()
+        return parts
+
+    @classmethod
+    def _built(
+        cls, settings: ServerSettings, board: Board, share: Path, persistent: bool
+    ) -> "ServerParts":
         book = DailyBook(
             share / "live-today.json",
             settings.live_games_per_day,
@@ -189,10 +202,16 @@ class ServerParts:
             )
         provider = None
         if settings.players == "agents":
-            try:
-                provider = AzureProvider(Settings(), ledger)
-            except RuntimeError as missing:
-                log.warning("Live LLM games are off: %s", missing)
+            azure = Settings()
+            if azure.missing:
+                log.warning(
+                    "Live LLM games are off: %s not set. With "
+                    "DEADPAN_PLAYERS=scripted the server plays free games, which "
+                    "need no Azure.",
+                    ", ".join(azure.missing),
+                )
+            else:
+                provider = AzureProvider(azure, ledger)
         transcripts = share / "transcripts"
         pool = ReplayPool([Path("transcripts"), transcripts], board, random.Random())
         programme = Programme(

@@ -600,6 +600,29 @@ def test_the_temporary_folder_goes_when_the_server_stops_and_a_share_stays(
     assert (share / "keep.txt").read_text(encoding="utf-8") == "mine"
 
 
+def test_a_start_that_fails_on_a_bad_setting_leaves_no_temporary_folder(
+    tmp_path, monkeypatch
+):
+    monkeypatch.chdir(REPO)
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    monkeypatch.setenv("LLM_PRICE_INPUT_PER_M", "nan")
+    settings = ServerSettings(data_dir=tmp_path / "no-share-here")
+    with pytest.raises(ValueError, match="LLM_PRICE_INPUT_PER_M"):
+        ServerParts.from_settings(settings)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_without_azure_the_warning_names_the_servers_own_setting(
+    tmp_path, monkeypatch, caplog
+):
+    monkeypatch.chdir(REPO)
+    with caplog.at_level(logging.WARNING, logger="deadpan.server.app"):
+        ServerParts.from_settings(ServerSettings(data_dir=tmp_path))
+    assert "AZURE_OPENAI_ENDPOINT" in caplog.text
+    assert "DEADPAN_PLAYERS=scripted" in caplog.text
+    assert "--agents" not in caplog.text
+
+
 @pytest.mark.parametrize(
     "path", ["/docs", "/redoc", "/openapi.json", "/docs/oauth2-redirect"]
 )

@@ -48,8 +48,26 @@ WATCH_BEFORE_LIVE_SECONDS = 10
 UNWATCHED_LIVE_SECONDS = 60
 
 
+STOPPING = "the server is stopping, so the game ends here"
+
+
 class _Stopping(Exception):
     """Ends a game at its next observer hook once stop() has been called."""
+
+
+class _PlannedStops(logging.Filter):
+    """Drops the ERROR CrewAI logs for any exception that ends a listener,
+    where the exception is one of the server's own planned stops. CrewAI
+    attaches no exception to the record, so its text is all there is to go on.
+    """
+
+    PLANNED = (f": {STOPPING}", f": {NOBODY_WATCHING}")
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        return not record.getMessage().endswith(self.PLANNED)
+
+
+logging.getLogger("crewai.flow.runtime").addFilter(_PlannedStops())
 
 
 @dataclass(frozen=True)
@@ -295,8 +313,7 @@ class Broadcast:
         # after a rejected reply, turns.ask asks again with no hook in between.
         # Checked after the event's pause, which stop() cuts short.
         if self._stopped:
-            # CrewAI logs this text as an error in the listener it ends.
-            raise _Stopping("the server is stopping, so the game ends here")
+            raise _Stopping(STOPPING)
         # Read once: a viewer arriving sets it back to None from the event loop.
         empty_since = self._empty_since
         if (

@@ -411,6 +411,44 @@ def test_a_real_programme_plays_through_the_flow_in_the_game_thread(tmp_path):
     assert events[-1].data["winner"] is not None
 
 
+def test_a_stop_part_way_through_a_flow_game_is_not_logged_as_an_error(
+    tmp_path, caplog
+):
+    # Through DeadpanFlow, as the server plays, so CrewAI runs the listener
+    # the stop ends. Each tick waits, so the stop lands part way.
+    programme = Programme(
+        players="scripted",
+        live_enabled=True,
+        board=ISLAND,
+        book=DailyBook(tmp_path / "today.json", games_per_day=10, streaming_hours=3),
+        pool=ReplayPool([], ISLAND, random.Random(1)),
+        provider=None,
+        ledger=SpendLedger(path=tmp_path / "spend.json"),
+        persistent=False,
+        transcripts=tmp_path / "transcripts",
+        rng=random.Random(1),
+    )
+    broadcast = Broadcast(programme, Pacing(tick=0.05, reveal=0, think=0))
+
+    async def scenario():
+        seen = await watch(broadcast, until=lambda events: events[-1].type == "tick")
+        await asyncio.to_thread(broadcast.stop)
+        return seen
+
+    with caplog.at_level(logging.WARNING):
+        run(broadcast, scenario)
+    assert not broadcast.alive
+    assert [r for r in caplog.records if r.levelno >= logging.ERROR] == []
+
+
+def test_a_listener_that_fails_is_still_logged_as_an_error(caplog):
+    with caplog.at_level(logging.ERROR, logger="crewai.flow.runtime"):
+        logging.getLogger("crewai.flow.runtime").error(
+            "Error executing listener hold_meeting: the share is not answering"
+        )
+    assert "the share is not answering" in caplog.text
+
+
 def test_a_viewer_who_leaves_at_end_is_never_shown_that_game_again():
     # The page closes its stream on `end`; the next press must not get the
     # finished game back, which would make the page stop at once.
