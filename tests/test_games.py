@@ -2,6 +2,7 @@ import json
 import logging
 import random
 import shutil
+import threading
 from itertools import pairwise
 from pathlib import Path
 
@@ -14,6 +15,7 @@ from deadpan.game.turns import SILENT
 from deadpan.llm.adapter import LedgerUnwritable
 from deadpan.llm.budget import BudgetExceeded, SpendLedger
 from deadpan.main import play_scripted_game
+from deadpan.players.recorded import replays_exactly
 from deadpan.players.scripted import ScriptedPlayer
 from deadpan.server.games import (
     COOL_DOWN_SECONDS,
@@ -289,6 +291,40 @@ def test_the_pool_leaves_out_games_scripted_players_played(tmp_path, caplog):
     assert [r.path.name for r in pool.recordings] == ["kept.json"]
     assert pool.add(scripted) is False
     assert "scripted players" in caplog.text
+
+
+def test_games_on_the_share_are_checked_after_the_start(tmp_path, monkeypatch):
+    # Each saved game is read and played again before it may be shown. On the
+    # share that is done in a thread, so the server does not wait for it.
+    share = tmp_path / "share"
+    share.mkdir()
+    for seed in (1, 2):
+        shutil.copy(PILOT / f"seed-{seed}-agents.json", share / f"seed-{seed}.json")
+    checking, done = threading.Event(), threading.Event()
+    replays = replays_exactly
+
+    def slow_on_the_share(state, board):
+        if not done.is_set():
+            checking.set()
+            assert done.wait(10)
+        return replays(state, board)
+
+    pool = ReplayPool([PILOT], ISLAND, random.Random(1))
+    monkeypatch.setattr("deadpan.server.games.replays_exactly", slow_on_the_share)
+    checker = pool.add_later(share)
+    assert checking.wait(10)
+    assert len(pool) == 11
+    assert all(pool.pick()[0].path.parent == PILOT for _ in range(5))
+    done.set()
+    checker.join(10)
+    assert len(pool) == 13
+
+
+def test_a_game_added_twice_is_one_recording(tmp_path):
+    pool = ReplayPool([], ISLAND, random.Random(1))
+    assert pool.add(PILOT / "seed-1-agents.json") is True
+    assert pool.add(PILOT / "seed-1-agents.json") is False
+    assert len(pool) == 1
 
 
 def test_the_pool_never_shows_the_same_game_twice_running():

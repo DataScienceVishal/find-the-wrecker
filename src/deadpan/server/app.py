@@ -214,7 +214,10 @@ class ServerParts:
             else:
                 provider = AzureProvider(azure, ledger)
         transcripts = share / "transcripts"
-        pool = ReplayPool([Path("transcripts"), transcripts], board, random.Random())
+        # The image's own games are checked now, and the share's after the
+        # port opens, however many live games it has saved by then.
+        pool = ReplayPool([Path("transcripts")], board, random.Random())
+        pool.add_later(transcripts)
         programme = Programme(
             players=settings.players,
             live_enabled=settings.live_enabled,

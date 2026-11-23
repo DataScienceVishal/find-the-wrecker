@@ -7,6 +7,7 @@ that reason in full; viewers get a shorter notice.
 
 import logging
 import random
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -100,6 +101,8 @@ class ReplayPool:
 
     It keeps paths, not games: each game is read back from disk when it is
     picked, so memory does not grow with every live game saved to the share.
+    A game is only ever shown once it has been played again here, whether
+    that happened as the pool was made or later, in add_later's thread.
     """
 
     def __init__(self, folders: list[Path], board: Board, rng: random.Random):
@@ -107,12 +110,33 @@ class ReplayPool:
         self.rng = rng
         self.recordings: list[Recording] = []
         self._last: Path | None = None
+        # The game thread picks and adds while add_later's thread adds.
+        self._lock = threading.Lock()
         for folder in folders:
-            if folder.is_dir():
-                for path in sorted(folder.rglob("*.json")):
-                    self.add(path)
+            for path in _saved_games(folder):
+                self.add(path)
+
+    def add_later(self, folder: Path) -> threading.Thread:
+        """Checks the games in `folder` in a thread of its own, adding each
+        one that replays as soon as it is checked, and returns the thread.
+
+        For the share, where every live game is saved: each check reads a
+        whole transcript and plays it again, and the start would otherwise
+        wait for all of them before the port opened.
+        """
+
+        def check_all() -> None:
+            for path in _saved_games(folder):
+                self.add(path)
+
+        checker = threading.Thread(target=check_all, name="replay-check", daemon=True)
+        checker.start()
+        return checker
 
     def add(self, path: Path) -> bool:
+        with self._lock:
+            if any(recording.path == path for recording in self.recordings):
+                return False
         # Nothing odd on the share, such as a file cut short by a replica killed
         # mid-save, may stop the server starting.
         try:
@@ -135,28 +159,40 @@ class ReplayPool:
             log.info("Not replaying %s: unfinished, or it no longer replays.", path)
             return False
         played_by = record.get("model") or record.get("players") or "unknown"
-        self.recordings.append(Recording(path, played_by))
+        with self._lock:
+            # A live game's own add and add_later's thread can both reach it.
+            if any(recording.path == path for recording in self.recordings):
+                return False
+            self.recordings.append(Recording(path, played_by))
         return True
 
     def pick(self) -> tuple[Recording, GameState]:
         """A recording other than the last one shown, when there are two or
         more, with its game read back. One that can no longer be read is
         dropped, and another is tried."""
-        while self.recordings:
-            fresh = [r for r in self.recordings if r.path != self._last]
-            chosen = self.rng.choice(fresh or self.recordings)
+        while True:
+            with self._lock:
+                if not self.recordings:
+                    raise LookupError("No recorded game can be read any more.")
+                fresh = [r for r in self.recordings if r.path != self._last]
+                chosen = self.rng.choice(fresh or self.recordings)
             try:
                 _, state = load_transcript(chosen.path)
             except Exception:
                 log.exception("Dropping %s from the replays.", chosen.path)
-                self.recordings.remove(chosen)
+                with self._lock:
+                    self.recordings.remove(chosen)
                 continue
             self._last = chosen.path
             return chosen, state
-        raise LookupError("No recorded game can be read any more.")
 
     def __len__(self) -> int:
-        return len(self.recordings)
+        with self._lock:
+            return len(self.recordings)
+
+
+def _saved_games(folder: Path) -> list[Path]:
+    return sorted(folder.rglob("*.json")) if folder.is_dir() else []
 
 
 class Programme:
