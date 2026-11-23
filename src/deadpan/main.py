@@ -96,25 +96,30 @@ def kickoff():
     board = load_board(config.map_path)
     walkers = {name: ScriptedPlayer(name, args.seed, board) for name in config.names}
     if not args.agents:
-        recorder = TurnRecorder()
-        players = recorder.wrap(walkers) if args.save else walkers
-        flow = DeadpanFlow(board=board, players=players, suppress_flow_events=True)
-        flow.kickoff(inputs={"seed": args.seed})
-        if args.save:
-            path = save_transcript(
-                flow.state,
-                Path("transcripts"),
-                "scripted",
-                {"finished": True},
-                recorder.turns,
-            )
-            print(f"Transcript: {path}")
+        saving = Path("transcripts") if args.save else None
+        play_scripted_game(args.seed, board, walkers, saving)
         return
     try:
         provider = AzureProvider()
     except RuntimeError as missing:
         raise SystemExit(str(missing)) from None
     play_with_agents(args.seed, board, walkers, provider, Path("transcripts"))
+
+
+def play_scripted_game(
+    seed: int, board: Board, walkers: dict[str, Player], transcripts: Path | None
+) -> GameState:
+    """A game with no LLM in it, saved to `transcripts` unless that is None."""
+    recorder = TurnRecorder()
+    players = walkers if transcripts is None else recorder.wrap(walkers)
+    flow = DeadpanFlow(board=board, players=players, suppress_flow_events=True)
+    flow.kickoff(inputs={"seed": seed})
+    if transcripts is not None:
+        path = save_transcript(
+            flow.state, transcripts, "scripted", {"finished": True}, recorder.turns
+        )
+        print(f"Transcript: {path}")
+    return flow.state
 
 
 # What a refused call usually means, by HTTP status, in the words a fix needs.
