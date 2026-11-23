@@ -1,12 +1,13 @@
 """`uv run evaluate`: re-vote recorded meetings with other keepers, and compare.
 
 For every meeting in a transcript that kept its turns, each keeper's recorded
-vote view is handed to a rule-based detective, and separately to random voters,
-while the wrecker's own recorded vote stays as it was. No LLM is asked anything:
-the three kinds of keeper are compared on exactly the evidence the LLM keepers
-had. The random row is exact, not sampled: every combination of random keeper
-votes is tallied. A keeper picks one of the others still in, or skip, so with
-six players a meeting has at most 7,776 combinations, 6 choices for 5 keepers.
+vote view is handed to a rule-based detective, to the vote rule of the scripted
+keepers in players/scripted.py, and to random voters, while the wrecker's own
+recorded vote stays as it was. No LLM is asked anything: every kind of keeper
+is compared on exactly the evidence the LLM keepers had. The random row is
+exact, not sampled: every combination of random keeper votes is tallied. A
+keeper picks one of the others still in, or skip, so with six players a meeting
+has at most 7,776 combinations, 6 choices for 5 keepers.
 """
 
 import argparse
@@ -23,6 +24,7 @@ from deadpan.game.state import GameState, Meeting, Vote
 from deadpan.game.truth import check_claims
 from deadpan.game.views import View
 from deadpan.players.detective import DetectivePlayer
+from deadpan.players.scripted import ScriptedPlayer
 from deadpan.review import TranscriptError, load_games
 
 
@@ -32,6 +34,7 @@ class MeetingResult(BaseModel):
     knowable: bool
     llm: str
     detective: str
+    scripted_rule: str
     random_wrecker: float
     random_keeper: float
     always_skip: str
@@ -134,6 +137,12 @@ def meeting_results(
             seat: DetectivePlayer().take_turn(view)["vote"]
             for seat, view in views.items()
         }
+        # A scripted player needs a board only to move; its vote reads the
+        # view alone, so evaluate never has to find the map file.
+        scripted = {
+            seat: ScriptedPlayer(seat, state.seed, None).take_turn(view)["vote"]
+            for seat, view in views.items()
+        }
         recorded = {vote.seat: vote.choice for vote in meeting.votes}
         keepers = [seat for seat in recorded if seat != state.wrecker]
         random_wrecker, random_keeper = random_odds(state, meeting, views)
@@ -151,6 +160,15 @@ def meeting_results(
                         meeting,
                         views,
                         lambda seat, view, chosen=detective: chosen[seat],
+                    ),
+                ),
+                scripted_rule=_who(
+                    state,
+                    revote(
+                        state,
+                        meeting,
+                        views,
+                        lambda seat, view, chosen=scripted: chosen[seat],
                     ),
                 ),
                 random_wrecker=random_wrecker,
@@ -207,11 +225,12 @@ def evaluate_text(results: list[MeetingResult], games: int) -> str:
     for side, label in (
         ("llm", "LLM"),
         ("detective", "detective"),
+        ("scripted_rule", "scripted rule"),
         ("random", "random"),
         ("always_skip", "always skip"),
     ):
         lines.append(
-            f"  {label:<11} {_rate(results, side, 'wrecker'):>9} / "
+            f"  {label:<13} {_rate(results, side, 'wrecker'):>9} / "
             f"{_rate(knowable, side, 'wrecker'):>8} / {_rate(unknowable, side, 'wrecker'):>8}"
             f"   keeper: {_rate(results, side, 'keeper')}"
         )

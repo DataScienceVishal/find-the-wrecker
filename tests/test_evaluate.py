@@ -170,6 +170,26 @@ def test_the_table_has_an_always_skip_row():
     assert rows == ["always skip 0 of 12 / 0 of 5 / 0 of 7 keeper: 0 of 12"]
 
 
+def test_the_scripted_rule_casts_the_votes_scripted_keepers_cast():
+    # Scripted keepers voted by this rule from these same views, so the
+    # re-vote has to land where the recorded vote did, meeting by meeting.
+    rows = []
+    for seed in range(1, 21):
+        rows += meeting_results(*recorded(seed))[0]
+    assert len(rows) == 22
+    assert [r.scripted_rule for r in rows] == [r.llm for r in rows]
+
+
+def test_the_scripted_rule_row_on_the_pilot():
+    results, games = pilot_results()
+    rows = [
+        " ".join(line.split())
+        for line in evaluate_text(results, games).splitlines()
+        if line.startswith("  scripted rule")
+    ]
+    assert rows == ["scripted rule 6 of 12 / 1 of 5 / 5 of 7 keeper: 2 of 12"]
+
+
 def test_the_llm_keepers_vote_for_the_wrecker_without_a_disproof_too():
     results, games = pilot_results()
     text = evaluate_text(results, games)
