@@ -5,14 +5,15 @@ import glob
 import json
 import shlex
 import shutil
+from pathlib import Path
 
 import pytest
 from stand_in import FakeAzure, plays_safe, refused
 
 from deadpan import evaluate
-from deadpan.batch import main, parse_seeds, runs, saved
+from deadpan.batch import default_out, main, parse_seeds, runs, saved
 from deadpan.llm.adapter import LedgerUnwritable, ProviderError
-from deadpan.llm.budget import BudgetExceeded, SpendLedger
+from deadpan.llm.budget import BudgetExceeded, Spend, SpendLedger
 from deadpan.review import load_games
 
 
@@ -63,9 +64,9 @@ def test_seeds_are_read_in_the_order_given(text, seeds):
     ],
 )
 def test_seeds_that_cannot_be_read_are_refused(text, problem):
-    with pytest.raises(ValueError) as refused:
+    with pytest.raises(ValueError) as caught:
         parse_seeds(text)
-    assert problem in str(refused.value)
+    assert problem in str(caught.value)
 
 
 @pytest.mark.parametrize(
@@ -97,21 +98,21 @@ def test_a_scripted_batch_saves_games_the_read_commands_accept(
     out = tmp_path / "batch"
     batch(monkeypatch, "--seeds", "101-103", "--out", str(out))
     printed = capsys.readouterr().out
-    saved = sorted(out.iterdir())
-    assert [path.name for path in saved] == [
+    files = sorted(out.iterdir())
+    assert [path.name for path in files] == [
         "seed-101-scripted.json",
         "seed-102-scripted.json",
         "seed-103-scripted.json",
     ]
-    games, dropped = load_games(saved)
+    games, dropped = load_games(files)
     assert [record["players"] for _, record, _ in games] == ["scripted"] * 3
     assert [state.seed for _, _, state in games] == [101, 102, 103]
     assert dropped == []
 
     commands = printed_commands(printed)
     assert commands == {
-        "truth": list(map(str, saved)),
-        "evaluate": list(map(str, saved)),
+        "truth": list(map(str, files)),
+        "evaluate": list(map(str, files)),
     }
     monkeypatch.setattr("sys.argv", ["evaluate", *commands["evaluate"]])
     evaluate.main()
@@ -357,3 +358,46 @@ def test_llm_players_without_azure_settings_stop_before_any_game(tmp_path, monke
         llm_batch(monkeypatch, out)
     assert "Cannot call Azure: AZURE_OPENAI_ENDPOINT" in str(stopped.value.code)
     assert not out.exists()
+
+
+def test_a_scripted_rehearsal_saves_outside_the_recorded_games_by_default():
+    assert default_out(agents=False) == Path("rehearsal")
+    assert default_out(agents=True) == Path("transcripts") / "batch"
+
+
+def test_the_batch_reports_only_its_own_spend_from_a_ledger_that_holds_some(
+    tmp_path, monkeypatch, capsys
+):
+    ledger = SpendLedger(
+        path=tmp_path / "ledger.json", price_input_per_m=0.25, price_output_per_m=2.00
+    )
+    ledger.record(1_000_000, 1_000_000)
+    before = ledger.project_total()
+    azure_from_now_on(monkeypatch, BookingAzure(plays_safe, ledger))
+    llm_batch(monkeypatch, tmp_path / "batch")
+    after = ledger.project_total()
+    prompt = after.prompt_tokens - before.prompt_tokens
+    completion = after.completion_tokens - before.completion_tokens
+    own = Spend(after.calls - before.calls, prompt, completion, ledger.cost(prompt, completion))
+    printed = capsys.readouterr().out
+    assert f"This batch, from the ledger: {own}." in printed
+    assert f"This batch, from the ledger: {after}." not in printed
+
+
+def test_a_ledger_already_at_its_cap_stops_the_batch_before_a_call(
+    tmp_path, monkeypatch, capsys
+):
+    ledger = SpendLedger(
+        path=tmp_path / "ledger.json",
+        budget_usd=1.00,
+        price_input_per_m=0.25,
+        price_output_per_m=2.00,
+    )
+    ledger.record(5_000_000, 0)
+    azure = BookingAzure(plays_safe, ledger)
+    azure_from_now_on(monkeypatch, azure)
+    with pytest.raises(SystemExit):
+        llm_batch(monkeypatch, tmp_path / "batch")
+    printed = capsys.readouterr().out
+    assert "Seed 101 stopped with nothing saved." in printed
+    assert azure.stand_in.requests == []

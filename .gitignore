@@ -6,3 +6,4 @@ lib/
 .crewai/
 .venv
 .pytest_cache/
+rehearsal/

@@ -49,6 +49,13 @@ def parse_seeds(text: str) -> list[int]:
     return seeds
 
 
+def default_out(agents: bool) -> Path:
+    """Where a batch saves when --out is not given. A scripted rehearsal goes
+    outside transcripts/, because the server replays every transcript under it
+    and the tests count them."""
+    return Path("transcripts") / "batch" if agents else Path("rehearsal")
+
+
 def runs(seeds: list[int]) -> str:
     """Seeds written the way --seeds takes them, each unbroken run as a range."""
     stretches: list[list[int]] = []
@@ -178,8 +185,10 @@ def main() -> None:
     parser.add_argument(
         "--out",
         type=Path,
-        default=Path("transcripts") / "batch",
-        help="The folder the transcripts go in. Default: transcripts/batch.",
+        help=(
+            "The folder the transcripts go in. Default: transcripts/batch with "
+            "--agents, otherwise rehearsal/."
+        ),
     )
     parser.add_argument(
         "--agents",
@@ -200,5 +209,5 @@ def main() -> None:
             provider = AzureProvider()
         except RuntimeError as missing:
             raise SystemExit(str(missing)) from None
-    if not play_batch(seeds, args.out, provider):
+    if not play_batch(seeds, args.out or default_out(args.agents), provider):
         raise SystemExit(1)
