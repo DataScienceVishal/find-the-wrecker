@@ -10,7 +10,7 @@ Six players keep a lighthouse running overnight, and one of them, the wrecker, i
 
 *A recorded pilot game, not a live one: seed 11, replayed on a local server and drawn in headless Chrome by the page's code at the commit that is live. Dev, the wrecker, claims the Cottage at tick 1 with Esme and Finn; he was in the Yard, and Cleo, Esme and Finn, in the Cottage, all hold a disproof.*
 
-So far the measure has not separated gpt-5-mini from a simple rule. In the pilot's 12 re-votable meetings the LLM players sent the wrecker ashore 7 times, where random voters would average 1.3. The repo's scripted keepers, on the same recorded views, managed 6 with a rule that reads no claim: vote for a player seen in the body's room in the last three ticks, or else for the caller's suspect, here always a gpt-5-mini player's. In the 7 meetings where no keeper held a disproof, both sent the wrecker ashore in the same five.
+So far the measure has not separated gpt-5-mini from a simple rule. In the pilot's 12 re-votable meetings the LLM players sent the wrecker ashore 7 times, where random voters would average 1.3. The repo's scripted keepers, on the same recorded views, managed 6 with a rule that reads no claim: vote for a player seen in the body's room in the last three ticks, or else for the caller's suspect, here always a gpt-5-mini player's. In the 7 meetings where no keeper held a disproof, each sent the wrecker ashore 5 times.
 
 Keepers who held a disproof voted for the wrecker 6 times in 9, but 9 seats, with the votes in one meeting moving together, cannot show whether holding one changes a vote. A 60-game batch is planned and has not been run with gpt-5-mini; [What the batch can show](#what-the-batch-can-show) gives the smallest effect it could detect. The LLM players only talk and vote. The package is still called `deadpan`, the working title.
 
@@ -45,7 +45,7 @@ Four players named Bram as their suspect. Bram's first vote was for himself, "Mu
 | Random voters, exact expectation | 1.3 | 0.5 | 0.8 | 5.3 |
 | Every keeper skips | 0 | 0 | 0 | 0 |
 
-Where nobody held a disproof, the scripted rule sent the wrecker ashore in the same five meetings as the LLM players. Its fallback borrows the caller's suspect from a recorded gpt-5-mini statement: in seed 4, where no keeper had seen anyone in the body's room in the last three ticks, all four of its votes for Bram follow the caller, Finn, who said "Bram disappeared after t1".
+Where nobody held a disproof, the scripted rule did as well as the LLM players, 5 of 7. Its fallback borrows the caller's suspect from a recorded gpt-5-mini statement: in seed 4, where no keeper had seen anyone in the body's room in the last three ticks, all four of its votes for Bram follow the caller, Finn, who said "Bram disappeared after t1".
 
 The detective scores claims by the rule that decides who holds a disproof, so in the 9 holder seats it voted for the wrecker every time: a ceiling for using the evidence, not a rival player. Elsewhere only its rule for the lone player last seen alive with the victim in the body's room fired, which sent the wrecker ashore in seed 5's second meeting.
 
