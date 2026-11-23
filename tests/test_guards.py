@@ -78,17 +78,18 @@ def test_the_address_is_the_rightmost_forwarded_entry(forwarded, peer, address):
     ("forwarded", "address"),
     [
         # The ingress appended the visitor, then the activator itself.
-        (["198.51.100.7, 100.100.1.42"], "198.51.100.7"),
+        (["198.51.100.7, 100.100.12.34"], "198.51.100.7"),
         (["6.6.6.6, 198.51.100.7, 100.100.1.42"], "198.51.100.7"),
-        (["2001:db8::7, 100.100.1.42"], "2001:db8::7"),
-        # A client that sends an address in the range still ends up named by
-        # the one the ingress appends after it.
+        (["2001:db8::7", "100.100.1.42"], "2001:db8::7"),
+        # Only one trailing entry is passed over, so a request whose own last
+        # hops are inside Azure never reaches what its client wrote.
+        (["203.0.113.9, 100.100.0.1, 100.100.0.2"], "100.100.0.1"),
         (["100.100.9.9, 198.51.100.7"], "198.51.100.7"),
-        (["100.64.0.1, 100.127.255.254"], "100.127.255.254"),
+        (["100.100.1.42"], "100.100.1.42"),
     ],
 )
 def test_the_activators_own_address_is_passed_over(forwarded, address):
-    assert client_address(forwarded, "100.100.1.42") == address
+    assert client_address(forwarded, "10.0.0.4") == address
 
 
 def test_a_slow_write_to_the_share_does_not_hold_up_readers(tmp_path, monkeypatch):

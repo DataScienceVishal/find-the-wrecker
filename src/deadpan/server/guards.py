@@ -166,11 +166,12 @@ def client_address(forwarded: list[str], peer: str | None) -> str:
     """The visitor's address as Azure's ingress reports it.
 
     `forwarded` is every X-Forwarded-For line in the request, in order. The
-    ingress appends the address it saw, so walking from the right, the first
-    entry outside AZURE_INTERNAL is the visitor's. Anything to its left came
-    from the client, and anyone can write anything there, a whole header line
-    of their own included, but nothing a client sends can come after the
-    entry the ingress appends.
+    ingress appends the address it saw, so the rightmost entry across all of
+    them is the visitor's, except on a cold start, when the activator appends
+    its own after it. So one trailing entry inside AZURE_INTERNAL is passed
+    over, and never more than one: anything further left came from the
+    client, and anyone can write anything there, a whole header line of their
+    own included.
     """
     entries = [
         entry.strip()
@@ -178,9 +179,8 @@ def client_address(forwarded: list[str], peer: str | None) -> str:
         for entry in line.split(",")
         if entry.strip()
     ]
-    for entry in reversed(entries):
-        if not _inside_azure(entry):
-            return entry
+    if len(entries) >= 2 and _inside_azure(entries[-1]):
+        return entries[-2]
     if entries:
         return entries[-1]
     return peer or "unknown"
