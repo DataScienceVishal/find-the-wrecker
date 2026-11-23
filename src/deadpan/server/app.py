@@ -36,7 +36,12 @@ from deadpan.llm.budget import SpendLedger
 from deadpan.server.broadcast import Broadcast
 from deadpan.server.events import LAYOUTS
 from deadpan.server.games import Programme, ReplayPool
-from deadpan.server.guards import DailyBook, StreamLimits, client_address
+from deadpan.server.guards import (
+    MINUTES_PER_ADDRESS,
+    DailyBook,
+    StreamLimits,
+    client_address,
+)
 
 log = logging.getLogger(__name__)
 
@@ -75,6 +80,7 @@ class ServerSettings:
     live_enabled: bool = True
     live_games_per_day: int = 10
     streaming_hours: float = 3.0
+    streaming_minutes_per_address: float = MINUTES_PER_ADDRESS
     data_dir: Path = Path("/data")
     origins: tuple[str, ...] = ORIGINS
 
@@ -91,6 +97,9 @@ class ServerSettings:
             live_enabled=_flag("LIVE_GAMES_ENABLED", default=True),
             live_games_per_day=env_number("LIVE_GAMES_PER_DAY", int, 10),
             streaming_hours=env_number("STREAMING_HOURS_PER_DAY", float, 3.0),
+            streaming_minutes_per_address=env_number(
+                "STREAMING_MINUTES_PER_ADDRESS", float, MINUTES_PER_ADDRESS
+            ),
             data_dir=Path(os.getenv("DEADPAN_DATA_DIR", "/data")),
             origins=tuple(o.strip() for o in origins.split(",") if o.strip())
             or ORIGINS,
@@ -202,7 +211,9 @@ class ServerParts:
             settings=settings,
             broadcast=Broadcast(programme),
             book=book,
-            limits=StreamLimits(),
+            limits=StreamLimits(
+                minutes_per_address=settings.streaming_minutes_per_address
+            ),
             persistent=persistent,
             blocked=programme.blocked,
             recorded_games=lambda: len(pool),
@@ -210,11 +221,19 @@ class ServerParts:
         )
 
 
-def count_streaming(book: DailyBook, broadcast: Broadcast, seconds: float) -> None:
-    """Adds `seconds` if anyone was watching, then closes the broadcast for the
-    day once the hours are gone, or reopens it once a new day brings them back."""
+def count_streaming(
+    book: DailyBook,
+    broadcast: Broadcast,
+    seconds: float,
+    limits: StreamLimits | None = None,
+) -> None:
+    """Adds `seconds` if anyone was watching, and to each address watching,
+    then closes the broadcast for the day once the hours are gone, or reopens
+    it once a new day brings them back."""
     if broadcast.viewers:
         book.add_streaming(seconds)
+    if limits is not None:
+        limits.add_watching(seconds)
     if book.streaming_left() <= 0:
         if not broadcast.closed:
             broadcast.close_for_today(CLOSED_FOR_TODAY)
@@ -226,6 +245,7 @@ async def keep_counting(
     book: DailyBook,
     broadcast: Broadcast,
     clock: Callable[[], float] = time.monotonic,
+    limits: StreamLimits | None = None,
 ) -> None:
     last = clock()
     while True:
@@ -238,7 +258,7 @@ async def keep_counting(
         seconds, last = min(now - last, LONGEST_SAMPLE_SECONDS), now
         try:
             # In a thread: the count is written to the share, which can stall.
-            await asyncio.to_thread(count_streaming, book, broadcast, seconds)
+            await asyncio.to_thread(count_streaming, book, broadcast, seconds, limits)
         except Exception:
             # Uncounted, the daily hours would never run out.
             log.exception("Counting streaming time failed; trying again next time.")
@@ -301,8 +321,10 @@ async def _only(event: dict) -> AsyncIterator[dict]:
 
 
 async def _stream(
-    parts: ServerParts, address: str, last_id: int | None
+    parts: ServerParts, address: str, last_id: int | None, finishing: bool
 ) -> AsyncIterator[dict]:
+    """The events of one stream. A `finishing` stream was let in past a limit
+    to finish the game it was watching, and ends with that game."""
     # The slot is taken here, when the stream starts, not in the route: a
     # client gone before its stream starts never runs this generator, so a slot
     # taken earlier would never be given back. Nothing awaits between taking
@@ -326,6 +348,8 @@ async def _stream(
                     **retry,
                 }
                 retry = {}
+                if finishing and event.type == "end":
+                    return
     finally:
         parts.limits.close(address)
 
@@ -340,7 +364,9 @@ def create_app(parts: ServerParts | None = None) -> FastAPI:
     @contextlib.asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         parts.broadcast.start(asyncio.get_running_loop())
-        counting = asyncio.create_task(keep_counting(parts.book, parts.broadcast))
+        counting = asyncio.create_task(
+            keep_counting(parts.book, parts.broadcast, limits=parts.limits)
+        )
         ending = asyncio.create_task(_stop_with_server(parts.broadcast, stopping))
         try:
             yield
@@ -386,11 +412,17 @@ def create_app(parts: ServerParts | None = None) -> FastAPI:
 
     @app.get("/live")
     async def live(request: Request) -> EventSourceResponse:
+        address, last_id = _address(request), _last_id(request)
         if parts.book.streaming_left() <= 0 or parts.broadcast.closed:
-            return EventSourceResponse(
-                _only(_closed(CLOSED_FOR_TODAY, until_reset_ms()))
-            )
-        stream = _stream(parts, _address(request), _last_id(request))
+            refusal = CLOSED_FOR_TODAY
+        else:
+            refusal = parts.limits.used_up(address)
+        # The browser of a viewer cut off by the ingress is back a second later
+        # with the last id it saw, and finishes that game past either limit.
+        finishing = refusal is not None and parts.broadcast.resumes(last_id)
+        if refusal is not None and not finishing:
+            return EventSourceResponse(_only(_closed(refusal, until_reset_ms())))
+        stream = _stream(parts, address, last_id, finishing)
         return EventSourceResponse(
             stream,
             shutdown_event=stopping,

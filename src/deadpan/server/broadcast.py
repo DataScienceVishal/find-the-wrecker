@@ -177,10 +177,11 @@ class Broadcast:
         queue: asyncio.Queue = asyncio.Queue()
         with self._changed:
             missed_end = self._missed_end(last_id)
+            closed = self._closed_text is not None and not self._in_play(last_id)
             backlog = self._catch_up(last_id)
             # Sent the end it missed, a viewer has its game, and the page
             # stops there, so it does not stay to start another.
-            ended = missed_end or self._finished or self._closed_text is not None
+            ended = missed_end or self._finished or closed
             if not ended:
                 if not self._queues:
                     self._watched_since, self._empty_since = self.clock(), None
@@ -200,6 +201,23 @@ class Broadcast:
                     if not self._queues:
                         self._watched_since, self._empty_since = None, self.clock()
                 self._changed.notify_all()
+
+    def resumes(self, last_id: int | None) -> bool:
+        """Whether a reconnect with this last id is part way through a game:
+        the one being played, or the one that finished last before it was sent
+        `end`. Such a reconnect is let in to finish that game, even after the
+        day has closed or its address has used its minutes."""
+        with self._changed:
+            return self._in_play(last_id) or self._missed_end(last_id)
+
+    def _in_play(self, last_id: int | None) -> bool:
+        history = self._history
+        return (
+            last_id is not None
+            and bool(history)
+            and history[0].type == "game"
+            and history[0].id <= last_id <= history[-1].id
+        )
 
     def _missed_end(self, last_id: int | None) -> bool:
         """Whether `last_id` is inside the game that finished last, before its

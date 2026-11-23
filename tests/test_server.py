@@ -327,6 +327,85 @@ def test_status_reports_the_guards_and_the_address_it_sees(tmp_path):
     }
 
 
+def forwarded_for(address):
+    return [(b"x-forwarded-for", address.encode())]
+
+
+def test_one_address_cannot_use_up_the_days_streaming(tmp_path):
+    game = Paused()
+    parts = parts_for(tmp_path, game=game)
+    parts.broadcast = Broadcast(Stub(game, scripted_game), NO_WAIT)
+    app = create_app(parts)
+    with TestClient(app) as client:
+        looping, _ = open_live(client, app, forwarded_for("203.0.113.50"))
+        assert game.half_time.wait(10)
+        count_streaming(parts.book, parts.broadcast, 1800, parts.limits)
+        refused = client.get("/live", headers={"x-forwarded-for": "203.0.113.50"})
+        other, theirs = open_live(client, app, forwarded_for("198.51.100.7"))
+        assert until(lambda: "event:" in body_of(theirs))
+        left = parts.book.streaming_left()
+        parts.broadcast.close_for_today(CLOSED_FOR_TODAY)
+        game.go_on.set()
+        looping.result(timeout=10)
+        other.result(timeout=10)
+    [closed] = fields_in(refused.text)
+    assert closed["event"] == "closed"
+    assert "30 minutes today" in json.loads(closed["data"])["text"]
+    assert int(closed["retry"]) > BUSY_RECONNECT_MS
+    assert events_in(body_of(theirs))[0][0] == "game"
+    assert left == 3 * 3600 - 1800
+
+
+def test_a_reconnect_in_the_days_last_game_is_let_in_to_see_its_end(tmp_path):
+    game = Paused()
+    parts = parts_for(tmp_path, game=game)
+    parts.broadcast = Broadcast(Stub(game), NO_WAIT)
+    app = create_app(parts)
+    with TestClient(app) as client:
+        cut = threading.Event()
+        watching, sent = open_live(client, app, leave=cut)
+        assert game.half_time.wait(10)
+        assert until(lambda: "event: tick" in body_of(sent))
+        parts.broadcast.close_for_today(CLOSED_FOR_TODAY)
+        cut.set()
+        watching.result(timeout=10)
+        last = [(b"last-event-id", fields_in(body_of(sent))[-1]["id"].encode())]
+        resumed, again = open_live(client, app, last)
+        fresh = client.get("/live")
+        game.go_on.set()
+        resumed.result(timeout=10)
+    kinds = [kind for kind, _ in events_in(body_of(again))]
+    assert kinds[-1] == "end"
+    assert "notice" not in kinds
+    assert events_in(fresh.text) == [("closed", {"text": CLOSED_FOR_TODAY})]
+
+
+def test_an_address_past_its_minutes_finishes_the_game_it_watches(tmp_path):
+    game = Paused()
+    parts = parts_for(tmp_path, game=game)
+    parts.broadcast = Broadcast(Stub(game, scripted_game), NO_WAIT)
+    app = create_app(parts)
+    address = forwarded_for("203.0.113.50")
+    with TestClient(app) as client:
+        cut = threading.Event()
+        watching, sent = open_live(client, app, address, leave=cut)
+        assert game.half_time.wait(10)
+        assert until(lambda: "event: tick" in body_of(sent))
+        parts.limits.add_watching(1800)
+        cut.set()
+        watching.result(timeout=10)
+        last = [(b"last-event-id", fields_in(body_of(sent))[-1]["id"].encode())]
+        resumed, again = open_live(client, app, address + last)
+        game.go_on.set()
+        resumed.result(timeout=10)
+        after = client.get("/live", headers={"x-forwarded-for": "203.0.113.50"})
+        parts.broadcast.close_for_today(CLOSED_FOR_TODAY)
+    kinds = [kind for kind, _ in events_in(body_of(again))]
+    # The stream ends with the game, not running on into the next one.
+    assert (kinds.count("game"), kinds[-1]) == (0, "end")
+    assert "30 minutes today" in events_in(after.text)[0][1]["text"]
+
+
 def test_cold_start_visitors_behind_the_activator_each_get_a_stream(tmp_path):
     # On the first request after scale-to-zero, the activator's address is the
     # last X-Forwarded-For entry, after the visitor's.
@@ -427,6 +506,7 @@ def test_settings_come_from_the_environment(monkeypatch):
     monkeypatch.setenv("LIVE_GAMES_ENABLED", "False")
     monkeypatch.setenv("LIVE_GAMES_PER_DAY", "4")
     monkeypatch.setenv("STREAMING_HOURS_PER_DAY", "1.5")
+    monkeypatch.setenv("STREAMING_MINUTES_PER_ADDRESS", "0")
     monkeypatch.setenv("DEADPAN_ORIGINS", "https://a.example, https://b.example")
     settings = ServerSettings.from_env()
     assert (
@@ -434,7 +514,9 @@ def test_settings_come_from_the_environment(monkeypatch):
         settings.live_enabled,
         settings.live_games_per_day,
         settings.streaming_hours,
-    ) == ("scripted", False, 4, 1.5)
+        settings.streaming_minutes_per_address,
+    ) == ("scripted", False, 4, 1.5, 0)
+    assert ServerSettings().streaming_minutes_per_address == 30
     assert settings.origins == ("https://a.example", "https://b.example")
 
 
@@ -444,6 +526,7 @@ def test_settings_come_from_the_environment(monkeypatch):
         ("DEADPAN_PLAYERS", "robots", ServerSettings.from_env),
         ("LIVE_GAMES_ENABLED", "maybe", ServerSettings.from_env),
         ("LIVE_GAMES_PER_DAY", "ten", ServerSettings.from_env),
+        ("STREAMING_MINUTES_PER_ADDRESS", "-5", ServerSettings.from_env),
         # serve() reads PORT for uvicorn, before there is any app, and fails
         # while it builds its argument parser.
         ("PORT", "ten", serve),

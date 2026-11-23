@@ -19,6 +19,9 @@ log = logging.getLogger(__name__)
 
 STREAMS_PER_ADDRESS = 3
 STREAMS_IN_ALL = 200
+# A sixth of the day's 3 hours by default, so that one address reconnecting
+# after every cut cannot close live viewing for everyone else.
+MINUTES_PER_ADDRESS = 30.0
 
 # RFC 6598's shared address space, used inside carriers' NAT and so never the
 # address a visitor reaches Azure from. On the first request after
@@ -128,31 +131,76 @@ class DailyBook:
 
 
 class StreamLimits:
-    """Open streams, counted per address and in all."""
+    """Open streams, counted per address and in all, and each address's
+    streaming time in the UTC day.
+
+    The time is kept in memory only, so a restart after scaling to zero hands
+    it back. It is there for a loop that reconnects all day, which keeps the
+    replica awake.
+    """
 
     def __init__(
-        self, per_address: int = STREAMS_PER_ADDRESS, in_all: int = STREAMS_IN_ALL
+        self,
+        per_address: int = STREAMS_PER_ADDRESS,
+        in_all: int = STREAMS_IN_ALL,
+        minutes_per_address: float = MINUTES_PER_ADDRESS,
+        today: Callable[[], str] = utc_today,
     ):
         self.per_address = per_address
         self.in_all = in_all
+        self.minutes_per_address = minutes_per_address
+        self.today = today
         self._open: Counter[str] = Counter()
+        self._watched: Counter[str] = Counter()
+        self._day = today()
+        # Streams open and close on the event loop, and add_watching runs in
+        # the worker thread that counts the day's streaming.
+        self._lock = threading.Lock()
 
     def open(self, address: str) -> str | None:
         """None when the stream may open, otherwise the text to send instead."""
-        if self._open[address] >= self.per_address:
-            return (
-                f"This address already has {self.per_address} streams open. "
-                "Close one, then press Watch again."
-            )
-        if sum(self._open.values()) >= self.in_all:
-            return "The island is full right now. Try again in a few minutes."
-        self._open[address] += 1
-        return None
+        with self._lock:
+            if self._open[address] >= self.per_address:
+                return (
+                    f"This address already has {self.per_address} streams open. "
+                    "Close one, then press Watch again."
+                )
+            if sum(self._open.values()) >= self.in_all:
+                return "The island is full right now. Try again in a few minutes."
+            self._open[address] += 1
+            return None
 
     def close(self, address: str) -> None:
-        self._open[address] -= 1
-        if self._open[address] <= 0:
-            del self._open[address]
+        with self._lock:
+            self._open[address] -= 1
+            if self._open[address] <= 0:
+                del self._open[address]
+
+    def add_watching(self, seconds: float) -> None:
+        """Adds `seconds` to each address with a stream open, once however
+        many it has open, as the day's pool counts them."""
+        with self._lock:
+            self._roll_over()
+            for address in self._open:
+                self._watched[address] += seconds
+
+    def used_up(self, address: str) -> str | None:
+        """The text to send an address that has streamed its minutes today,
+        or None while it may stream. A limit of 0 is no limit."""
+        with self._lock:
+            self._roll_over()
+            watched = self._watched[address]
+        if not self.minutes_per_address or watched < self.minutes_per_address * 60:
+            return None
+        return (
+            f"This address has watched for {self.minutes_per_address:g} minutes "
+            "today, the most one address may. It can watch again from midnight UTC."
+        )
+
+    def _roll_over(self) -> None:
+        today = self.today()
+        if today != self._day:
+            self._day, self._watched = today, Counter()
 
 
 def _inside_azure(entry: str) -> bool:

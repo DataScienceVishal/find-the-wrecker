@@ -60,6 +60,33 @@ def test_three_streams_per_address_and_a_limit_in_all():
     assert "full" in limits.open("192.0.2.1")
 
 
+def test_an_address_that_has_streamed_its_minutes_is_refused_until_midnight():
+    calendar = Calendar()
+    limits = StreamLimits(minutes_per_address=30, today=calendar)
+    limits.open("198.51.100.7")
+    limits.add_watching(29 * 60)
+    assert limits.used_up("198.51.100.7") is None
+    # Seconds count only while the address has a stream open.
+    limits.close("198.51.100.7")
+    limits.add_watching(3600)
+    assert limits.used_up("198.51.100.7") is None
+    limits.open("198.51.100.7")
+    limits.add_watching(60)
+    refusal = limits.used_up("198.51.100.7")
+    assert "30 minutes today" in refusal
+    assert "midnight UTC" in refusal
+    assert limits.used_up("203.0.113.9") is None
+    calendar.day = "2026-11-23"
+    assert limits.used_up("198.51.100.7") is None
+
+
+def test_no_minutes_per_address_means_no_limit_per_address():
+    limits = StreamLimits(minutes_per_address=0)
+    limits.open("198.51.100.7")
+    limits.add_watching(24 * 3600)
+    assert limits.used_up("198.51.100.7") is None
+
+
 @pytest.mark.parametrize(
     ("forwarded", "peer", "address"),
     [
