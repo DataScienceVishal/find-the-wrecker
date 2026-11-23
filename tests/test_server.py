@@ -2,6 +2,7 @@ import asyncio
 import json
 import logging
 import re
+import shutil
 import tempfile
 import threading
 import time
@@ -15,7 +16,7 @@ from fastapi.testclient import TestClient
 from helpers import Calendar
 from programmes import Paused, Stub, scripted_game
 from sse_starlette.sse import AppStatus
-from test_games import programme
+from test_games import a_scripted_transcript, programme
 
 from deadpan.server.app import (
     BUSY_RECONNECT_MS,
@@ -711,15 +712,24 @@ def test_creating_a_ledger_refuses_where_one_is_or_no_share_is_mounted(
 
 
 def test_the_server_is_wired_from_its_settings(tmp_path, monkeypatch):
-    # The server finds the map and the recorded games from the repository root.
-    monkeypatch.chdir(REPO)
+    # The server finds the map and the recorded games from where it starts,
+    # the repository root, whose transcripts/ can hold more than the pilot:
+    # here, the pilot's 11 games and a batch of scripted ones.
+    root = tmp_path / "root"
+    (root / "transcripts").mkdir(parents=True)
+    (root / "data").symlink_to(REPO / "data")
+    shutil.copytree(REPO / "transcripts" / "pilot", root / "transcripts" / "pilot")
+    a_scripted_transcript(root / "transcripts" / "batch")
+    monkeypatch.chdir(root)
+    share = tmp_path / "share"
+    share.mkdir()
     scripted = ServerParts.from_settings(
-        ServerSettings(players="scripted", data_dir=tmp_path)
+        ServerSettings(players="scripted", data_dir=share)
     )
     assert scripted.persistent is True
     assert scripted.blocked() is None
     assert scripted.recorded_games() == 11
-    llm = ServerParts.from_settings(ServerSettings(data_dir=tmp_path))
+    llm = ServerParts.from_settings(ServerSettings(data_dir=share))
     assert "Azure settings" in llm.blocked()
 
 

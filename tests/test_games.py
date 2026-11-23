@@ -1,4 +1,5 @@
 import json
+import logging
 import random
 import shutil
 from itertools import pairwise
@@ -8,9 +9,12 @@ import pytest
 from helpers import ISLAND
 from stand_in import FakeAzure, plays_safe, refused
 
+from deadpan.game.state import GameConfig
 from deadpan.game.turns import SILENT
 from deadpan.llm.adapter import LedgerUnwritable
 from deadpan.llm.budget import BudgetExceeded, SpendLedger
+from deadpan.main import play_scripted_game
+from deadpan.players.scripted import ScriptedPlayer
 from deadpan.server.games import (
     COOL_DOWN_SECONDS,
     COOLING_DOWN,
@@ -220,6 +224,27 @@ def test_the_pool_keeps_only_finished_games_that_replay_exactly(tmp_path):
     pool = ReplayPool([share, tmp_path / "missing"], ISLAND, random.Random(1))
     assert len(pool) == 1
     assert pool.add(share / "cut-short.json") is False
+
+
+def a_scripted_transcript(folder):
+    """Saves a game played by scripted players, as `uv run batch` and
+    `kickoff --save` do, and returns its path."""
+    walkers = {name: ScriptedPlayer(name, 7, ISLAND) for name in GameConfig().names}
+    play_scripted_game(7, ISLAND, walkers, folder)
+    [path] = folder.glob("*.json")
+    return path
+
+
+def test_the_pool_leaves_out_games_scripted_players_played(tmp_path, caplog):
+    share = tmp_path / "share"
+    share.mkdir()
+    shutil.copy(PILOT / "seed-1-agents.json", share / "kept.json")
+    scripted = a_scripted_transcript(share / "batch")
+    with caplog.at_level(logging.INFO, logger="deadpan.server.games"):
+        pool = ReplayPool([share], ISLAND, random.Random(1))
+    assert [r.path.name for r in pool.recordings] == ["kept.json"]
+    assert pool.add(scripted) is False
+    assert "scripted players" in caplog.text
 
 
 def test_the_pool_never_shows_the_same_game_twice_running():

@@ -96,8 +96,8 @@ class Recording:
 
 
 class ReplayPool:
-    """Finished games that replay to the same end, rejected replies aside, shown
-    when no live game may run.
+    """Finished games played by LLM players that replay to the same end,
+    rejected replies aside, shown when no live game may run.
 
     It keeps paths, not games: each game is read back from disk when it is
     picked, so memory does not grow with every live game saved to the share.
@@ -120,6 +120,11 @@ class ReplayPool:
             record, state = load_transcript(path)
         except Exception:
             log.exception("Not replaying %s: it cannot be read.", path)
+            return False
+        # Recorded games are there to show again games an LLM played, and
+        # `uv run batch` and `kickoff --save` write scripted ones beside them.
+        if record.get("players") == "scripted":
+            log.info("Not replaying %s: it was played by scripted players.", path)
             return False
         try:
             replays = replays_exactly(state, self.board)
