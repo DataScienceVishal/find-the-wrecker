@@ -1,4 +1,11 @@
-"""`uv run batch`: play a list of seeds one after another, into one folder."""
+"""`uv run batch`: play a list of seeds one after another, into one folder.
+
+A seed that already has a transcript in the folder is skipped, so after a stop
+the same command plays only what is left. With --agents the batch ends at the
+first failed call or the spend cap rather than going on to the next seed.
+Under a fault that comes and goes, going on could leave a string of games cut
+off part way, and saved() counts each of those as done for good.
+"""
 
 import argparse
 import re
@@ -8,7 +15,14 @@ from pathlib import Path
 
 from deadpan.game.board import load_board
 from deadpan.game.state import GameConfig
-from deadpan.main import play_scripted_game
+from deadpan.llm.adapter import AzureProvider
+from deadpan.llm.budget import Spend, SpendLedger
+from deadpan.main import (
+    AgentGame,
+    explain_failure,
+    play_agent_game,
+    play_scripted_game,
+)
 from deadpan.players.scripted import ScriptedPlayer
 
 FORMS = "Give them as 101-160, or as 101,104,110-112."
@@ -69,13 +83,49 @@ def read_commands(out: Path, players: str) -> list[str]:
     return [f"uv run {command} {files}" for command in ("truth", "evaluate")]
 
 
-def play_batch(seeds: list[int], out: Path) -> None:
+def spend_since(ledger: SpendLedger, before: Spend) -> Spend:
+    now = ledger.project_total()
+    prompt = now.prompt_tokens - before.prompt_tokens
+    completion = now.completion_tokens - before.completion_tokens
+    return Spend(
+        now.calls - before.calls, prompt, completion, ledger.cost(prompt, completion)
+    )
+
+
+def report_stop(seeds: list[int], game: AgentGame, out: Path) -> None:
+    seed = game.state.seed
+    if game.transcript is None:
+        print(f"Seed {seed} stopped with nothing saved.")
+    else:
+        print(
+            f"Seed {seed} stopped part way and is kept as {game.transcript.name}, "
+            "which a re-run skips."
+        )
+    after = seeds[seeds.index(seed) + 1 :]
+    if after:
+        print(f"Not reached: {runs(after)}.")
+    left = [s for s in seeds if not saved(out, s, "agents")]
+    if left:
+        print(
+            f"Start again from seed {left[0]}: run the same command, and it skips "
+            "every seed already saved."
+        )
+    else:
+        print("Every seed has a transcript now, so nothing is left to play.")
+
+
+def play_batch(seeds: list[int], out: Path, provider: AzureProvider | None) -> bool:
+    """Plays each seed with no transcript in `out` yet, with scripted players
+    when there is no provider. False when a failed call or the cap stopped it."""
+    players = "scripted" if provider is None else "agents"
     config = GameConfig()
     board = load_board(config.map_path)
+    before = None if provider is None else provider.ledger.project_total()
     finished, skipped = [], []
+    stopped: AgentGame | None = None
     for count, seed in enumerate(seeds, start=1):
         place = f"Seed {seed}, {count} of {len(seeds)}"
-        already = saved(out, seed, "scripted")
+        already = saved(out, seed, players)
         if already:
             names = ", ".join(path.name for path in already)
             print(f"{place}: skipped, the folder holds {names}.")
@@ -83,14 +133,39 @@ def play_batch(seeds: list[int], out: Path) -> None:
             continue
         print(f"{place}.")
         walkers = {name: ScriptedPlayer(name, seed, board) for name in config.names}
-        play_scripted_game(seed, board, walkers, out)
+        if provider is None:
+            play_scripted_game(seed, board, walkers, out)
+        else:
+            game = play_agent_game(seed, board, walkers, provider, out)
+            if game.failure is not None:
+                stopped = game
+                break
         finished.append(seed)
-    print(f"\nFinished: {runs(finished) or 'none'}.")
+
+    print()
+    if stopped is not None:
+        print(explain_failure(stopped.failure, provider.settings) + "\n")
+    print(f"Finished: {runs(finished) or 'none'}.")
     if skipped:
         print(f"Skipped, already saved: {runs(skipped)}.")
-    print(f"Read the games in {out} with:")
-    for command in read_commands(out, "scripted"):
-        print(f"  {command}")
+    if stopped is not None:
+        report_stop(seeds, stopped, out)
+    if provider is None:
+        print("Scripted players call nothing, so there is no spend to report.")
+    else:
+        print(f"This batch, from the ledger: {spend_since(provider.ledger, before)}.")
+        if not provider.ledger.priced:
+            print(
+                "It has no USD figure, as LLM_PRICE_INPUT_PER_M and "
+                "LLM_PRICE_OUTPUT_PER_M are not set."
+            )
+    # With no file to match, zsh refuses the pattern and bash hands it to
+    # evaluate unexpanded, so either way the commands would fail.
+    if any(out.glob(f"seed-*-{players}*.json")):
+        print(f"Read the games in {out} with:")
+        for command in read_commands(out, players):
+            print(f"  {command}")
+    return stopped is None
 
 
 def main() -> None:
@@ -106,9 +181,24 @@ def main() -> None:
         default=Path("transcripts") / "batch",
         help="The folder the transcripts go in. Default: transcripts/batch.",
     )
+    parser.add_argument(
+        "--agents",
+        action="store_true",
+        help=(
+            "LLM players speak and vote in meetings. This calls Azure OpenAI and "
+            "costs money. Without it the players are scripted and nothing is called."
+        ),
+    )
     args = parser.parse_args()
     try:
         seeds = parse_seeds(args.seeds)
     except ValueError as error:
         parser.error(str(error))
-    play_batch(seeds, args.out)
+    provider = None
+    if args.agents:
+        try:
+            provider = AzureProvider()
+        except RuntimeError as missing:
+            raise SystemExit(str(missing)) from None
+    if not play_batch(seeds, args.out, provider):
+        raise SystemExit(1)

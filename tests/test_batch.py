@@ -1,13 +1,18 @@
-"""`uv run batch` with scripted players."""
+"""`uv run batch` with scripted players, and with the stand-in wherever Azure
+would answer."""
 
 import glob
+import json
 import shlex
 import shutil
 
 import pytest
+from stand_in import FakeAzure, plays_safe, refused
 
 from deadpan import evaluate
-from deadpan.batch import main, parse_seeds, saved
+from deadpan.batch import main, parse_seeds, runs, saved
+from deadpan.llm.adapter import LedgerUnwritable, ProviderError
+from deadpan.llm.budget import BudgetExceeded, SpendLedger
 from deadpan.review import load_games
 
 
@@ -61,6 +66,20 @@ def test_seeds_that_cannot_be_read_are_refused(text, problem):
     with pytest.raises(ValueError) as refused:
         parse_seeds(text)
     assert problem in str(refused.value)
+
+
+@pytest.mark.parametrize(
+    ("seeds", "text"),
+    [
+        ([101], "101"),
+        ([101, 102, 103], "101-103"),
+        ([101, 104, 110, 111, 112], "101,104,110-112"),
+        ([7, 3, 4], "7,3-4"),
+    ],
+)
+def test_a_list_of_seeds_is_printed_the_way_seeds_takes_it(seeds, text):
+    assert runs(seeds) == text
+    assert parse_seeds(text) == seeds
 
 
 def test_the_command_refuses_bad_seeds_before_playing(tmp_path, monkeypatch, capsys):
@@ -146,3 +165,193 @@ def test_a_second_scripted_batch_plays_only_the_seed_not_saved(
         "seed-103-scripted.json",
         "seed-104-scripted.json",
     ]
+
+
+class BookingAzure(FakeAzure):
+    """Checks the ledger before each call and books the reply after it, as
+    AzureProvider does, so a game that stops part way has paid calls."""
+
+    def complete(self, messages, **kwargs):
+        self.ledger.check()
+        completion = super().complete(messages, **kwargs)
+        self.ledger.record(completion.prompt_tokens, completion.completion_tokens)
+        return completion
+
+
+def azure_from_now_on(monkeypatch, provider):
+    """The provider the batch gets when it builds AzureProvider()."""
+    monkeypatch.setattr("deadpan.batch.AzureProvider", lambda: provider)
+    return provider
+
+
+def down_after(transcript, failure, replies=0):
+    """Plays safe until `transcript` is saved and `replies` more replies have
+    gone back, then answers every call with `failure`."""
+    sent = 0
+
+    def answer(messages):
+        nonlocal sent
+        if transcript.exists():
+            if sent == replies:
+                return failure
+            sent += 1
+        return plays_safe(messages)
+
+    return answer
+
+
+def llm_batch(monkeypatch, out):
+    batch(monkeypatch, "--seeds", "101-103", "--out", str(out), "--agents")
+
+
+def test_three_seeds_with_llm_players_write_three_transcripts(
+    tmp_path, monkeypatch, capsys
+):
+    out = tmp_path / "batch"
+    ledger = SpendLedger(path=tmp_path / "ledger.json")
+    provider = azure_from_now_on(monkeypatch, BookingAzure(plays_safe, ledger))
+    llm_batch(monkeypatch, out)
+    saved_games = sorted(out.iterdir())
+    assert [path.name for path in saved_games] == [
+        "seed-101-agents.json",
+        "seed-102-agents.json",
+        "seed-103-agents.json",
+    ]
+    records = [json.loads(path.read_text("utf-8")) for path in saved_games]
+    assert [record["state"]["seed"] for record in records] == [101, 102, 103]
+    assert all(record["finished"] for record in records)
+    assert sum(record["spend"]["calls"] for record in records) == len(
+        provider.stand_in.requests
+    )
+    printed = capsys.readouterr().out
+    assert "Finished: 101-103." in printed
+    assert f"This batch, from the ledger: {ledger.project_total()}." in printed
+    assert "LLM_PRICE_INPUT_PER_M and LLM_PRICE_OUTPUT_PER_M are not set" in printed
+
+
+def test_a_second_batch_skips_all_three_and_makes_no_call(
+    tmp_path, monkeypatch, capsys
+):
+    out = tmp_path / "batch"
+    ledger = SpendLedger(path=tmp_path / "ledger.json")
+    azure_from_now_on(monkeypatch, BookingAzure(plays_safe, ledger))
+    llm_batch(monkeypatch, out)
+    capsys.readouterr()
+
+    again = azure_from_now_on(monkeypatch, BookingAzure(plays_safe, ledger))
+    llm_batch(monkeypatch, out)
+    printed = capsys.readouterr().out
+    assert again.stand_in.requests == []
+    for count, seed in enumerate((101, 102, 103), start=1):
+        assert (
+            f"Seed {seed}, {count} of 3: skipped, the folder holds "
+            f"seed-{seed}-agents.json." in printed
+        )
+    assert "Finished: none." in printed
+    assert "This batch, from the ledger: 0 calls, 0 in / 0 out" in printed
+    assert len(list(out.iterdir())) == 3
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        ProviderError("NotFoundError", status_code=404),
+        BudgetExceeded("deadpan has spent $4.00 of its $4.00 ceiling."),
+        LedgerUnwritable("The spend ledger could not be written."),
+    ],
+    ids=["provider-error", "budget-exceeded", "ledger-unwritable"],
+)
+def test_an_azure_failure_on_the_second_seed_stops_the_batch_there(
+    failure, tmp_path, monkeypatch, capsys
+):
+    out = tmp_path / "batch"
+    ledger = SpendLedger(path=tmp_path / "ledger.json")
+    answer = down_after(out / "seed-101-agents.json", failure)
+    azure_from_now_on(monkeypatch, BookingAzure(answer, ledger))
+    with pytest.raises(SystemExit) as stopped:
+        llm_batch(monkeypatch, out)
+    assert stopped.value.code == 1
+    assert [path.name for path in out.iterdir()] == ["seed-101-agents.json"]
+    printed = capsys.readouterr().out
+    assert "Seed 103, 3 of 3" not in printed
+    assert "Finished: 101." in printed
+    assert "Seed 102 stopped with nothing saved." in printed
+    assert "Not reached: 103." in printed
+    assert "Start again from seed 102" in printed
+
+    azure_from_now_on(monkeypatch, BookingAzure(plays_safe, ledger))
+    llm_batch(monkeypatch, out)
+    printed = capsys.readouterr().out
+    assert "Seed 101, 1 of 3: skipped" in printed
+    assert "Seed 102, 2 of 3.\n" in printed
+    assert "Finished: 102-103." in printed
+    assert len(list(out.iterdir())) == 3
+
+
+def test_a_game_cut_off_part_way_is_kept_and_the_rerun_starts_after_it(
+    tmp_path, monkeypatch, capsys
+):
+    out = tmp_path / "batch"
+    ledger = SpendLedger(
+        path=tmp_path / "ledger.json", price_input_per_m=0.25, price_output_per_m=2.00
+    )
+    timeout = ProviderError("APITimeoutError")
+    answer = down_after(out / "seed-101-agents.json", timeout, replies=3)
+    azure_from_now_on(monkeypatch, BookingAzure(answer, ledger))
+    with pytest.raises(SystemExit):
+        llm_batch(monkeypatch, out)
+    kept = json.loads((out / "seed-102-agents.json").read_text("utf-8"))
+    assert (kept["finished"], kept["spend"]["calls"]) == (False, 3)
+    printed = capsys.readouterr().out
+    assert (
+        "Seed 102 stopped part way and is kept as seed-102-agents.json, "
+        "which a re-run skips." in printed
+    )
+    assert "Start again from seed 103" in printed
+    assert f"This batch, from the ledger: {ledger.project_total()}." in printed
+    assert "LLM_PRICE_INPUT_PER_M" not in printed
+
+    azure_from_now_on(monkeypatch, BookingAzure(plays_safe, ledger))
+    llm_batch(monkeypatch, out)
+    printed = capsys.readouterr().out
+    assert (
+        "Seed 102, 2 of 3: skipped, the folder holds seed-102-agents.json." in printed
+    )
+    assert "Finished: 103." in printed
+
+
+def test_a_last_seed_cut_off_part_way_leaves_nothing_to_start_from(
+    tmp_path, monkeypatch, capsys
+):
+    out = tmp_path / "batch"
+    ledger = SpendLedger(path=tmp_path / "ledger.json")
+    timeout = ProviderError("APITimeoutError")
+    answer = down_after(out / "seed-101-agents.json", timeout, replies=3)
+    azure_from_now_on(monkeypatch, BookingAzure(answer, ledger))
+    with pytest.raises(SystemExit):
+        batch(monkeypatch, "--seeds", "101-102", "--out", str(out), "--agents")
+    printed = capsys.readouterr().out
+    assert "Not reached" not in printed
+    assert "Every seed has a transcript now, so nothing is left to play." in printed
+
+
+def test_a_batch_stopped_at_its_first_seed_offers_no_command_to_read(
+    tmp_path, monkeypatch, capsys
+):
+    out = tmp_path / "batch"
+    ledger = SpendLedger(path=tmp_path / "ledger.json")
+    azure_from_now_on(monkeypatch, BookingAzure(refused, ledger))
+    with pytest.raises(SystemExit):
+        llm_batch(monkeypatch, out)
+    printed = capsys.readouterr().out
+    assert "Finished: none." in printed
+    assert "Start again from seed 101" in printed
+    assert "uv run" not in printed
+
+
+def test_llm_players_without_azure_settings_stop_before_any_game(tmp_path, monkeypatch):
+    out = tmp_path / "batch"
+    with pytest.raises(SystemExit) as stopped:
+        llm_batch(monkeypatch, out)
+    assert "Cannot call Azure: AZURE_OPENAI_ENDPOINT" in str(stopped.value.code)
+    assert not out.exists()
