@@ -203,6 +203,44 @@ def test_counting_refuters_who_voted_for_the_wrecker():
     assert refuters_voting_for_the_wrecker(state, check_claims(state)) == (1, 3)
 
 
+# Ticks 3 and 4 alike: Ada alone in the Store, Bram alone in the Tower, and
+# nobody else placed to say where either of them was.
+APART = [
+    Sighting(tick=tick, seat=seat, room=room, others=others)
+    for tick in (3, 4)
+    for seat, room, others in [
+        ("Ada", "Store", []),
+        ("Bram", "Tower", []),
+        ("Cleo", "Dock", []),
+        ("Dev", "Hall", ["Esme", "Finn"]),
+        ("Esme", "Hall", ["Dev", "Finn"]),
+        ("Finn", "Hall", ["Dev", "Esme"]),
+    ]
+]
+
+
+def test_a_keeper_who_disproves_two_wrecker_claims_holds_one_disproof():
+    twice = Statement(
+        seat="Bram",
+        round=1,
+        claims=[Claim(tick=3, room="Store"), Claim(tick=4, room="Store")],
+    )
+    state = one_meeting(twice, sightings=APART, votes=[Vote(seat="Ada", choice="Bram")])
+    checks = check_claims(state)
+    assert [c.refuted_by for c in checks] == [["Ada"], ["Ada"]]
+    assert refuters_voting_for_the_wrecker(state, checks) == (1, 1)
+
+
+def test_a_keeper_who_lies_gives_nobody_a_disproof_to_hold():
+    votes = [Vote(seat="Cleo", choice="Bram"), Vote(seat="Dev", choice="Bram")]
+    state = one_meeting(
+        says("Ada", "Tower"), says("Bram", "Tower", ["Dev"]), votes=votes
+    )
+    checks = check_claims(state)
+    assert checks[0].refuted_by == ["Cleo", "Dev"]
+    assert refuters_voting_for_the_wrecker(state, checks) == (0, 0)
+
+
 @pytest.mark.skipif(not FIRST_LIVE_GAME.exists(), reason="no first live game recorded")
 def test_the_first_live_game():
     _, state = load_transcript(FIRST_LIVE_GAME)

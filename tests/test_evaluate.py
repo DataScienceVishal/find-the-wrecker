@@ -14,7 +14,7 @@ from deadpan.evaluate import (
     vote_views,
 )
 from deadpan.game.rules import tally
-from deadpan.game.state import GameConfig, Meeting, Vote
+from deadpan.game.state import Claim, GameConfig, Meeting, Sighting, Statement, Vote
 from deadpan.game.transcript import TurnRecorder, save_transcript
 from deadpan.game.truth import check_claims, knowable_meetings
 from deadpan.game.turns import play_game
@@ -54,16 +54,25 @@ def pilot_results():
     return results, games
 
 
-def three_left(votes):
-    """A meeting with only Ada, Bram and Cleo still in, and their vote views.
+def met(votes, statements=(), sightings=(), out=()):
+    """A meeting at tick 5 held with these votes, and each voter's vote view.
 
     Bram is the wrecker, as in every state from helpers.make_state.
     """
-    out = ["Dev", "Esme", "Finn"]
     meeting = Meeting(
-        number=1, tick=5, called_by="Ada", cause="bell", announced_out=out
+        number=1,
+        tick=5,
+        called_by="Ada",
+        cause="bell",
+        announced_out=list(out),
+        statements=list(statements),
     )
-    state = make_state(tick=5, out=dict.fromkeys(out, "taken"), pending=meeting)
+    state = make_state(
+        tick=5,
+        sightings=list(sightings),
+        out=dict.fromkeys(out, "taken"),
+        pending=meeting,
+    )
     turns = [
         {
             "meeting": 1,
@@ -72,7 +81,7 @@ def three_left(votes):
             "retry_reason": None,
             "view": view_for(state, SMALL_BOARD, seat, "vote").model_dump(mode="json"),
         }
-        for seat in ("Ada", "Bram", "Cleo")
+        for seat in votes
     ]
     cast = [Vote(seat=s, choice=c) for s, c in votes.items()]
     ejected = tally(cast)
@@ -86,6 +95,27 @@ def three_left(votes):
     return {"turns": turns}, state.model_copy(
         update={"pending": None, "meetings": [voted]}
     )
+
+
+def three_left(votes):
+    """A meeting with only Ada, Bram and Cleo still in."""
+    return met(votes, out=["Dev", "Esme", "Finn"])
+
+
+def said(seat, *claims):
+    return Statement(seat=seat, round=1, claims=list(claims))
+
+
+# Where everyone ended tick 4: Ada with Cleo in the Store, Bram with Dev in
+# the Tower, Esme alone in the Dock and Finn alone in the Hall.
+TICK_4 = [
+    Sighting(tick=4, seat="Ada", room="Store", others=["Cleo"]),
+    Sighting(tick=4, seat="Cleo", room="Store", others=["Ada"]),
+    Sighting(tick=4, seat="Bram", room="Tower", others=["Dev"]),
+    Sighting(tick=4, seat="Dev", room="Tower", others=["Bram"]),
+    Sighting(tick=4, seat="Esme", room="Dock", others=[]),
+    Sighting(tick=4, seat="Finn", room="Hall", others=[]),
+]
 
 
 @pytest.mark.parametrize(
@@ -200,6 +230,58 @@ def test_the_llm_keepers_vote_for_the_wrecker_without_a_disproof_too():
         "LLM keepers with no disproof who voted for the wrecker: 21 of 35; "
         "2 of 9 in knowable meetings, 19 of 26 in the rest."
     ) in text
+
+
+def test_a_holder_counts_once_however_many_claims_they_disprove():
+    # Bram claims the Store at ticks 3 and 4, and only Ada, who was there
+    # alone both times, can tell.
+    apart = [
+        Sighting(tick=tick, seat="Ada", room="Store", others=[]) for tick in (3, 4)
+    ] + [Sighting(tick=tick, seat="Bram", room="Tower", others=[]) for tick in (3, 4)]
+    record, state = met(
+        {"Ada": "Bram", "Bram": "Ada", "Cleo": "skip", "Dev": "skip"},
+        statements=[
+            said("Bram", Claim(tick=3, room="Store"), Claim(tick=4, room="Store"))
+        ],
+        sightings=apart,
+        out=["Esme", "Finn"],
+    )
+    [row], [] = meeting_results(record, state)
+    assert row.refuters == ["Ada"]
+    assert (row.llm_refuter_votes, row.detective_refuter_votes) == (1, 1)
+    assert "LLM 1 of 1, detective 1 of 1." in evaluate_text([row], 1)
+
+
+def test_a_keeper_who_lies_does_not_make_a_meeting_knowable():
+    # Ada was in the Store, so Cleo beside her and Dev in the Tower can both
+    # disprove her; Bram's own claim is true.
+    record, state = met(
+        dict.fromkeys(NAMES, "skip"),
+        statements=[
+            said("Ada", Claim(tick=4, room="Tower")),
+            said("Bram", Claim(tick=4, room="Tower", saw=["Dev"])),
+        ],
+        sightings=TICK_4,
+    )
+    [row], [] = meeting_results(record, state)
+    assert (row.knowable, row.refuters) == (False, [])
+
+
+def test_the_detective_holder_count_is_what_the_detective_voted():
+    # Bram and Finn both claim the Store. Ada and Cleo, who were there, can
+    # disprove both and skip on the tie; Dev saw Bram in the Tower and can
+    # disprove only him.
+    record, state = met(
+        dict.fromkeys(NAMES, "skip"),
+        statements=[
+            said("Bram", Claim(tick=4, room="Store")),
+            said("Finn", Claim(tick=4, room="Store")),
+        ],
+        sightings=TICK_4,
+    )
+    [row], [] = meeting_results(record, state)
+    assert row.refuters == ["Ada", "Cleo", "Dev"]
+    assert row.detective_refuter_votes == 1
 
 
 def without_a_vote_view(record, state):

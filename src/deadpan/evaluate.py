@@ -21,7 +21,7 @@ from pydantic import BaseModel, Field
 
 from deadpan.game.rules import tally
 from deadpan.game.state import GameState, Meeting, Vote
-from deadpan.game.truth import check_claims
+from deadpan.game.truth import check_claims, wrecker_refuters
 from deadpan.game.views import View
 from deadpan.players.detective import DetectivePlayer
 from deadpan.players.scripted import ScriptedPlayer
@@ -125,14 +125,7 @@ def meeting_results(
                 f"which has no vote view for {', '.join(missing)}"
             )
             continue
-        refuters = sorted(
-            {
-                keeper
-                for c in checks
-                if c.meeting == meeting.number and c.is_wrecker
-                for keeper in c.refuted_by
-            }
-        )
+        refuters = wrecker_refuters(checks, meeting.number)
         detective = {
             seat: DetectivePlayer().take_turn(view)["vote"]
             for seat, view in views.items()

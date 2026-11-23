@@ -131,19 +131,29 @@ def knowable_meetings(checks: list[ClaimCheck]) -> list[int]:
     return sorted({c.meeting for c in checks if c.is_wrecker and c.refuted_by})
 
 
+def wrecker_refuters(checks: list[ClaimCheck], meeting: int) -> list[str]:
+    """The keepers holding a disproof of a wrecker claim in this meeting, each
+    named once however many of the wrecker's claims they disproved. A keeper's
+    claim disproved by another keeper is no evidence against the wrecker, so
+    it does not count."""
+    return sorted(
+        {
+            keeper
+            for c in checks
+            if c.meeting == meeting and c.is_wrecker
+            for keeper in c.refuted_by
+        }
+    )
+
+
 def refuters_voting_for_the_wrecker(
     state: GameState, checks: list[ClaimCheck]
 ) -> tuple[int, int]:
     """Of the keepers holding a disproof of a wrecker claim, how many then voted
-    for the wrecker, out of how many. Each keeper counts once per meeting."""
+    for the wrecker, out of how many, added up meeting by meeting."""
     voted = total = 0
     for meeting in state.meetings:
-        refuters = {
-            keeper
-            for c in checks
-            if c.meeting == meeting.number and c.is_wrecker
-            for keeper in c.refuted_by
-        }
+        refuters = wrecker_refuters(checks, meeting.number)
         choices = {vote.seat: vote.choice for vote in meeting.votes}
         total += len(refuters)
         voted += sum(choices.get(keeper) == state.wrecker for keeper in refuters)
