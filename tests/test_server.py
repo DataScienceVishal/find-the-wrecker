@@ -472,6 +472,30 @@ def test_status_answers_with_a_ledger_that_parses_but_lacks_its_counts(tmp_path)
     assert status.json()["live_blocked"] == NO_LEDGER
 
 
+def test_a_status_flood_logs_the_ledger_failure_once(tmp_path, caplog):
+    # Each line names the ledger's path and what is wrong with it, and the
+    # Log Analytics workspace the server's log goes to has a daily cap.
+    (tmp_path / "spend.json").write_text("{", encoding="utf-8")
+    chosen = programme(tmp_path)
+    parts = parts_for(tmp_path)
+    parts.blocked = chosen.blocked
+    with (
+        caplog.at_level(logging.INFO, logger="deadpan.server.games"),
+        TestClient(create_app(parts)) as client,
+    ):
+        for _ in range(100):
+            client.get("/status")
+        chosen.ledger.path.write_text('{"total": ', encoding="utf-8")
+        client.get("/status")
+        chosen.ledger.path.unlink()
+        chosen.ledger.record(1, 1)
+        client.get("/status")
+    # Once for each problem as it begins, and once when it is over.
+    lines = [(r.levelname, "bytes" in r.getMessage()) for r in caplog.records]
+    assert lines == [("WARNING", True), ("WARNING", True), ("INFO", False)]
+    assert "can be read again" in caplog.records[-1].getMessage()
+
+
 def test_the_address_is_read_from_every_forwarded_header_line(tmp_path):
     lines = [("x-forwarded-for", "6.6.6.6"), ("x-forwarded-for", "203.0.113.9")]
     with TestClient(create_app(parts_for(tmp_path))) as client:

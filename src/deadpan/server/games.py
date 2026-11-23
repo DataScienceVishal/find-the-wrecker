@@ -194,6 +194,7 @@ class Programme:
         self.rng = rng
         self.cool_down = cool_down
         self._ledger_failed = False
+        self._ledger_problem: str | None = None
 
     def blocked(self) -> str | None:
         """Why a live game may not start now, or None when one may."""
@@ -218,6 +219,7 @@ class Programme:
         try:
             self.ledger.check()
         except BudgetExceeded:
+            self._note_ledger(None)
             return SPENT
         except FileNotFoundError:
             # Not logged here, where every /status would log it: the server
@@ -226,13 +228,27 @@ class Programme:
         except (OSError, ValueError) as problem:
             # A damaged ledger, or a share that stopped answering: no live game
             # without a ledger that can be trusted, but recorded games go on.
-            log.warning("The spend ledger cannot be read: %s", problem)
+            self._note_ledger(str(problem))
             return NO_LEDGER
+        self._note_ledger(None)
         # Checked last, so that when the day is used up or the budget spent,
         # /status names that rather than a wait that will be over in minutes.
         if self.cool_down.active():
             return COOLING_DOWN
         return None
+
+    def _note_ledger(self, problem: str | None) -> None:
+        """Logs the ledger's problem as it begins and ends, and not each time
+        blocked() runs into it: every /status runs blocked(), and a flood of
+        them would each write a line to the server's log, which is billed by
+        the GB and capped."""
+        if problem == self._ledger_problem:
+            return
+        if problem is None:
+            log.info("The spend ledger can be read again.")
+        else:
+            log.warning("The spend ledger cannot be read: %s", problem)
+        self._ledger_problem = problem
 
     def next_game(self) -> NextGame:
         reason = self.blocked()
