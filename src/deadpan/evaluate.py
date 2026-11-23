@@ -47,7 +47,7 @@ class MeetingResult(BaseModel):
     recorded_votes: dict[str, str] = Field(default_factory=dict)
 
 
-# What the first row calls the players a transcript's `players` field names.
+# The first row's label for each value of a transcript's `players` field.
 VOTERS = {"agents": "LLM", "scripted": "scripted"}
 
 

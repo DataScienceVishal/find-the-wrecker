@@ -139,7 +139,7 @@ az containerapp update -n find-the-wrecker-api -g $RG --set-env-vars AZURE_OPENA
 
 Check that all four are set in the shell first. An endpoint or key that reaches the app empty is logged when it starts, empty prices show only in `/status`, and either way the app refuses live games.
 
-On revision `find-the-wrecker-api--0000002`, after these steps, `/status` gave `"players": "agents"`, `"persistent": true`, `"live_blocked": null`, 11 `recorded_games`, 10 live games and 180 streaming minutes left. CORS sent `access-control-allow-origin` for `https://vishalkhan.me` and nothing for another origin, `/live` answered 200 with `text/event-stream`, and `/health` answered 200. When checking `/live` by hand, hang up within 10 seconds, with curl's `--max-time 5` for instance: a stream held longer can start a live game, which is paid for. The page needs the app's address:
+On revision `find-the-wrecker-api--0000002`, after these steps, `/status` gave `"players": "agents"`, `"persistent": true`, `"live_blocked": null`, 11 `recorded_games`, 10 live games and 180 streaming minutes left. CORS sent `access-control-allow-origin` for `https://vishalkhan.me` and nothing for another origin, `/live` answered 200 with `text/event-stream`, and `/health` answered 200. When checking `/live` by hand, hang up within 10 seconds, with curl's `--max-time 5` for instance: a stream held longer can start a live game, which is paid for. The page reads the address from `DEADPAN_API` in `src/deadpan/config.ts` in the site's repository:
 
 ```bash
 az containerapp show -n find-the-wrecker-api -g $RG --query properties.configuration.ingress.fqdn -o tsv
@@ -153,7 +153,7 @@ az containerapp show -n find-the-wrecker-api -g $RG --query properties.configura
 
 Container Apps' HTTP ingress ends every request at 240 seconds: [Ingress in Azure Container Apps](https://learn.microsoft.com/en-us/azure/container-apps/ingress-overview) gives "Request time out is 240 seconds", with no setting for it. A game that runs longer has its stream cut part way. The page's EventSource then reconnects after the 1,000 ms the stream's first event asked for, sending the last id it got as `Last-Event-ID`, and the server sends only the events after that one; `tests/test_server.py` checks the resume.
 
-Nobody has seen that happen on Azure yet. The first public game, at about 23:46 UTC on 2026-11-22, took 76 seconds and ended at its first meeting, with the wrecker sent ashore. Its transcript is on the share, not in this repository.
+Nobody has seen that happen on Azure yet. The first public game, at about 23:46 UTC on 2026-11-22, took 76 seconds, timed from the page's stream in headless Chrome, and ended at its first meeting, with the wrecker sent ashore. Its transcript is on the share, not in this repository.
 
 ## Limits on watching
 
@@ -175,6 +175,6 @@ Two settings would limit how long that goes unnoticed and what logging adds to i
 
 In the portal's budget form the filter for this is ResourceId, as there is no plain Resource filter, and a resource created that day is not listed until its cost data catches up, 8 to 24 hours later.
 
-The second is a daily cap of 0.2 GB on the Log Analytics workspace the environment writes to, which the twin's app shares.
+The second is a daily cap of 0.2 GB on the Log Analytics workspace the environment writes to, which the twin's app shares: far above the near-zero volume the workspace billed in the 30 days to 2026-11-22, so it only bites if something floods the logs.
 
-A 25 USD budget on the subscription in Cost Management, with an alert at 100%, would only warn, since the guards in the README are what stop the spending on calls, but it is the one figure that covers the server's ledger and a laptop's together. Every budget amount is in the subscription's billing currency, so a USD figure has to be converted first.
+A monthly budget on the whole subscription in Cost Management, set below what the subscription's credit can absorb, with an alert at 100%, would only warn, since the guards in the README are what stop the spending on calls, but it is the one figure that covers the server's ledger and a laptop's together. Every budget amount is in the subscription's billing currency, so a USD figure has to be converted first.

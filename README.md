@@ -8,13 +8,13 @@ Six players keep a lighthouse running overnight, and one of them, the wrecker, i
 
 ![The page replaying pilot seed 11: Dev's claim of the Cottage at tick 1 is marked false, disproved by what Cleo, Esme and Finn saw.](docs/img/lie-on-the-map.png)
 
-*A recorded pilot game, not a live one: seed 11, replayed locally through the live page's code. Dev, the wrecker, claims the Cottage at tick 1 with Esme and Finn; he was in the Yard, and Cleo, Esme and Finn, in the Cottage, all hold a disproof.*
+*A recorded pilot game, not a live one: seed 11, replayed locally through the page's code at the site's commit 8707298. Dev, the wrecker, claims the Cottage at tick 1 with Esme and Finn; he was in the Yard, and Cleo, Esme and Finn, in the Cottage, all hold a disproof.*
 
-So far the measure has not separated gpt-5-mini from a simple rule. The pilot has 12 meetings whose votes can be cast again, from the view of the game each player had at the time. In those the LLM players sent the wrecker ashore 7 times, where random voters would average 1.3.
+So far gpt-5-mini has sent the wrecker ashore about as often as a rule that reads no claim. The pilot has 12 meetings whose votes can be cast again, from the view of the game each player had at the time. In those the LLM players sent the wrecker ashore 7 times, where random voters would average 1.3.
 
 A scripted rule voting from the same views did it 6 times without reading a claim. A keeper votes for a player it saw in the body's room in the last three ticks, and otherwise for the player the meeting's caller accused. That accusation came from a gpt-5-mini statement, so the rule borrows the LLM's suspicion rather than replacing it. In the 7 meetings where no keeper held a disproof, the LLM players and the rule each sent the wrecker ashore 5 times.
 
-Keepers who held a disproof voted for the wrecker 6 times in 9, and the other keepers in those meetings 2 times in 9. With 9 seats, and the votes in one meeting moving together, that cannot show whether holding a disproof changes a vote. A 60-game batch is planned and has not been run with gpt-5-mini; [What the batch can show](#what-the-batch-can-show) gives the smallest effect it could detect.
+Keepers who held a disproof voted for the wrecker 6 times in 9, the other keepers in those meetings 2 times in 9, and keepers in meetings where nobody held a disproof 19 times in 26. With 9 seats, and the votes in one meeting moving together, that cannot show whether holding a disproof changes a vote. A 60-game batch is planned and has not been run with gpt-5-mini; [What the batch can show](#what-the-batch-can-show) gives the smallest effect it could detect.
 
 ## The pilot
 
@@ -49,19 +49,15 @@ Four players named Bram as their suspect. Bram's first vote was for himself, "Mu
 
 Where nobody held a disproof, the scripted rule did as well as the LLM players, 5 of 7. Its fallback borrows the caller's suspect from a recorded gpt-5-mini statement: in seed 4, where no keeper had seen anyone in the body's room in the last three ticks, all four of its votes for Bram follow the caller, Finn, who said "Bram disappeared after t1".
 
-The detective scores claims by the rule that decides who holds a disproof, so in the 9 holder seats it voted for the wrecker every time: a ceiling for using the evidence, not a rival player. Where it holds no disproof it mostly skips, which is why its table sends the wrecker ashore only twice. Elsewhere only its rule for the lone player last seen alive with the victim in the body's room fired, which sent the wrecker ashore in seed 5's second meeting.
+The detective scores claims by the rule that decides who holds a disproof, so in the 9 holder seats it voted for the wrecker every time: a ceiling for using the evidence, not a rival player. With no disproof it votes only for a lone player last seen with the victim in the body's room, and otherwise skips, which is why its table sends the wrecker ashore twice, once in each kind of meeting. Its rule for a strike it saw never fires, because the scripted wrecker strikes only when alone with its target; none of the pilot's 18 strikes had a witness, as `uv run replay` shows for each. Only one knowable meeting split the LLM and detective tables (McNemar p = 1.0).
 
-Its rule for a strike it saw never fires: the scripted wrecker strikes only when alone with its target, and none of the pilot's 18 strikes had a witness, nor any of the 95 in scripted play of seeds 101 to 160. Only one knowable meeting split the LLM and detective tables (McNemar p = 1.0).
-
-One name carries much of both baseline rates. Bram was the wrecker in four of the seven meetings without a disproof (seeds 1, 3, 4 and 8), and `evaluate`'s per-name lines show keepers voting for him in 14 of 15 seats as the wrecker and 7 of 17 while innocent, against 5 of 105 for the other five names innocent. Eleven games cannot separate a bias against the name from the route his scripted walker takes.
+One name carries much of both rates the holders are compared with. Bram was the wrecker in four of the seven meetings without a disproof (seeds 1, 3, 4 and 8), and `evaluate`'s per-name lines show keepers voting for him in 14 of 15 seats as the wrecker and 7 of 17 while innocent, against 5 of 105 for the other five names innocent. Ten re-voted games cannot separate a bias against the name from the route his scripted walker takes.
 
 ### What the batch can show
 
-The batch can settle this only for a large effect. Its scripted rehearsal, `uv run batch --seeds 101-160` and then `uv run evaluate rehearsal/seed-*-scripted*.json`, prints "60 from 54 of the 60 games": six seeds end with the jobs done before any meeting, and the seed fixes everything up to the first.
+The batch can show whether holding a disproof changes a vote only if the effect is large. Its scripted rehearsal, `uv run batch --seeds 101-160` and then `uv run evaluate rehearsal/seed-*-scripted*.json`, prints "Meetings re-voted: 60 from 54 of the 60 games": 54 games reach a first meeting, which the seed fixes because movement is scripted, six end with the jobs done before any meeting, and the other six meetings are second meetings that depend on the votes. At the pilot's rates, 5 of 12 meetings knowable and 9 holder seats in those 5, about 60 meetings give roughly 25 knowable meetings and 45 holder seats. Both will move once gpt-5-mini plays the later meetings, and the rehearsal's own knowable count is no guide, since its wrecker's claims are scripted.
 
-At the pilot's rates, 5 of 12 meetings knowable and 9 holder seats in those 5, 60 meetings give roughly 25 knowable meetings and 45 holder seats. Both will move once gpt-5-mini plays, and the rehearsal's own knowable count is no guide, since its wrecker's claims are scripted.
-
-With 45 holder seats against the 45 other keepers in those meetings, and the pilot's base rate of 2 in 9, a two-proportion test at 80% power and 5% two-sided detects a gap of about 30 points (normal approximation): holders would have to vote for the wrecker about half the time. Votes in one meeting move together, so the real gap needed is larger. A smaller effect, or none, will look like noise.
+With 45 holder seats against the 45 other keepers in those meetings, at the pilot's rate of 2 in 9 for those other keepers, a two-proportion test at 80% power and 5% two-sided detects a gap of about 30 points (normal approximation): holders would have to vote for the wrecker about half the time. Votes in one meeting move together, so the real gap needed is larger. A smaller effect, or none, will look like noise.
 
 ## How a game runs
 
@@ -89,7 +85,7 @@ uv run pytest
 
 The suite makes no call to Azure. pytest-socket blocks sockets only inside a test, and the OpenAI SDK would retry its error into an apparent Azure failure, so `tests/conftest.py` also clears the Azure and server settings before collection and makes any request through httpx's real transport raise `NetworkCallInTest`, a `BaseException` that neither the SDK nor CrewAI catches; `tests/test_offline.py` checks both. Wherever Azure would answer, `tests/stand_in.py` does, with fixed replies, a legal skip or empty statement, or an error such as Azure's 404.
 
-`tests/test_boundaries.py` fails if any module but `llm/adapter.py` imports the OpenAI SDK, and `tests/test_golden.py` fails on any change to the pilot's `truth` or `evaluate` output until the files in `tests/golden/` are written again and the commit says why. The badge's workflow runs the suite before building the server's image.
+`tests/test_boundaries.py` fails if any module but `llm/adapter.py` imports the OpenAI SDK, and `tests/test_golden.py` fails on any change to the pilot's `truth` or `evaluate` output until the files in `tests/golden/` are written again with the two commands in its comment. The badge's workflow runs the suite before building the server's image.
 
 ## Playing games in the terminal
 
