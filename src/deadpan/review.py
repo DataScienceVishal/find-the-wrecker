@@ -25,7 +25,7 @@ from deadpan.game.truth import (
     refuters_voting_for_the_wrecker,
     verdicts,
 )
-from deadpan.game.views import View
+from deadpan.game.views import View, known_out
 
 
 class TranscriptError(Exception):
@@ -128,7 +128,7 @@ def _differs(state: GameState, meeting: Meeting, view: View) -> list[str]:
     ]
     if view.seen != mine:
         differs.append("sightings")
-    if view.known_out != _known_out_at(state, meeting):
+    if view.known_out != known_out(state.meetings[: meeting.number - 1], meeting):
         differs.append("list of players out")
     said = view.meeting_now.statements
     if view.phase == "vote":
@@ -144,20 +144,6 @@ def _differs(state: GameState, meeting: Meeting, view: View) -> list[str]:
     if not told:
         differs.append("statements")
     return differs
-
-
-def _known_out_at(state: GameState, meeting: Meeting) -> dict[str, str]:
-    """Who the players in this meeting were told is out, built the way
-    views._known_out builds it from the meetings held so far."""
-    known = {}
-    for earlier in state.meetings[: meeting.number - 1]:
-        for name in earlier.announced_out:
-            known.setdefault(name, "taken")
-        if earlier.ejected is not None:
-            known[earlier.ejected] = "ejected"
-    for name in meeting.announced_out:
-        known.setdefault(name, "taken")
-    return known
 
 
 def load_games(

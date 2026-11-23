@@ -97,14 +97,20 @@ def view_for(state: GameState, board: Board, seat: str, phase: Phase) -> View:
 def _known_out(state: GameState, phase: Phase) -> dict[str, str]:
     # Built from what meetings announced, never from state.out, which also
     # holds strikes that nobody has seen or found yet.
+    return known_out(state.meetings, state.pending if phase != "act" else None)
+
+
+def known_out(held: list[Meeting], current: Meeting | None) -> dict[str, str]:
+    """Who the meetings in `held`, and `current` if there is one, announced as
+    out: "taken" for a body, "ejected" for a player sent ashore."""
     known = {}
-    for meeting in state.meetings:
+    for meeting in held:
         for name in meeting.announced_out:
             known.setdefault(name, "taken")
         if meeting.ejected is not None:
             known[meeting.ejected] = "ejected"
-    if phase != "act" and state.pending is not None:
-        for name in state.pending.announced_out:
+    if current is not None:
+        for name in current.announced_out:
             known.setdefault(name, "taken")
     return known
 

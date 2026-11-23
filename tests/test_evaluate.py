@@ -467,13 +467,23 @@ def test_an_unfinished_game_counts_the_meetings_that_ended(
     assert header in out
 
 
-def test_games_recorded_at_two_commits_get_a_note(monkeypatch, capsys):
-    pilot = [PILOT / f"seed-{seed}-agents.json" for seed in (1, 2, 7)]
-    out = evaluated(monkeypatch, capsys, *pilot)
+def test_games_counted_at_two_commits_get_a_note(tmp_path, monkeypatch, capsys):
+    moved = pilot_copy(tmp_path, 2, lambda record: record.update(commit="abc1234"))
+    out = evaluated(
+        monkeypatch, capsys, PILOT / "seed-1-agents.json", moved, PILOT / "seed-3-agents.json"
+    )
     assert (
-        "Recorded at 2 commits: seed-7-agents.json at 5de384c; the rest at fcfc8e8.\n"
+        "Recorded at 2 commits: seed-2-agents.json at abc1234; the rest at fcfc8e8.\n"
         in out
     )
+
+
+def test_a_skipped_game_at_another_commit_gets_no_commit_note(monkeypatch, capsys):
+    # Seed 7 is skipped for having no turns, and only it was played at 5de384c.
+    pilot = [PILOT / f"seed-{seed}-agents.json" for seed in (1, 2, 7)]
+    out = evaluated(monkeypatch, capsys, *pilot)
+    assert "Skipped, saved before turns were kept: seed-7-agents.json." in out
+    assert "Recorded at" not in out
 
 
 def test_the_header_counts_the_games_with_no_meeting(tmp_path, monkeypatch, capsys):

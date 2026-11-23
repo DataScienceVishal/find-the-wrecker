@@ -284,9 +284,8 @@ def evaluate_text(results: list[MeetingResult], games: int, voters: str = "LLM")
         f"only {voters} {only_recorded}, only detective {only_detective}, "
         f"McNemar {p_text(mcnemar_p(only_recorded, only_detective))}."
     )
-    # By name, because pilot keepers voted for an innocent Bram far more often
-    # than for any other innocent player, and only games with other deals can
-    # show whether that follows the name or the route he was dealt.
+    # By name, so a run can show whether keepers' votes follow a name rather
+    # than what its player did. One deal cannot separate the two; many can.
     lines.append("")
     lines.append(
         f"{heading} keepers' votes for each player, out of the seats that could "
@@ -350,7 +349,10 @@ def refusals(loaded: list[tuple[Path, dict, GameState]]) -> list[str]:
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Re-vote recorded meetings with detective and random keepers."
+        description=(
+            "Re-vote recorded meetings with the detective, the scripted rule and "
+            "random keepers."
+        )
     )
     parser.add_argument("transcripts", type=Path, nargs="+")
     args = parser.parse_args()
@@ -369,6 +371,7 @@ def main():
             "first row holds the scripted keepers' own votes."
         )
     results, games, skipped, unfinished, left_out = [], 0, [], [], []
+    commits: dict[str, list[Path]] = {}
     for path, record, state in loaded:
         # load_games refused any format 2 file with meetings and no turns, so
         # a game with meetings and no turns here was saved before format 2.
@@ -376,6 +379,7 @@ def main():
             skipped.append(path.name)
             continue
         games += 1
+        commits.setdefault(record.get("commit", "unknown"), []).append(path)
         if state.winner is None:
             cut = state.pending
             unfinished.append(
@@ -391,9 +395,6 @@ def main():
             "Unfinished, so counted only up to the last meeting that ended: "
             f"{', '.join(unfinished)}."
         )
-    commits: dict[str, list[Path]] = {}
-    for path, record, _ in loaded:
-        commits.setdefault(record.get("commit", "unknown"), []).append(path)
     if len(commits) > 1:
         notes.append(f"Recorded at {len(commits)} commits: {_the_rest(commits, 'at')}.")
     notes += [f"Left out of the re-vote: {note}." for note in left_out]

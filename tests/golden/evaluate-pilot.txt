@@ -1,5 +1,4 @@
 Skipped, saved before turns were kept: seed-7-agents.json.
-Recorded at 2 commits: seed-7-agents.json at 5de384c; the rest at fcfc8e8.
 
 Meetings re-voted: 12 from 10 of the 10 games; 5 knowable, 7 not.
 
