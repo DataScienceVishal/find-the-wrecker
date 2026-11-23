@@ -18,6 +18,7 @@ from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 from typing import Literal
 
+from deadpan.llm.adapter import CALLS_STOPPED, CallsStopped
 from deadpan.server.events import EventObserver, end_event, intermission_event
 from deadpan.server.games import GameStopped, NextGame, Programme
 
@@ -65,7 +66,7 @@ class _PlannedStops(logging.Filter):
     attaches no exception to the record, so its text is all there is to go on.
     """
 
-    PLANNED = (f": {STOPPING}", f": {NOBODY_WATCHING}")
+    PLANNED = (f": {STOPPING}", f": {NOBODY_WATCHING}", f": {CALLS_STOPPED}")
 
     def filter(self, record: logging.LogRecord) -> bool:
         return not record.getMessage().endswith(self.PLANNED)
@@ -161,6 +162,10 @@ class Broadcast:
         self._thread.start()
 
     def stop(self) -> None:
+        # First, so that the referee's re-ask after a rejected reply, which
+        # comes with no observer hook before it, cannot send a call inside
+        # the wait below that would then go unbooked.
+        self.programme.stop_calls()
         with self._changed:
             self._stopped = True
             queues = list(self._queues)
@@ -318,9 +323,10 @@ class Broadcast:
     def _emit_from_game(self, kind: str, payload: dict) -> None:
         self._emit(kind, payload)
         # An LLM player is asked for each turn right after a hook, so a game
-        # ended here makes no further call to Azure. Only a retry gets past:
-        # after a rejected reply, turns.ask asks again with no hook in between.
-        # Checked after the event's pause, which stop() cuts short.
+        # ended here makes no further call to Azure. The re-ask after a
+        # rejected reply has no hook before it, and stop() reaches that call
+        # through the provider instead. Checked after the event's pause,
+        # which stop() cuts short.
         if self._stopped:
             raise _Stopping(STOPPING)
         # Read once: a viewer arriving sets it back to None from the event loop.
@@ -400,7 +406,7 @@ class Broadcast:
             self._emit("notice", {"text": game.notice})
         try:
             state = game.play(EventObserver(self._emit_from_game))
-        except _Stopping:
+        except (_Stopping, CallsStopped):
             # stop() has already ended every stream, so nobody is left to tell.
             return
         except GameStopped as stopped:

@@ -74,6 +74,14 @@ class ProviderError(RuntimeError):
         self.status_code = status_code
 
 
+CALLS_STOPPED = "the program is stopping, so this call was not sent"
+
+
+class CallsStopped(RuntimeError):
+    """Nothing was sent: AzureProvider.stop_calls() was called, because the
+    program is stopping and waits only for the call already out."""
+
+
 class LedgerUnwritable(BudgetExceeded):
     """The spend ledger could not book a call that Azure had answered and billed.
 
@@ -198,6 +206,7 @@ class AzureProvider:
         self.ledger = ledger or SpendLedger()
         # Why every call is refused, once a call could not be booked.
         self._refusal: str | None = None
+        self._stopping = False
         if self.settings.uses_v1_api:
             # AzureOpenAI would add its own /openai/deployments/... path after
             # /openai/v1/, an address Azure answers with 404.
@@ -215,6 +224,13 @@ class AzureProvider:
                 timeout=self.settings.timeout_seconds,
                 max_retries=self.settings.max_retries,
             )
+
+    def stop_calls(self) -> None:
+        """Every later call raises CallsStopped and sends nothing. The live
+        server calls this as it stops: it then waits for the call in flight to
+        be booked, and a second call, such as the re-ask after a rejected
+        reply, would be one it never books."""
+        self._stopping = True
 
     def _payload(
         self, messages: list[Message], *, max_output_tokens: int, **kwargs
@@ -242,6 +258,9 @@ class AzureProvider:
             raise LedgerUnwritable(self._refusal)
         self.ledger.check()
         payload = self._payload(messages, max_output_tokens=max_output_tokens, **kwargs)
+        # Checked last before sending, since check() above reads the share.
+        if self._stopping:
+            raise CallsStopped(CALLS_STOPPED)
         try:
             response = self._client.chat.completions.create(**payload)
         except openai.APIError as error:

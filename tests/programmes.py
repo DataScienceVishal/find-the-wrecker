@@ -45,6 +45,9 @@ class Stub:
     def outlook(self):
         return "live", 10
 
+    def stop_calls(self):
+        pass
+
 
 class LiveStub(Stub):
     """A Stub whose games the broadcast treats as live games with LLM players."""

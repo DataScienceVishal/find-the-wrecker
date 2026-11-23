@@ -16,7 +16,7 @@ from deadpan.game.board import Board
 from deadpan.game.rules import deal
 from deadpan.game.state import GameConfig, GameState
 from deadpan.game.turns import Observer
-from deadpan.llm.adapter import AzureProvider, LedgerUnwritable
+from deadpan.llm.adapter import AzureProvider, CallsStopped, LedgerUnwritable
 from deadpan.llm.budget import BudgetExceeded, SpendLedger
 from deadpan.main import DeadpanFlow, explain_failure, play_agent_game
 from deadpan.players.recorded import play_again, replays_exactly
@@ -273,6 +273,11 @@ class Programme:
         """
         return self.players == "agents" and self.blocked() is None
 
+    def stop_calls(self) -> None:
+        """Sends nothing more to Azure, for a server that is stopping."""
+        if self.provider is not None:
+            self.provider.stop_calls()
+
     @property
     def call_timeout(self) -> float:
         """Seconds the Azure client waits on each attempt at a call."""
@@ -322,7 +327,7 @@ class Programme:
                     self.transcripts,
                     observer,
                 )
-            except GameStopped:
+            except (GameStopped, CallsStopped):
                 # Nobody watching, or the server stopping: ends planned, not
                 # failures, and the next live game may start at once.
                 raise

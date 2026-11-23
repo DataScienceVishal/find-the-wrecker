@@ -5,12 +5,14 @@ import logging
 import random
 import threading
 import time
+from types import SimpleNamespace
 
 import pytest
 from helpers import ISLAND, Calendar
 from programmes import LiveStub, Paused, Stub, scripted_game
 from stand_in import FakeAzure, plays_safe
 
+from deadpan.llm.adapter import AzureProvider, CallsStopped, Message, Settings
 from deadpan.llm.budget import SpendLedger
 from deadpan.server.app import count_streaming
 from deadpan.server.broadcast import (
@@ -492,31 +494,97 @@ class HeldReply:
 
 
 class Billing(FakeAzure):
-    """Books each reply in the ledger once it is back, as AzureProvider does."""
+    """Books each reply in the ledger once it is back, and sends nothing once
+    told to stop, as AzureProvider does."""
+
+    stopped = False
+
+    def stop_calls(self):
+        self.stopped = True
 
     def complete(self, messages, **kwargs):
+        if self.stopped:
+            raise CallsStopped("the program is stopping")
         reply = super().complete(messages, **kwargs)
         self.ledger.record(reply.prompt_tokens, reply.completion_tokens)
         return reply
 
 
-def live_programme(tmp_path, answer):
-    ledger = SpendLedger(
-        path=tmp_path / "spend.json", price_input_per_m=0.25, price_output_per_m=2.0
-    )
+def live_programme(tmp_path, answer, provider=None):
+    ledger = provider.ledger if provider else priced_ledger(tmp_path / "spend.json")
     return Programme(
         players="agents",
         live_enabled=True,
         board=ISLAND,
         book=DailyBook(tmp_path / "today.json", games_per_day=10, streaming_hours=3),
         pool=ReplayPool([], ISLAND, random.Random(1)),
-        provider=Billing(answer, ledger),
+        provider=provider or Billing(answer, ledger),
         ledger=ledger,
         persistent=True,
         transcripts=tmp_path / "transcripts",
         rng=random.Random(1),
         cool_down=CoolDown(tmp_path / "cool-down.json", COOL_DOWN_SECONDS),
     )
+
+
+def priced_ledger(path):
+    return SpendLedger(path=path, price_input_per_m=0.25, price_output_per_m=2.0)
+
+
+def azure_answering(tmp_path, replies):
+    """A real AzureProvider whose SDK client answers each request with the
+    next of `replies`, each a function that returns the reply's text."""
+    settings = Settings(endpoint="https://example.invalid/openai/v1/", api_key="test")
+    provider = AzureProvider(settings, priced_ledger(tmp_path / "spend.json"))
+    sent = []
+
+    def create(**payload):
+        sent.append(payload)
+        text = replies[min(len(sent), len(replies)) - 1](payload)
+        return SimpleNamespace(
+            usage=SimpleNamespace(prompt_tokens=100, completion_tokens=20),
+            choices=[
+                SimpleNamespace(
+                    message=SimpleNamespace(content=text), finish_reason="stop"
+                )
+            ],
+        )
+
+    completions = SimpleNamespace(create=create)
+    provider._client = SimpleNamespace(chat=SimpleNamespace(completions=completions))
+    return provider, sent
+
+
+def test_a_re_ask_after_stop_sends_no_second_call(tmp_path, monkeypatch, at_once):
+    # The first reply comes back after stop() as one the referee rejects, and
+    # the game asks again at once, with no observer hook in between to end it.
+    monkeypatch.setenv("LLM_TIMEOUT_SECONDS", "2")
+    in_flight, release = threading.Event(), threading.Event()
+
+    def held_then_rejected(payload):
+        in_flight.set()
+        if not release.wait(10):
+            raise TimeoutError("nothing released the held call")
+        return "this is not json"
+
+    def plays_safe_too(payload):
+        return plays_safe([Message("user", payload["messages"][-1]["content"])])
+
+    provider, sent = azure_answering(tmp_path, [held_then_rejected, plays_safe_too])
+    programme = live_programme(tmp_path, None, provider)
+    broadcast = Broadcast(programme, NO_WAIT)
+
+    async def scenario():
+        watching = asyncio.create_task(watch(broadcast))
+        assert await asyncio.to_thread(in_flight.wait, 10)
+        threading.Timer(0.1, release.set).start()
+        await asyncio.to_thread(broadcast.stop)
+        await watching
+
+    run(broadcast, scenario)
+    assert len(sent) == 1
+    assert programme.ledger.project_total().calls == 1
+    assert not programme.cool_down.active()
 
 
 def test_a_live_game_stopped_mid_call_books_that_call_and_makes_no_other(
