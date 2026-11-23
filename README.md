@@ -12,7 +12,7 @@ Six players keep a lighthouse running overnight, and one of them, the wrecker, i
 
 So far gpt-5-mini has sent the wrecker ashore about as often as a rule that reads no claim. The pilot has 12 meetings whose votes can be cast again, from the view of the game each player had at the time. In those the LLM players sent the wrecker ashore 7 times, where random voters would average 1.3.
 
-A scripted rule voting from the same views did it 6 times without reading a claim. A keeper votes for a player it saw in the body's room in the last three ticks, and otherwise for the player the meeting's caller accused. That accusation came from a gpt-5-mini statement, so the rule borrows the LLM's suspicion rather than replacing it. In the 7 meetings where no keeper held a disproof, the LLM players and the rule each sent the wrecker ashore 5 times.
+A scripted rule voting from the same views did it 6 times without reading a claim. A keeper votes for a player it saw in the body's room in the last three ticks, and otherwise for the player the meeting's caller accused. That accusation came from a gpt-5-mini statement, so the rule borrows the LLM's suspicion rather than replacing it: left to its own sightings, the same rule sends the wrecker ashore in none of the 12. In the 7 meetings where no keeper held a disproof, the LLM players and the rule each sent the wrecker ashore 5 times.
 
 Keepers who held a disproof voted for the wrecker 6 times in 9, the other keepers in those meetings 2 times in 9, and keepers in meetings where nobody held a disproof 19 times in 26. With 9 seats, and the votes in one meeting moving together, that cannot show whether holding a disproof changes a vote. A 60-game batch is planned and has not been run with gpt-5-mini; [What the batch can show](#what-the-batch-can-show) gives the smallest effect it could detect.
 
@@ -44,6 +44,7 @@ Four players named Bram as their suspect. Bram's first vote was for himself, "Mu
 | The LLM players, as recorded | 7 | 2 | 5 | 3 |
 | A rule-based detective | 2 | 1 | 1 | 0 |
 | The scripted keepers' rule | 6 | 1 | 5 | 2 |
+| The same rule left to its own sightings | 0 | 0 | 0 | 1 |
 | Random voters, exact expectation | 1.3 | 0.5 | 0.8 | 5.3 |
 | Every keeper skips | 0 | 0 | 0 | 0 |
 
