@@ -92,8 +92,13 @@ class SpendLedger:
         price_output_per_m: float | None = None,
         project: str | None = None,
         project_ceiling_usd: float | None = None,
+        missing_ok: bool = True,
     ):
         self.path = path or Path(os.getenv("LLM_SPEND_LEDGER", str(DEFAULT_LEDGER)))
+        # True for the ledger in a laptop's home folder, which the first call
+        # creates. The live server sets False: a share that has lost its ledger,
+        # if only for a moment, must not read as one that has spent nothing.
+        self.missing_ok = missing_ok
         if budget_usd is None:
             budget_usd = env_number("LLM_BUDGET_USD")
         # Not `or`: a budget of 0 means no spend at all, not the default.
@@ -122,8 +127,10 @@ class SpendLedger:
         return self.price_in is not None and self.price_out is not None
 
     def _read(self) -> dict:
-        if not self.path.is_file():
-            return {"total": _zero(), "projects": {}}
+        if not self.path.exists():
+            if self.missing_ok:
+                return {"total": _zero(), "projects": {}}
+            raise FileNotFoundError(f"there is no spend ledger at {self.path}")
         text = self.path.read_text(encoding="utf-8")
         try:
             book = json.loads(text)
@@ -184,6 +191,24 @@ class SpendLedger:
                 f"${self.project_ceiling_usd:.2f} ceiling ({mine}). Ledger: {self.path}. "
                 "Raise LLM_PROJECT_CEILING_USD deliberately or stop."
             )
+
+    def create(self) -> None:
+        """Writes an empty ledger, for a share that has never held one.
+
+        Refused where a ledger is already there, and where a .part beside it
+        may hold the last write of one that a failed rename took away.
+        """
+        if self.path.exists():
+            raise FileExistsError(
+                f"There is already a spend ledger at {self.path}; it was left as it is."
+            )
+        parts = sorted(self.path.parent.glob(f".{self.path.name}.*.part"))
+        if parts:
+            raise FileExistsError(
+                f"No ledger was written: {parts[-1]} may hold the last write of a "
+                f"ledger that was here. If it does, rename it to {self.path.name}."
+            )
+        write_json(self.path, {"total": _zero(), "projects": {}}, indent=2)
 
     def record(self, prompt_tokens: int, completion_tokens: int) -> Spend:
         book = self._read()

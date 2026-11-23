@@ -17,6 +17,7 @@ from deadpan.server.games import (
     COOLING_DOWN_NOTICE,
     NO_AZURE,
     NO_LEDGER,
+    NO_LEDGER_FILE,
     NO_RECORDINGS_NOTICE,
     PAUSED_NOTICE,
     SPENT_NOTICE,
@@ -32,12 +33,13 @@ REPO = Path(__file__).parent.parent
 PILOT = REPO / "transcripts" / "pilot"
 
 
-def priced(path, ceiling=20.0):
+def priced(path, ceiling=20.0, **kwargs):
     return SpendLedger(
         path=path,
         price_input_per_m=0.25,
         price_output_per_m=2.0,
         project_ceiling_usd=ceiling,
+        **kwargs,
     )
 
 
@@ -237,6 +239,18 @@ def test_an_unreadable_ledger_means_recorded_games_not_a_crash(tmp_path):
     assert chosen.outlook() == ("replay", 10)
     game = chosen.next_game()
     assert (game.mode, game.notice) == ("replay", PAUSED_NOTICE)
+
+
+def test_a_missing_ledger_keeps_live_games_off_and_says_how_to_make_one(tmp_path):
+    ledger = priced(tmp_path / "spend.json", missing_ok=False)
+    chosen = programme(tmp_path, ledger=ledger)
+    assert chosen.blocked() == NO_LEDGER_FILE
+    assert "serve --create-ledger" in NO_LEDGER_FILE
+    game = chosen.next_game()
+    assert (game.mode, game.notice) == ("replay", PAUSED_NOTICE)
+    assert chosen.book.games_left() == 10
+    ledger.create()
+    assert chosen.blocked() is None
 
 
 def test_a_ledger_that_parses_but_lacks_its_counts_means_recorded_games(tmp_path):

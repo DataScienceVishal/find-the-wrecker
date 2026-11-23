@@ -38,6 +38,12 @@ NO_PRICES = (
 NO_SHARE = "the spend ledger is not on persistent storage"
 SPENT = "the spend ceiling is reached"
 NO_LEDGER = "the spend ledger cannot be read"
+NO_LEDGER_FILE = (
+    "there is no spend ledger on the share. On a new share, run "
+    "`serve --create-ledger` once to write an empty one. On a share that has "
+    "booked calls, restore the file instead, perhaps from a .part file beside "
+    "it, or the lifetime ceiling would count from zero"
+)
 UNWRITABLE = (
     "the spend ledger could not book a call, so live games stay off until the "
     "server restarts"
@@ -210,6 +216,10 @@ class Programme:
             self.ledger.check()
         except BudgetExceeded:
             return SPENT
+        except FileNotFoundError:
+            # Not logged here, where every /status would log it: the server
+            # says so once as it starts, and /status names the fix.
+            return NO_LEDGER_FILE
         except (OSError, ValueError) as problem:
             # A damaged ledger, or a share that stopped answering: no live game
             # without a ledger that can be trusted, but recorded games go on.

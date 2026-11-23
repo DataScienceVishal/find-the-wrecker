@@ -28,7 +28,7 @@ from deadpan.server.app import (
     serve,
 )
 from deadpan.server.broadcast import NO_WAIT, Broadcast
-from deadpan.server.games import NO_LEDGER
+from deadpan.server.games import NO_LEDGER, NO_LEDGER_FILE
 from deadpan.server.guards import DailyBook, StreamLimits
 
 REPO = Path(__file__).parent.parent
@@ -478,6 +478,46 @@ def test_a_map_with_no_layout_stops_the_server_at_start(tmp_path, monkeypatch):
     monkeypatch.setattr("deadpan.server.app.LAYOUTS", {})
     with pytest.raises(ValueError, match="rock-light"):
         ServerParts.from_settings(ServerSettings(players="scripted", data_dir=tmp_path))
+
+
+def with_azure(monkeypatch):
+    # Made-up settings: nothing here plays a game, so nothing is sent.
+    monkeypatch.setenv("AZURE_OPENAI_ENDPOINT", "https://example.invalid/openai/v1/")
+    monkeypatch.setenv("AZURE_OPENAI_API_KEY", "test")
+    monkeypatch.setenv("LLM_PRICE_INPUT_PER_M", "0.25")
+    monkeypatch.setenv("LLM_PRICE_OUTPUT_PER_M", "2.0")
+
+
+def test_a_share_with_no_ledger_takes_no_live_game_until_one_is_created(
+    tmp_path, monkeypatch, capsys
+):
+    monkeypatch.chdir(REPO)
+    with_azure(monkeypatch)
+    parts = ServerParts.from_settings(ServerSettings(data_dir=tmp_path))
+    assert parts.blocked() == NO_LEDGER_FILE
+    monkeypatch.setenv("DEADPAN_DATA_DIR", str(tmp_path))
+    monkeypatch.setattr("sys.argv", ["serve", "--create-ledger"])
+    serve()
+    assert "deadpan-spend.json" in capsys.readouterr().out
+    assert parts.blocked() is None
+    ledger = json.loads((tmp_path / "deadpan-spend.json").read_text(encoding="utf-8"))
+    assert ledger["total"] == {"calls": 0, "prompt_tokens": 0, "completion_tokens": 0}
+
+
+def test_creating_a_ledger_refuses_where_one_is_or_no_share_is_mounted(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr("sys.argv", ["serve", "--create-ledger"])
+    (tmp_path / "deadpan-spend.json").write_text('{"kept": true}', encoding="utf-8")
+    monkeypatch.setenv("DEADPAN_DATA_DIR", str(tmp_path))
+    with pytest.raises(SystemExit, match="already a spend ledger"):
+        serve()
+    assert (tmp_path / "deadpan-spend.json").read_text() == '{"kept": true}'
+    # A folder made here would look like a mounted share to the next start.
+    monkeypatch.setenv("DEADPAN_DATA_DIR", str(tmp_path / "data"))
+    with pytest.raises(SystemExit, match="not a folder"):
+        serve()
+    assert not (tmp_path / "data").exists()
 
 
 def test_the_server_is_wired_from_its_settings(tmp_path, monkeypatch):

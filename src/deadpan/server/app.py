@@ -58,6 +58,8 @@ CLOSED_RECONNECT_MS = 3_600_000
 # Once the server starts to stop, how long a stream is given to end before
 # sse-starlette cancels it, which leaves its response unfinished.
 STOPPING_GRACE_SECONDS = 5
+# The spend ledger's name in the data folder.
+LEDGER_FILE = "deadpan-spend.json"
 
 
 @dataclass(frozen=True)
@@ -162,7 +164,13 @@ class ServerParts:
             settings.live_games_per_day,
             settings.streaming_hours,
         )
-        ledger = SpendLedger(path=share / "deadpan-spend.json")
+        ledger = SpendLedger(path=share / LEDGER_FILE, missing_ok=False)
+        if persistent and not ledger.path.exists():
+            log.warning(
+                "There is no spend ledger at %s, so live LLM games are off. On a "
+                "new share, `serve --create-ledger` writes an empty one.",
+                ledger.path,
+            )
         provider = None
         if settings.players == "agents":
             try:
@@ -379,12 +387,41 @@ def create_app(parts: ServerParts | None = None) -> FastAPI:
     return app
 
 
+def create_ledger(data_dir: Path) -> Path:
+    """Writes an empty spend ledger into `data_dir`, which must already be
+    there: on the server it is the share's mount point, and a folder made in
+    its place would look like a mounted share to the next start."""
+    if not data_dir.is_dir():
+        raise SystemExit(
+            f"{data_dir} is not a folder, so no ledger was written. "
+            "Mount the share there first, or set DEADPAN_DATA_DIR."
+        )
+    ledger = SpendLedger(path=data_dir / LEDGER_FILE, missing_ok=False)
+    try:
+        ledger.create()
+    except OSError as refused:
+        raise SystemExit(str(refused)) from None
+    return ledger.path
+
+
 def serve() -> None:
     """`uv run serve`: the live server, on 127.0.0.1:8000 unless told otherwise."""
     parser = argparse.ArgumentParser(description="Run the Find the Wrecker server.")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=env_number("PORT", int, 8000))
+    parser.add_argument(
+        "--create-ledger",
+        action="store_true",
+        help=(
+            "write an empty spend ledger into DEADPAN_DATA_DIR, for a share that "
+            "has never held one, and exit without serving"
+        ),
+    )
     args = parser.parse_args()
+    if args.create_ledger:
+        path = create_ledger(ServerSettings.from_env().data_dir)
+        print(f"Wrote an empty spend ledger to {path}.")
+        return
     logging.basicConfig(level=logging.INFO)
     # At INFO httpx logs the URL of every request it sends, and for a call to
     # Azure that URL names the resource.

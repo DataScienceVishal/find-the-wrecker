@@ -24,6 +24,7 @@ from stand_in import StandInProvider, empty_reply, in_order
 from deadpan.llm.adapter import (
     AzureProvider,
     Completion,
+    LedgerUnwritable,
     Message,
     ProviderError,
     ReasoningBudgetExhausted,
@@ -32,6 +33,7 @@ from deadpan.llm.adapter import (
 )
 from deadpan.llm.bridge import MAX_OUTPUT_TOKENS, AdapterLLM
 from deadpan.llm.budget import BudgetExceeded, SpendLedger
+from deadpan.llm.jsonfile import write_json
 
 MESSAGES = [Message("system", "You are Ada."), Message("user", "Vote.")]
 
@@ -270,6 +272,86 @@ def test_a_ledger_whose_counts_are_damaged_is_refused_like_a_cut_one(tmp_path, b
     for read in (ledger.check, ledger.total, ledger.project_total):
         with pytest.raises(ValueError, match="not one this module wrote"):
             read()
+
+
+def test_a_ledger_that_must_exist_neither_reads_nor_books_without_its_file(tmp_path):
+    ledger = priced_ledger(tmp_path / "ledger.json", missing_ok=False)
+    for use in (ledger.check, ledger.total, lambda: ledger.record(10, 5)):
+        with pytest.raises(FileNotFoundError, match="no spend ledger"):
+            use()
+    # Read as empty, a ledger that vanished would be written back holding
+    # only the call just booked.
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_creating_a_ledger_writes_an_empty_one_and_never_replaces_one(tmp_path):
+    ledger = priced_ledger(tmp_path / "ledger.json", missing_ok=False)
+    ledger.create()
+    assert ledger.total().calls == 0
+    ledger.record(1_000, 500)
+    with pytest.raises(FileExistsError, match="already a spend ledger"):
+        ledger.create()
+    assert ledger.total().calls == 1
+
+
+def test_creating_a_ledger_refuses_beside_a_part_file(tmp_path):
+    (tmp_path / ".ledger.json.x1y2.part").write_text("{}", encoding="utf-8")
+    with pytest.raises(FileExistsError, match=r"\.ledger\.json\.x1y2\.part"):
+        SpendLedger(path=tmp_path / "ledger.json", missing_ok=False).create()
+    assert not (tmp_path / "ledger.json").exists()
+
+
+def test_a_rename_that_fails_leaves_the_part_file_holding_the_write(
+    tmp_path, monkeypatch
+):
+    # On an SMB share a refused rename can take the target away first, and
+    # then the .part is the only copy of the ledger left.
+    def refused(source, target):
+        raise PermissionError("the share refused the rename")
+
+    monkeypatch.setattr("deadpan.llm.jsonfile.os.replace", refused)
+    with pytest.raises(PermissionError):
+        write_json(tmp_path / "ledger.json", {"calls": 3})
+    [part] = tmp_path.glob(".ledger.json.*.part")
+    assert json.loads(part.read_text(encoding="utf-8")) == {"calls": 3}
+
+
+def test_a_write_that_fails_removes_its_part_file(tmp_path):
+    with pytest.raises(TypeError):
+        write_json(tmp_path / "ledger.json", {"calls": object()})
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_no_call_goes_out_without_the_ledger_file(tmp_path):
+    settings = Settings(endpoint="https://example.invalid", api_key="test")
+    ledger = priced_ledger(tmp_path / "ledger.json", missing_ok=False)
+    provider = AzureProvider(settings, ledger)
+    provider._client, requests = recording_client(10, 5)
+    with pytest.raises(FileNotFoundError):
+        provider.complete(MESSAGES, max_output_tokens=MAX_OUTPUT_TOKENS)
+    assert requests == []
+
+
+def test_a_ledger_gone_by_the_time_a_reply_is_booked_stops_every_call(tmp_path):
+    path = tmp_path / "ledger.json"
+    ledger = priced_ledger(path, missing_ok=False)
+    ledger.create()
+    settings = Settings(endpoint="https://example.invalid", api_key="test")
+    provider = AzureProvider(settings, ledger)
+    client, requests = recording_client(10, 5)
+    answer = client.chat.completions.create
+
+    def vanishing(**payload):
+        # The file goes while the call is out, as in an SMB rename's gap.
+        path.unlink()
+        return answer(**payload)
+
+    client.chat.completions.create = vanishing
+    provider._client = client
+    with pytest.raises(LedgerUnwritable):
+        provider.complete(MESSAGES, max_output_tokens=MAX_OUTPUT_TOKENS)
+    assert not path.exists()
+    assert len(requests) == 1
 
 
 def test_a_spent_ceiling_stops_the_call_before_it_is_sent(tmp_path):
