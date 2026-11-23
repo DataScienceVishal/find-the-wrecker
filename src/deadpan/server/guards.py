@@ -152,6 +152,10 @@ class StreamLimits:
         self.today = today
         self._open: Counter[str] = Counter()
         self._watched: Counter[str] = Counter()
+        # An address that was watching a game when it reached a limit, and the
+        # id of that game, which a reconnect from it may finish.
+        self._may_finish: dict[str, int] = {}
+        self._finishing: Counter[str] = Counter()
         self._day = today()
         # Streams open and close on the event loop, and add_watching runs in
         # the worker thread that counts the day's streaming.
@@ -176,13 +180,56 @@ class StreamLimits:
             if self._open[address] <= 0:
                 del self._open[address]
 
-    def add_watching(self, seconds: float) -> None:
+    def add_watching(self, seconds: float) -> list[str]:
         """Adds `seconds` to each address with a stream open, once however
-        many it has open, as the day's pool counts them."""
+        many it has open, as the day's pool counts them, and returns those
+        that this took past their minutes."""
+        limit = self.minutes_per_address * 60
+        crossed = []
         with self._lock:
             self._roll_over()
             for address in self._open:
-                self._watched[address] += seconds
+                before = self._watched[address]
+                self._watched[address] = before + seconds
+                if limit and before < limit <= before + seconds:
+                    crossed.append(address)
+        return crossed
+
+    def watching(self) -> list[str]:
+        """The addresses with a stream open."""
+        with self._lock:
+            return list(self._open)
+
+    def let_finish(self, addresses: list[str], game: int | None) -> None:
+        """Lets each of `addresses`, seen watching `game` as it reached a
+        limit, reconnect to finish that game. A record for any other game is
+        dropped, since that game has ended."""
+        with self._lock:
+            self._may_finish = {
+                address: kept
+                for address, kept in self._may_finish.items()
+                if kept == game
+            }
+            if game is not None:
+                self._may_finish.update(dict.fromkeys(addresses, game))
+
+    def start_finishing(self, address: str, game: int | None) -> bool:
+        """Whether a stream from `address`, past a limit, may finish `game`:
+        only when the address was seen watching it, and one stream at a time.
+        A True must be followed by stop_finishing."""
+        with self._lock:
+            if game is None or self._may_finish.get(address) != game:
+                return False
+            if self._finishing[address]:
+                return False
+            self._finishing[address] += 1
+            return True
+
+    def stop_finishing(self, address: str) -> None:
+        with self._lock:
+            self._finishing[address] -= 1
+            if self._finishing[address] <= 0:
+                del self._finishing[address]
 
     def used_up(self, address: str) -> str | None:
         """The text to send an address that has streamed its minutes today,
@@ -200,7 +247,7 @@ class StreamLimits:
     def _roll_over(self) -> None:
         today = self.today()
         if today != self._day:
-            self._day, self._watched = today, Counter()
+            self._day, self._watched, self._may_finish = today, Counter(), {}
 
 
 def _inside_azure(entry: str) -> bool:

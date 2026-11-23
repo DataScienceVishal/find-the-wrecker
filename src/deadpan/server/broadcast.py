@@ -220,13 +220,18 @@ class Broadcast:
                         self._watched_since, self._empty_since = None, self.clock()
                 self._changed.notify_all()
 
-    def resumes(self, last_id: int | None) -> bool:
-        """Whether a reconnect with this last id is part way through a game:
-        the one being played, or the one that finished last before it was sent
-        `end`. Such a reconnect is let in to finish that game, even after the
-        day has closed or its address has used its minutes."""
+    @property
+    def game_in_play(self) -> int | None:
+        """The game being played, by its `game` event's id, or None between
+        games."""
         with self._changed:
-            return self._in_play(last_id) or self._missed_end(last_id)
+            history = self._history
+            return history[0].id if history and history[0].type == "game" else None
+
+    def in_play(self, last_id: int | None) -> bool:
+        """Whether `last_id` falls inside the game being played."""
+        with self._changed:
+            return self._in_play(last_id)
 
     def _in_play(self, last_id: int | None) -> bool:
         history = self._history

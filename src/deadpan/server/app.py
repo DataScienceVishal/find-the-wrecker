@@ -248,13 +248,21 @@ def count_streaming(
 ) -> None:
     """Adds `seconds` if anyone was watching, and to each address watching,
     then closes the broadcast for the day once the hours are gone, or reopens
-    it once a new day brings them back."""
+    it once a new day brings them back.
+
+    The addresses watching when one reaches its minutes, or the day closes,
+    are noted against the game being played, so that the server, not an id
+    a client sends, decides who may come back to finish it.
+    """
+    game = broadcast.game_in_play
     if broadcast.viewers:
         book.add_streaming(seconds)
     if limits is not None:
-        limits.add_watching(seconds)
+        limits.let_finish(limits.add_watching(seconds), game)
     if book.streaming_left() <= 0:
         if not broadcast.closed:
+            if limits is not None:
+                limits.let_finish(limits.watching(), game)
             broadcast.close_for_today(CLOSED_FOR_TODAY)
     elif broadcast.closed:
         broadcast.reopen()
@@ -340,10 +348,11 @@ async def _only(event: dict) -> AsyncIterator[dict]:
 
 
 async def _stream(
-    parts: ServerParts, address: str, last_id: int | None, finishing: bool
+    parts: ServerParts, address: str, last_id: int | None, past: str | None
 ) -> AsyncIterator[dict]:
-    """The events of one stream. A `finishing` stream was let in past a limit
-    to finish the game it was watching, and ends with that game."""
+    """The events of one stream. `past` is the refusal of a reconnect past a
+    limit, which may only finish the game its address was seen watching, and
+    then ends with that game."""
     # The slot is taken here, when the stream starts, not in the route: a
     # client gone before its stream starts never runs this generator, so a slot
     # taken earlier would never be given back. Nothing awaits between taking
@@ -352,8 +361,14 @@ async def _stream(
     if refusal is not None:
         yield _closed(refusal, BUSY_RECONNECT_MS)
         return
+    finishing = past is not None
     retry = {"retry": RECONNECT_MS}
     try:
+        game = parts.broadcast.game_in_play
+        if finishing and not parts.limits.start_finishing(address, game):
+            finishing = False
+            yield _closed(past, until_reset_ms())
+            return
         async with contextlib.aclosing(parts.broadcast.subscribe(last_id)) as events:
             async for event in events:
                 if event.type == "closed":
@@ -370,6 +385,8 @@ async def _stream(
                 if finishing and event.type == "end":
                     return
     finally:
+        if finishing:
+            parts.limits.stop_finishing(address)
         parts.limits.close(address)
 
 
@@ -437,11 +454,11 @@ def create_app(parts: ServerParts | None = None) -> FastAPI:
         else:
             refusal = parts.limits.used_up(address)
         # The browser of a viewer cut off by the ingress is back a second later
-        # with the last id it saw, and finishes that game past either limit.
-        finishing = refusal is not None and parts.broadcast.resumes(last_id)
-        if refusal is not None and not finishing:
+        # with the last id it saw. Past a limit, it goes on only if the server
+        # saw its address watching this game, which _stream checks.
+        if refusal is not None and not parts.broadcast.in_play(last_id):
             return EventSourceResponse(_only(_closed(refusal, until_reset_ms())))
-        stream = _stream(parts, address, last_id, finishing)
+        stream = _stream(parts, address, last_id, refusal)
         return EventSourceResponse(
             stream,
             shutdown_event=stopping,

@@ -111,6 +111,8 @@ def body_of(sent):
 class Room:
     """Stands in for the broadcast where only its viewers and its closing matter."""
 
+    game_in_play = None
+
     def __init__(self, viewers):
         self.viewers = viewers
         self.closed_with = None
@@ -356,6 +358,10 @@ def test_one_address_cannot_use_up_the_days_streaming(tmp_path):
     assert left == 3 * 3600 - 1800
 
 
+def last_id_header(sent):
+    return [(b"last-event-id", fields_in(body_of(sent))[-1]["id"].encode())]
+
+
 def test_a_reconnect_in_the_days_last_game_is_let_in_to_see_its_end(tmp_path):
     game = Paused()
     parts = parts_for(tmp_path, game=game)
@@ -366,44 +372,65 @@ def test_a_reconnect_in_the_days_last_game_is_let_in_to_see_its_end(tmp_path):
         watching, sent = open_live(client, app, leave=cut)
         assert game.half_time.wait(10)
         assert until(lambda: "event: tick" in body_of(sent))
-        parts.broadcast.close_for_today(CLOSED_FOR_TODAY)
+        # The sample that uses up the day's hours, with this viewer watching.
+        count_streaming(parts.book, parts.broadcast, 3 * 3600, parts.limits)
         cut.set()
         watching.result(timeout=10)
-        last = [(b"last-event-id", fields_in(body_of(sent))[-1]["id"].encode())]
+        last = last_id_header(sent)
         resumed, again = open_live(client, app, last)
-        fresh = client.get("/live")
+        # An id read off another stream, from an address that was not watching.
+        guessed = client.get("/live", headers=dict(last))
         game.go_on.set()
         resumed.result(timeout=10)
     kinds = [kind for kind, _ in events_in(body_of(again))]
     assert kinds[-1] == "end"
     assert "notice" not in kinds
-    assert events_in(fresh.text) == [("closed", {"text": CLOSED_FOR_TODAY})]
+    assert events_in(guessed.text) == [("closed", {"text": CLOSED_FOR_TODAY})]
 
 
-def test_an_address_past_its_minutes_finishes_the_game_it_watches(tmp_path):
-    game = Paused()
-    parts = parts_for(tmp_path, game=game)
-    parts.broadcast = Broadcast(Stub(game, scripted_game), NO_WAIT)
+def test_an_address_past_its_minutes_finishes_the_game_it_watches_and_no_more(
+    tmp_path,
+):
+    first, second = Paused(), Paused()
+    parts = parts_for(tmp_path, game=first)
+    parts.broadcast = Broadcast(Stub(first, second), NO_WAIT)
+    # 192.0.2.77 used its minutes in an earlier game.
+    parts.limits.open("192.0.2.77")
+    parts.limits.add_watching(1800)
+    parts.limits.close("192.0.2.77")
     app = create_app(parts)
     address = forwarded_for("203.0.113.50")
     with TestClient(app) as client:
+        other, theirs = open_live(client, app, forwarded_for("198.51.100.7"))
         cut = threading.Event()
         watching, sent = open_live(client, app, address, leave=cut)
-        assert game.half_time.wait(10)
+        assert first.half_time.wait(10)
         assert until(lambda: "event: tick" in body_of(sent))
-        parts.limits.add_watching(1800)
+        count_streaming(parts.book, parts.broadcast, 1800, parts.limits)
         cut.set()
         watching.result(timeout=10)
-        last = [(b"last-event-id", fields_in(body_of(sent))[-1]["id"].encode())]
+        last = last_id_header(sent)
+        guessed = client.get(
+            "/live", headers={"x-forwarded-for": "192.0.2.77", **dict(last)}
+        )
         resumed, again = open_live(client, app, address + last)
-        game.go_on.set()
+        assert until(lambda: parts.broadcast.viewers == 2)
+        twice = client.get("/live", headers=dict(address + last))
+        first.go_on.set()
         resumed.result(timeout=10)
-        after = client.get("/live", headers={"x-forwarded-for": "203.0.113.50"})
+        assert second.half_time.wait(10)
+        after = client.get("/live", headers=dict(address + last))
         parts.broadcast.close_for_today(CLOSED_FOR_TODAY)
+        second.go_on.set()
+        other.result(timeout=10)
+    used_up = "30 minutes today"
+    assert used_up in events_in(guessed.text)[0][1]["text"]
+    assert used_up in events_in(twice.text)[0][1]["text"]
     kinds = [kind for kind, _ in events_in(body_of(again))]
-    # The stream ends with the game, not running on into the next one.
     assert (kinds.count("game"), kinds[-1]) == (0, "end")
-    assert "30 minutes today" in events_in(after.text)[0][1]["text"]
+    # The broadcast went on into the next game without that stream.
+    assert [kind for kind, _ in events_in(body_of(theirs))].count("game") == 2
+    assert used_up in events_in(after.text)[0][1]["text"]
 
 
 def test_cold_start_visitors_behind_the_activator_each_get_a_stream(tmp_path):
