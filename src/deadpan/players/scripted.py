@@ -82,6 +82,11 @@ class ScriptedPlayer:
                         return other
         return None
 
+    def own_vote(self, view: View) -> str:
+        """The vote with no help from the meeting's caller: a suspect this
+        player found from its own sightings, or a skip."""
+        return self._suspect(view) or "skip"
+
     def _vote(self, view: View) -> str:
         suspect = self._suspect(view)
         if suspect is None and view.role == "keeper":

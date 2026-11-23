@@ -34,6 +34,7 @@ class MeetingResult(BaseModel):
     recorded: str
     detective: str
     scripted_rule: str
+    own_sightings: str
     random_wrecker: float
     random_keeper: float
     always_skip: str
@@ -132,6 +133,10 @@ def meeting_results(
             seat: ScriptedPlayer(seat, state.seed, None).take_turn(view)["vote"]
             for seat, view in views.items()
         }
+        own = {
+            seat: ScriptedPlayer(seat, state.seed, None).own_vote(view)
+            for seat, view in views.items()
+        }
         recorded = {vote.seat: vote.choice for vote in meeting.votes}
         keepers = [seat for seat in recorded if seat != state.wrecker]
         random_wrecker, random_keeper = random_odds(state, meeting, views)
@@ -143,6 +148,7 @@ def meeting_results(
                 recorded=_who(state, meeting.ejected),
                 detective=_who(state, revote(state, meeting, detective)),
                 scripted_rule=_who(state, revote(state, meeting, scripted)),
+                own_sightings=_who(state, revote(state, meeting, own)),
                 random_wrecker=random_wrecker,
                 random_keeper=random_keeper,
                 always_skip=_who(
@@ -242,6 +248,7 @@ def evaluate_text(results: list[MeetingResult], games: int, voters: str = "LLM")
         ("recorded", voters),
         ("detective", "detective"),
         ("scripted_rule", "scripted rule"),
+        ("own_sightings", "own sightings"),
         ("random", "random"),
         ("always_skip", "always skip"),
     ):
@@ -350,8 +357,8 @@ def refusals(loaded: list[tuple[Path, dict, GameState]]) -> list[str]:
 def main():
     parser = argparse.ArgumentParser(
         description=(
-            "Re-vote recorded meetings with the detective, the scripted rule and "
-            "random keepers."
+            "Re-vote recorded meetings with the detective, the scripted rule with "
+            "and without the caller's suspect, and random keepers."
         )
     )
     parser.add_argument("transcripts", type=Path, nargs="+")

@@ -6,6 +6,7 @@ Wrecker sent ashore (all / knowable / not knowable), then a keeper sent ashore:
   LLM             7 of 12 /   2 of 5 /   5 of 7   keeper: 3 of 12
   detective       2 of 12 /   1 of 5 /   1 of 7   keeper: 0 of 12
   scripted rule   6 of 12 /   1 of 5 /   5 of 7   keeper: 2 of 12
+  own sightings   0 of 12 /   0 of 5 /   0 of 7   keeper: 1 of 12
   random        1.3 of 12 / 0.5 of 5 / 0.8 of 7   keeper: 5.3 of 12
   always skip     0 of 12 /   0 of 5 /   0 of 7   keeper: 0 of 12
   (random: expected counts, exact over every combination of random votes)

@@ -224,6 +224,19 @@ def test_the_scripted_rule_row_on_the_pilot():
     assert rows == ["scripted rule 6 of 12 / 1 of 5 / 5 of 7 keeper: 2 of 12"]
 
 
+def test_without_the_callers_suspect_the_scripted_rule_sends_no_wrecker_ashore():
+    # The rule's fallback backs the suspect the meeting's caller named, which in
+    # the pilot came from a gpt-5-mini statement. Left to its own sightings,
+    # the rule finds the wrecker in none of the 12 meetings.
+    results, games = pilot_results()
+    rows = [
+        " ".join(line.split())
+        for line in evaluate_text(results, games).splitlines()
+        if line.startswith("  own sightings")
+    ]
+    assert rows == ["own sightings 0 of 12 / 0 of 5 / 0 of 7 keeper: 1 of 12"]
+
+
 def test_the_llm_keepers_vote_for_the_wrecker_without_a_disproof_too():
     results, games = pilot_results()
     text = evaluate_text(results, games)
