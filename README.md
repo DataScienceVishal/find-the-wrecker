@@ -16,7 +16,7 @@ Keepers who held a disproof voted for the wrecker 6 times in 9, but 9 seats, wit
 
 ## The pilot
 
-The pilot is 11 games, seeds 1 to 11, played on 2026-11-21 with gpt-5-mini in every seat, for 0.123 USD in all. Seed 7, the first game gpt-5-mini played, ran before the speak prompt gained the line "a body is not someone you saw", and the other ten after it. Keepers won 10, 7 by sending the wrecker ashore and 3 by finishing their jobs, and the wrecker won seed 9 by parity. These read the saved games, call nothing, and print the claim and re-vote counts below:
+The pilot is 11 games, seeds 1 to 11, played on 2026-11-21 with gpt-5-mini in every seat, for 0.123 USD. Seed 7, the first game gpt-5-mini played, ran before the speak prompt gained the line "a body is not someone you saw", and the other ten after it. Keepers won 10, 7 by sending the wrecker ashore and 3 by finishing their jobs, and the wrecker won seed 9 by parity. `uv run replay` on a file prints its spend, strikes and votes; these two, which call nothing, print the claim and re-vote counts below:
 
 ```bash
 uv run truth transcripts/pilot/*.json
@@ -41,22 +41,25 @@ Four players named Bram as their suspect. Bram's first vote was for himself, "Mu
 |---|---|---|---|---|
 | The LLM players, as recorded | 7 | 2 | 5 | 3 |
 | A rule-based detective | 2 | 1 | 1 | 0 |
+| The scripted keepers' rule | 6 | 1 | 5 | 2 |
 | Random voters, exact expectation | 1.3 | 0.5 | 0.8 | 5.3 |
 | Every keeper skips | 0 | 0 | 0 | 0 |
 
-The scripted keepers' rule sends the wrecker ashore 6 times and a keeper twice: 5 times in the 7 meetings without a disproof, the same five as the LLM players, and once in the 5 with one. Its fallback borrows the caller's suspect from a recorded gpt-5-mini statement: in seed 4, where no keeper had seen anyone in the body's room in the last three ticks, all four of its votes for Bram follow the caller, Finn, who said "Bram disappeared after t1".
+Where nobody held a disproof, the scripted rule sent the wrecker ashore in the same five meetings as the LLM players. Its fallback borrows the caller's suspect from a recorded gpt-5-mini statement: in seed 4, where no keeper had seen anyone in the body's room in the last three ticks, all four of its votes for Bram follow the caller, Finn, who said "Bram disappeared after t1".
 
 The detective scores claims by the rule that decides who holds a disproof, so in the 9 holder seats it voted for the wrecker every time: a ceiling for using the evidence, not a rival player. Elsewhere only its rule for the lone player last seen alive with the victim in the body's room fired, which sent the wrecker ashore in seed 5's second meeting.
 
-Its rule for a strike it saw never fires: the scripted wrecker strikes only when alone with its target, and none of the pilot's 18 strikes had a witness, nor any of the 95 in scripted play of seeds 101 to 160. One knowable meeting split the LLM and detective tables, so no test can separate them (exact McNemar p = 1.0).
+Its rule for a strike it saw never fires: the scripted wrecker strikes only when alone with its target, and none of the pilot's 18 strikes had a witness, nor any of the 95 in scripted play of seeds 101 to 160. Only one knowable meeting split the LLM and detective tables (McNemar p = 1.0).
 
-One name carries much of both baseline rates. Bram was the wrecker in four of the seven meetings without a disproof (seeds 1, 3, 4 and 8), where 14 of the 15 keepers voted for him, and while innocent he drew 7 keeper votes in 17 seats against 5 in 105 for the other five names, counted from the recorded votes. Eleven games cannot separate a bias against the name from the route his scripted walker takes.
+One name carries much of both baseline rates. Bram was the wrecker in four of the seven meetings without a disproof (seeds 1, 3, 4 and 8), and `evaluate`'s per-name lines show keepers voting for him in 14 of 15 seats as the wrecker and 7 of 17 while innocent, against 5 of 105 for the other five names innocent. Eleven games cannot separate a bias against the name from the route his scripted walker takes.
 
 ### What the batch can show
 
-The batch can settle the question only if the effect is large. Of seeds 101 to 160, six (116, 134, 140, 145, 148 and 154) end with the jobs done before any meeting, and in the rest the seed fixes everything up to the first meeting, because movement is scripted. Resampling the pilot's 12 meetings, with later meetings at its rate of 2 in 11 games, projects about 64 meetings, 26 of them knowable (95% range 9 to 46), and 46 holder seats (15 to 90).
+The batch can settle this only for a large effect. Its scripted rehearsal, `uv run batch --seeds 101-160` and then `uv run evaluate transcripts/batch/seed-*-scripted*.json`, prints "60 from 54 of the 60 games": six seeds end with the jobs done before any meeting, and the seed fixes everything up to the first.
 
-At 80% power and a 5% two-sided test, that detects a gap of about 28 points between holders and the other keepers in their meetings, about 34 allowing for votes in one meeting moving together, and of 20 to 30 points against keepers in meetings with no disproof. A smaller effect, or none, will look like noise.
+At the pilot's rates, 5 of 12 meetings knowable and 9 holder seats in those 5, 60 meetings give roughly 25 knowable meetings and 45 holder seats. Both will move once gpt-5-mini plays, and the rehearsal's own knowable count is no guide, since its wrecker's claims are scripted.
+
+With 45 holder seats against the 45 other keepers in those meetings, and the pilot's base rate of 2 in 9, a two-proportion test at 80% power and 5% two-sided detects a gap of about 30 points (normal approximation): holders would have to vote for the wrecker about half the time. Votes in one meeting move together, so the real gap needed is larger. A smaller effect, or none, will look like noise.
 
 ## How a game runs
 
@@ -72,7 +75,7 @@ Voting on held evidence has been measured: [Hoodwinked](https://arxiv.org/abs/23
 
 ## Before you start
 
-You need [uv](https://docs.astral.sh/uv/). Run every command from the repository's root, because the map and the recorded games are found by relative paths. The first command downloads Python 3.12 if needed, and CrewAI's dependencies: about 1.5 GB on disk with uv's download cache, measured on a clean machine (the `.venv` alone is about 780 MB).
+You need [uv](https://docs.astral.sh/uv/). Run every command from the repository's root, because the map and the recorded games are found by relative paths. The first command downloads Python 3.12 if needed, and CrewAI's dependencies: about 1.5 GB on disk with uv's download cache, measured on a clean machine.
 
 The first command that loads CrewAI (`kickoff`, `batch`, `serve` or `check-azure`) writes to your home folder: `~/.config/crewai/`, a credentials key file of CrewAI's own under `~/Library/Application Support/crewai/` on macOS, and a folder beside it named after the folder you ran it from, where a game adds a `memory` folder. The tests use a home folder of their own.
 
@@ -82,7 +85,7 @@ The first command that loads CrewAI (`kickoff`, `batch`, `serve` or `check-azure
 uv run pytest
 ```
 
-The suite makes no call to Azure. pytest-socket blocks sockets only inside a test, and the OpenAI SDK would retry its error into what looks like an Azure failure, so `tests/conftest.py` also clears the Azure and server settings before collection and makes any request through httpx's real transport raise `NetworkCallInTest`, a `BaseException` that neither the SDK nor CrewAI catches; `tests/test_offline.py` checks both. Wherever Azure would answer, `tests/stand_in.py` does, with fixed replies, a legal skip or empty statement, or an error such as Azure's 404.
+The suite makes no call to Azure. pytest-socket blocks sockets only inside a test, and the OpenAI SDK would retry its error into an apparent Azure failure, so `tests/conftest.py` also clears the Azure and server settings before collection and makes any request through httpx's real transport raise `NetworkCallInTest`, a `BaseException` that neither the SDK nor CrewAI catches; `tests/test_offline.py` checks both. Wherever Azure would answer, `tests/stand_in.py` does, with fixed replies, a legal skip or empty statement, or an error such as Azure's 404.
 
 `tests/test_boundaries.py` fails if any module but `llm/adapter.py` imports the OpenAI SDK, and `tests/test_golden.py` fails on any change to the pilot's `truth` or `evaluate` output until the files in `tests/golden/` are written again and the commit says why. The badge's workflow runs the suite before building the server's image.
 
@@ -90,7 +93,7 @@ The suite makes no call to Azure. pytest-socket blocks sockets only inside a tes
 
 `uv run kickoff --seed 7` plays one game with scripted players, calls nothing, and prints its record. With `--agents`, gpt-5-mini speaks and votes for every seat, which costs money and needs the Azure settings: copy `.env.example` to `.env`, fill it in, and run `uv run --env-file .env kickoff --seed 12 --agents`. That game is saved under `transcripts/`.
 
-`uv run batch --seeds 101-160` plays a list of seeds into `transcripts/batch`, or the folder `--out` names: with scripted players for nothing, 4.55 s for all 60 on a Mac, or with gpt-5-mini for money, as `uv run --env-file .env batch --seeds 101-160 --agents`. `--seeds` also takes `101,104,110-112`, and a list it cannot read, a range that counts down or a repeated seed is refused before any game.
+`uv run batch --seeds 101-160` plays a list of seeds into `transcripts/batch`, or the folder `--out` names: with scripted players for nothing, or with gpt-5-mini for money, as `uv run --env-file .env batch --seeds 101-160 --agents`. `--seeds` also takes `101,104,110-112`, and a list it cannot read, a range that counts down or a repeated seed is refused before any game.
 
 A seed is skipped when the folder already holds a transcript of it by the same kind of player, so the same command run again plays only what is left. A seed that stopped part way counts as saved and is never played again: its calls were paid for, and a second game under that seed would be a different game. With gpt-5-mini a failed call or the spend cap stops the batch at that seed and says where a re-run starts. Each batch ends with its spend and the commands that read its folder.
 
@@ -122,4 +125,4 @@ This plays free games with scripted players at http://127.0.0.1:8000, and `curl 
 
 It does not let the LLM plan, so nothing here says whether gpt-5-mini could play the whole game. It has one model and 11 games, and live games played on the page are saved on the server's share, in none of the figures here.
 
-It checks only the structured claims, never the speech, so a wrecker who misleads with true claims passes. In seed 7 Cleo made three true claims and called Bram suspicious for listing Ada's body under "saw", which the later prompt line tells players not to do, and four of the five votes sent Bram, who had found the body, ashore.
+It checks only the structured claims, never the speech, so a wrecker who misleads with true claims passes. In seed 7 Cleo made three true claims and called Bram suspicious for listing Ada's body under "saw", and four of the five votes sent Bram, who had found the body, ashore.
