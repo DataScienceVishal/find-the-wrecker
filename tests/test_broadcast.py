@@ -216,6 +216,53 @@ def test_a_viewer_who_joins_in_the_interval_is_told_the_seconds_left():
     assert run(broadcast, scenario) == (20, ["intermission"], 5)
 
 
+def test_a_reconnect_that_missed_end_in_an_empty_room_gets_end_not_a_new_game():
+    # With the only viewer gone for the second of the reconnect, the game ends
+    # to an empty room. The browser comes back with the id it last saw.
+    game = Paused()
+    stub = Stub(game, scripted_game)
+    pacing = Pacing(tick=0, reveal=0, think=0, intermission=5)
+    broadcast = Broadcast(stub, pacing, stop_after=2)
+
+    async def scenario():
+        seen = await watch(broadcast, until=lambda events: len(events) == 2)
+        game.go_on.set()
+        for _ in range(500):
+            if broadcast.showing == "idle":
+                break
+            await asyncio.sleep(0.01)
+        resumed = await watch(broadcast, last_id=seen[-1].id)
+        await asyncio.sleep(0.05)
+        return seen, resumed, stub.asked
+
+    seen, resumed, asked = run(broadcast, scenario)
+    assert resumed[-1].type == "end"
+    assert {e.data["game_id"] for e in resumed} == {seen[0].id}
+    assert asked == 1
+
+
+def test_a_reconnect_that_missed_end_while_others_watch_gets_end_not_the_countdown():
+    game = Paused()
+    pacing = Pacing(tick=0, reveal=0, think=0, intermission=5)
+    broadcast = Broadcast(Stub(game, scripted_game), pacing, stop_after=2)
+
+    async def scenario():
+        stays = asyncio.create_task(watch(broadcast))
+        seen = await watch(broadcast, until=lambda events: len(events) == 2)
+        game.go_on.set()
+        for _ in range(500):
+            if broadcast.showing == "intermission":
+                break
+            await asyncio.sleep(0.01)
+        resumed = await watch(broadcast, last_id=seen[-1].id)
+        await leave(stays)
+        return seen, resumed
+
+    seen, resumed = run(broadcast, scenario)
+    assert [e.type for e in resumed][-1] == "end"
+    assert {e.data["game_id"] for e in resumed} == {seen[0].id}
+
+
 class OutlookHeld(Stub):
     """Holds the interval at its start, in outlook(), until `release` is set."""
 
@@ -587,14 +634,16 @@ def test_only_a_live_game_left_unwatched_past_the_grace_stops(
     broadcast = Broadcast(programme(game), NO_WAIT, stop_after=1, clock=clock)
 
     async def scenario():
-        visit = asyncio.create_task(watch(broadcast))
+        seen = []
+        visit = asyncio.create_task(watch(broadcast, events=seen))
         assert await asyncio.to_thread(game.half_time.wait, 10)
         await leave(visit)
         clock.now += away
         game.go_on.set()
         while broadcast.alive:
             await asyncio.sleep(0.02)
-        return await watch(broadcast)
+        # Back with the first id it saw, the viewer is sent the rest.
+        return await watch(broadcast, last_id=seen[0].id)
 
     played = run(broadcast, scenario)
     notices = [e.data["text"] for e in played if e.type == "notice"]
@@ -609,7 +658,8 @@ def test_a_viewer_who_comes_back_starts_the_grace_again(at_once):
     away = UNWATCHED_LIVE_SECONDS - 1
 
     async def scenario():
-        visit = asyncio.create_task(watch(broadcast))
+        seen = []
+        visit = asyncio.create_task(watch(broadcast, events=seen))
         assert await asyncio.to_thread(game.half_time.wait, 10)
         await leave(visit)
         clock.now += away
@@ -619,7 +669,7 @@ def test_a_viewer_who_comes_back_starts_the_grace_again(at_once):
         game.go_on.set()
         while broadcast.alive:
             await asyncio.sleep(0.02)
-        return await watch(broadcast)
+        return await watch(broadcast, last_id=seen[0].id)
 
     assert run(broadcast, scenario)[-1].data["reason"] != "stopped"
 

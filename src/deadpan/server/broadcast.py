@@ -96,6 +96,9 @@ class Broadcast:
         self._ids = itertools.count(int(time.time() * 1000))
         self._changed = threading.Condition()
         self._history: list[Event] = []
+        # The game that finished last, its `end` included, kept until the next
+        # `game` begins, for a reconnect whose cut came before it saw `end`.
+        self._last_game: list[Event] = []
         self._queues: set[asyncio.Queue] = set()
         self._game_id: int | None = None
         self._intermission_ends: float | None = None
@@ -173,8 +176,11 @@ class Broadcast:
     async def subscribe(self, last_id: int | None = None) -> AsyncIterator[Event]:
         queue: asyncio.Queue = asyncio.Queue()
         with self._changed:
+            missed_end = self._missed_end(last_id)
             backlog = self._catch_up(last_id)
-            ended = self._finished or self._closed_text is not None
+            # Sent the end it missed, a viewer has its game, and the page
+            # stops there, so it does not stay to start another.
+            ended = missed_end or self._finished or self._closed_text is not None
             if not ended:
                 if not self._queues:
                     self._watched_since, self._empty_since = self.clock(), None
@@ -195,6 +201,14 @@ class Broadcast:
                         self._watched_since, self._empty_since = None, self.clock()
                 self._changed.notify_all()
 
+    def _missed_end(self, last_id: int | None) -> bool:
+        """Whether `last_id` is inside the game that finished last, before its
+        `end`. Called with the lock held."""
+        game = self._last_game
+        return (
+            last_id is not None and bool(game) and game[0].id <= last_id < game[-1].id
+        )
+
     def _catch_up(self, last_id: int | None) -> list[Event]:
         """What a viewer is sent first. Called with the lock held."""
         history = self._history
@@ -204,6 +218,8 @@ class Broadcast:
             and history[0].id <= last_id <= history[-1].id
         ):
             events = [event for event in history if event.id > last_id]
+        elif self._missed_end(last_id):
+            events = [event for event in self._last_game if event.id > last_id]
         else:
             events = list(history)
         if events and events[-1].type == "intermission" and self._intermission_ends:
@@ -236,12 +252,15 @@ class Broadcast:
             event_id = next(self._ids)
             if kind == "game":
                 self._game_id = event_id
-            # A viewer who arrives between games is sent only the countdown:
-            # the finished game's `end` would tell the page to stop watching.
+                self._last_game = []
             if kind in ("game", "intermission"):
                 self._history = []
             event = Event(event_id, kind, {"game_id": self._game_id, **payload})
             self._history.append(event)
+            if kind == "end":
+                # A viewer who arrives between games is sent only the countdown:
+                # the finished game's `end` would tell the page to stop watching.
+                self._last_game, self._history = self._history, []
             # Only the viewers already here: one who arrives later gets this
             # event from the history, never twice.
             queues = list(self._queues)
