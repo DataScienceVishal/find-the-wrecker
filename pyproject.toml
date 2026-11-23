@@ -15,6 +15,7 @@ dependencies = [
 
 [project.scripts]
 kickoff = "deadpan.main:kickoff"
+batch = "deadpan.batch:main"
 plot = "deadpan.main:plot"
 spend = "deadpan.llm.spend:main"
 check-azure = "deadpan.main:check_azure"
