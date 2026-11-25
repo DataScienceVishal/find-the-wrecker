@@ -16,6 +16,7 @@ from deadpan.evaluate import (
     revote,
     vote_views,
     votes_by_name,
+    votes_by_seat,
 )
 from deadpan.game.rules import tally
 from deadpan.game.state import Claim, GameConfig, Meeting, Sighting, Statement, Vote
@@ -269,6 +270,8 @@ def test_the_pilot_keepers_voted_for_an_innocent_bram_far_more_than_anyone():
     )
     rows = {}
     for line in lines[heading + 1 :]:
+        if not line:
+            break
         name, *counts = line.split()
         rows[name] = " ".join(counts)
     assert rows["Bram"] == "innocent 7 of 17 the wrecker 14 of 15"
@@ -278,6 +281,43 @@ def test_the_pilot_keepers_voted_for_an_innocent_bram_far_more_than_anyone():
         for name in ("Ada", "Cleo", "Dev", "Esme", "Finn")
     ]
     assert [sum(map(int, column)) for column in zip(*others)] == [5, 105]
+
+
+def test_votes_for_each_place_in_the_seat_order_are_counted_as_for_names():
+    # make_state seats the names in the listed order, so Ada has place 1.
+    record, state = three_left({"Ada": "Bram", "Bram": "Ada", "Cleo": "Ada"})
+    votes, seats = votes_by_seat(meeting_results(record, state)[0])
+    assert dict(seats) == {(2, True): 2, (3, False): 1, (1, False): 1}
+    assert {key: n for key, n in votes.items() if n} == {(2, True): 1, (1, False): 1}
+
+
+def place_rows(text):
+    rows = {}
+    for line in text.splitlines():
+        if line.startswith("  place "):
+            words = line.split()
+            rows[" ".join(words[:2])] = " ".join(words[2:])
+    return rows
+
+
+def test_the_counts_by_place_are_printed_only_when_the_seat_order_varies():
+    record, state = three_left({"Ada": "Bram", "Bram": "Ada", "Cleo": "Ada"})
+    results = meeting_results(record, state)[0]
+    text = evaluate_text(results, 1)
+    assert "Every game here seated the players in the same order" in text
+    assert place_rows(text) == {}
+
+    # The same meeting again in a game seated the other way round.
+    turned = [
+        r.model_copy(update={"seed": 2, "seat_order": r.seat_order[::-1]})
+        for r in results
+    ]
+    text = evaluate_text(results + turned, 2)
+    assert "seated the players in the same order" not in text
+    rows = place_rows(text)
+    assert rows["place 1"] == "innocent 1 of 1 never the wrecker"
+    assert rows["place 5"] == "never innocent the wrecker 1 of 2"
+    assert rows["place 6"] == "innocent 1 of 1 never the wrecker"
 
 
 def test_a_holder_counts_once_however_many_claims_they_disprove():

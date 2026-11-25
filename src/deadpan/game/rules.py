@@ -22,17 +22,30 @@ from deadpan.game.state import (
 )
 
 
+def seat_order(names: list[str], seed: int) -> list[str]:
+    # Seeds that share seed // 6 turn one shuffled order round by seed % 6
+    # places, so six seeds in a row seat every name once in every place. Over
+    # seeds 101 to 160 a plain shuffle for each seed put one name in one place
+    # once and Bram first 18 times. The generator is its own, so a shuffled
+    # deal draws the wrecker and the jobs for each place as an unshuffled one.
+    block, turn = divmod(seed, len(names))
+    order = list(names)
+    random.Random(f"{block}-seats").shuffle(order)
+    return order[turn:] + order[:turn]
+
+
 def deal(seed: int, config: GameConfig, board: Board) -> GameState:
+    names = seat_order(config.names, seed) if config.shuffle_names else config.names
     # One generator, drawn from in a fixed order: the wrecker, then each
     # keeper's jobs in seat order, then the cover jobs. Reordering the draws
     # would change every seed's game.
     rng = random.Random(seed)
-    wrecker = rng.choice(config.names)
+    wrecker = rng.choice(names)
     by_id = {job.id: job for job in board.jobs}
     job_ids = list(by_id)
 
     jobs = {}
-    for name in config.names:
+    for name in names:
         if name != wrecker:
             drawn = rng.sample(job_ids, config.jobs_per_keeper)
             jobs[name] = [
@@ -46,12 +59,12 @@ def deal(seed: int, config: GameConfig, board: Board) -> GameState:
         config=config,
         seats=[
             Seat(name=name, role="wrecker" if name == wrecker else "keeper")
-            for name in config.names
+            for name in names
         ],
         wrecker=wrecker,
         jobs=jobs,
         cover=cover,
-        positions={name: board.start for name in config.names},
+        positions={name: board.start for name in names},
         ready_at=config.first_strike,
     )
 

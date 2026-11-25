@@ -125,7 +125,10 @@ def play_batch(seeds: list[int], out: Path, provider: AzureProvider | None) -> b
     """Plays each seed with no transcript in `out` yet, with scripted players
     when there is no provider. False when a failed call or the cap stopped it."""
     players = "scripted" if provider is None else "agents"
-    config = GameConfig()
+    # Every pilot game seated the names in one order, so the pilot's votes
+    # cannot tell a name from its place in that order. A batch game draws its
+    # order from its seed.
+    config = GameConfig(shuffle_names=True)
     board = load_board(config.map_path)
     before = None if provider is None else provider.ledger.project_total()
     finished, skipped = [], []
@@ -141,9 +144,9 @@ def play_batch(seeds: list[int], out: Path, provider: AzureProvider | None) -> b
         print(f"{place}.")
         walkers = {name: ScriptedPlayer(name, seed, board) for name in config.names}
         if provider is None:
-            play_scripted_game(seed, board, walkers, out)
+            play_scripted_game(seed, board, walkers, out, config)
         else:
-            game = play_agent_game(seed, board, walkers, provider, out)
+            game = play_agent_game(seed, board, walkers, provider, out, config=config)
             if game.failure is not None:
                 stopped = game
                 break

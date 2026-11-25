@@ -106,14 +106,26 @@ def kickoff():
     play_with_agents(args.seed, board, walkers, provider, Path("transcripts"))
 
 
+def flow_inputs(seed: int, config: GameConfig | None) -> dict:
+    # The Flow validates its inputs into the state, so a config passed here is
+    # the one deal_roles deals with and the transcript records.
+    if config is None:
+        return {"seed": seed}
+    return {"seed": seed, "config": config.model_dump()}
+
+
 def play_scripted_game(
-    seed: int, board: Board, walkers: dict[str, Player], transcripts: Path | None
+    seed: int,
+    board: Board,
+    walkers: dict[str, Player],
+    transcripts: Path | None,
+    config: GameConfig | None = None,
 ) -> GameState:
     """A game with no LLM in it, saved to `transcripts` unless that is None."""
     recorder = TurnRecorder()
     players = walkers if transcripts is None else recorder.wrap(walkers)
     flow = DeadpanFlow(board=board, players=players, suppress_flow_events=True)
-    flow.kickoff(inputs={"seed": seed})
+    flow.kickoff(inputs=flow_inputs(seed, config))
     if transcripts is not None:
         path = save_transcript(
             flow.state, transcripts, "scripted", {"finished": True}, recorder.turns
@@ -185,6 +197,7 @@ def play_agent_game(
     provider: AzureProvider,
     transcripts: Path,
     observer: Observer = SILENT,
+    config: GameConfig | None = None,
 ) -> AgentGame:
     """A failed call or the spend cap ends the game early and comes back in the
     result, so the command line and the live server can each decide what that
@@ -207,7 +220,7 @@ def play_agent_game(
     failure = None
     path = None
     try:
-        flow.kickoff(inputs={"seed": seed})
+        flow.kickoff(inputs=flow_inputs(seed, config))
     except (ProviderError, BudgetExceeded) as error:
         failure = error
     finally:

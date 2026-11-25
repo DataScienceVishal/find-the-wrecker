@@ -1,4 +1,5 @@
 import random
+from collections import Counter
 
 import pytest
 from helpers import NAMES, SMALL_BOARD, at, make_state
@@ -66,6 +67,54 @@ def test_dealing_never_touches_the_global_random():
     before = random.getstate()
     deal(7, GameConfig(), SMALL_BOARD)
     assert random.getstate() == before
+
+
+def seated(state):
+    return [seat.name for seat in state.seats]
+
+
+def test_without_a_shuffle_the_seats_follow_the_listed_names():
+    assert seated(deal(101, GameConfig(), SMALL_BOARD)) == NAMES
+
+
+def test_a_shuffled_seat_order_is_fixed_by_the_seed():
+    config = GameConfig(shuffle_names=True)
+    order = seated(deal(101, config, SMALL_BOARD))
+    assert order == seated(deal(101, config, SMALL_BOARD))
+    assert order != NAMES
+    assert sorted(order) == sorted(NAMES)
+
+
+def test_a_shuffle_moves_the_names_and_leaves_every_draw_where_it_was():
+    # The wrecker and the jobs are drawn for places in the seat order, so the
+    # same place is the wrecker and holds the same jobs, under another name.
+    fixed = deal(101, GameConfig(), SMALL_BOARD)
+    shuffled = deal(101, GameConfig(shuffle_names=True), SMALL_BOARD)
+    assert seated(shuffled) != seated(fixed)
+    place = seated(fixed).index(fixed.wrecker)
+    assert seated(shuffled).index(shuffled.wrecker) == place
+    for before, after in zip(seated(fixed), seated(shuffled), strict=True):
+        assert fixed.jobs.get(before) == shuffled.jobs.get(after)
+    assert fixed.cover == shuffled.cover
+
+
+def test_six_seeds_in_a_row_seat_every_name_once_in_every_place():
+    config = GameConfig(shuffle_names=True)
+    # 102 is 17 times 6, so 102 to 107 share one shuffled order.
+    orders = [seated(deal(seed, config, SMALL_BOARD)) for seed in range(102, 108)]
+    for place in range(len(NAMES)):
+        assert sorted(order[place] for order in orders) == sorted(NAMES)
+
+
+def test_over_the_batch_seeds_each_name_takes_each_place_9_to_11_times():
+    config = GameConfig(shuffle_names=True)
+    times = Counter(
+        (name, place)
+        for seed in range(101, 161)
+        for place, name in enumerate(seated(deal(seed, config, SMALL_BOARD)))
+    )
+    assert len(times) == len(NAMES) ** 2
+    assert 9 <= min(times.values()) <= max(times.values()) <= 11
 
 
 # A tick

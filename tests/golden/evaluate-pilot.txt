@@ -22,3 +22,5 @@ LLM keepers' votes for each player, out of the seats that could cast one:
   Dev   innocent 1 of 18    the wrecker 5 of 8
   Esme  innocent 3 of 14    the wrecker 5 of 15
   Finn  innocent 0 of 27    never the wrecker
+
+Every game here seated the players in the same order, so these counts cannot tell a name from its place in that order.

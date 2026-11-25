@@ -7,7 +7,7 @@ from helpers import ISLAND, NAMES, RecordingPlayer
 from deadpan.game.state import GameConfig, GameState
 from deadpan.game.table import render_game
 from deadpan.game.turns import play_game
-from deadpan.main import DeadpanFlow
+from deadpan.main import DeadpanFlow, play_scripted_game
 from deadpan.players.scripted import CannedPlayer, ScriptedPlayer
 
 
@@ -33,6 +33,15 @@ def test_the_flow_and_play_game_play_the_same_game():
         through_flow = run_flow(seed, scripted(seed))
         assert isinstance(through_flow, GameState)
         without_flow = play_game(seed, GameConfig(), ISLAND, scripted(seed))
+        assert through_flow.model_dump(exclude={"id"}) == without_flow.model_dump()
+
+
+def test_a_shuffled_game_through_the_flow_is_the_game_play_game_plays():
+    config = GameConfig(shuffle_names=True)
+    for seed in (101, 102):
+        through_flow = play_scripted_game(seed, ISLAND, scripted(seed), None, config)
+        assert through_flow.config.shuffle_names
+        without_flow = play_game(seed, config, ISLAND, scripted(seed))
         assert through_flow.model_dump(exclude={"id"}) == without_flow.model_dump()
 
 

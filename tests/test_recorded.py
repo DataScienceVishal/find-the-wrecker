@@ -29,6 +29,15 @@ def test_every_finished_pilot_game_replays_exactly():
     assert all(replays_exactly(record, ISLAND) for record in records)
 
 
+def test_a_game_with_shuffled_names_replays_exactly():
+    # The server replays every finished LLM game under transcripts/, the
+    # batch's included, so a replay has to seat the names as the game did.
+    players = {name: ScriptedPlayer(name, 101, ISLAND) for name in NAMES}
+    record = play_game(101, GameConfig(shuffle_names=True), ISLAND, players)
+    assert [seat.name for seat in record.seats] != NAMES
+    assert replays_exactly(record, ISLAND)
+
+
 def test_a_statement_and_a_vote_that_fell_back_fall_back_again():
     players = {name: ScriptedPlayer(name, 7, ISLAND) for name in NAMES}
     players["Dev"] = Mute(players["Dev"])

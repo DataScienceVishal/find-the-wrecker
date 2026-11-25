@@ -14,6 +14,7 @@ import argparse
 import itertools
 import math
 from collections import Counter
+from collections.abc import Callable
 from pathlib import Path
 
 from pydantic import BaseModel, Field
@@ -46,6 +47,8 @@ class MeetingResult(BaseModel):
     wrecker: str = ""
     # Every recorded vote in the meeting, the wrecker's included.
     recorded_votes: dict[str, str] = Field(default_factory=dict)
+    # The game's players in seat order, which a batch draws from each seed.
+    seat_order: list[str] = Field(default_factory=list)
 
 
 # The first row's label for each value of a transcript's `players` field.
@@ -165,6 +168,7 @@ def meeting_results(
                 recorded_for_wrecker=sum(recorded[k] == state.wrecker for k in keepers),
                 wrecker=state.wrecker,
                 recorded_votes=recorded,
+                seat_order=[seat.name for seat in state.seats],
             )
         )
     return results, left_out
@@ -200,11 +204,9 @@ def _without_a_disproof(results: list[MeetingResult]) -> tuple[int, int]:
     return votes, seats
 
 
-def votes_by_name(results: list[MeetingResult]) -> tuple[Counter, Counter]:
-    """Recorded keeper votes for each player, and the keeper seats that could
-    have cast one, keyed by the player's name and whether it was the wrecker.
-    Everyone still in votes, so the voters are the players a keeper could pick.
-    """
+def _votes_for(
+    results: list[MeetingResult], label: Callable[[MeetingResult, str], object]
+) -> tuple[Counter, Counter]:
     votes, seats = Counter(), Counter()
     for r in results:
         for keeper, choice in r.recorded_votes.items():
@@ -212,22 +214,40 @@ def votes_by_name(results: list[MeetingResult]) -> tuple[Counter, Counter]:
                 continue
             for name in r.recorded_votes:
                 if name != keeper:
-                    seats[name, name == r.wrecker] += 1
-                    votes[name, name == r.wrecker] += choice == name
+                    key = label(r, name), name == r.wrecker
+                    seats[key] += 1
+                    votes[key] += choice == name
     return votes, seats
 
 
-def _by_name_lines(results: list[MeetingResult]) -> list[str]:
-    votes, seats = votes_by_name(results)
+def votes_by_name(results: list[MeetingResult]) -> tuple[Counter, Counter]:
+    """Recorded keeper votes for each player, and the keeper seats that could
+    have cast one, keyed by the player's name and whether it was the wrecker.
+    Everyone still in votes, so the voters are the players a keeper could pick.
+    """
+    return _votes_for(results, lambda r, name: name)
+
+
+def votes_by_seat(results: list[MeetingResult]) -> tuple[Counter, Counter]:
+    """The same counts keyed by the player's place in its game's seat order,
+    counted from 1, in place of its name."""
+    return _votes_for(results, lambda r, name: r.seat_order.index(name) + 1)
+
+
+def _count_lines(
+    votes: Counter, seats: Counter, label: Callable[[object], str] = str
+) -> list[str]:
+    keys = sorted({key for key, _ in seats})
+    width = max((len(label(key)) for key in keys), default=0) + 2
     lines = []
-    for name in sorted({name for name, _ in seats}):
+    for key in keys:
         shares = [
-            f"{label} {votes[name, wrecker]} of {seats[name, wrecker]}"
-            if seats[name, wrecker]
-            else f"never {label}"
-            for wrecker, label in ((False, "innocent"), (True, "the wrecker"))
+            f"{kind} {votes[key, wrecker]} of {seats[key, wrecker]}"
+            if seats[key, wrecker]
+            else f"never {kind}"
+            for wrecker, kind in ((False, "innocent"), (True, "the wrecker"))
         ]
-        lines.append(f"  {name:<6}{shares[0]:<20}{shares[1]}")
+        lines.append(f"  {label(key):<{width}}{shares[0]:<20}{shares[1]}")
     return lines
 
 
@@ -298,7 +318,21 @@ def evaluate_text(results: list[MeetingResult], games: int, voters: str = "LLM")
         f"{heading} keepers' votes for each player, out of the seats that could "
         "cast one:"
     )
-    lines += _by_name_lines(results)
+    lines += _count_lines(*votes_by_name(results))
+    # In games seated in one order a place and a name are the same thing, so
+    # counts by place come only from games seated in more than one order.
+    lines.append("")
+    if len({tuple(r.seat_order) for r in results}) > 1:
+        lines.append(
+            f"{heading} keepers' votes for each place in the seat order, out of "
+            "the seats that could cast one:"
+        )
+        lines += _count_lines(*votes_by_seat(results), lambda place: f"place {place}")
+    else:
+        lines.append(
+            "Every game here seated the players in the same order, so these "
+            "counts cannot tell a name from its place in that order."
+        )
     return "\n".join(lines)
 
 

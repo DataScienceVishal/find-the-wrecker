@@ -94,6 +94,11 @@ class GameConfig(BaseModel):
     names: list[str] = Field(
         default_factory=lambda: ["Ada", "Bram", "Cleo", "Dev", "Esme", "Finn"]
     )
+    # Left off, every game seats the names in the order above, as the pilot did,
+    # so a name keeps one place in the seat order. That order is the order of
+    # the players in every view, who among the keepers finding a body together
+    # calls the meeting, and who speaks after the caller. The batch turns it on.
+    shuffle_names: bool = False
     # Tuned on scripted players only (1ebd28f). With these settings, seeds 1
     # to 1,200 end with the wrecker sent ashore in 617, the jobs done in 528
     # and parity in 55. With 3 jobs, a first strike in tick 3 and 4 ticks

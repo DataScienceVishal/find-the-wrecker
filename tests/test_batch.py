@@ -8,10 +8,12 @@ import shutil
 from pathlib import Path
 
 import pytest
+from helpers import NAMES
 from stand_in import FakeAzure, plays_safe, refused
 
 from deadpan import evaluate
 from deadpan.batch import default_out, main, parse_seeds, runs, saved
+from deadpan.game.rules import seat_order
 from deadpan.llm.adapter import LedgerUnwritable, ProviderError
 from deadpan.llm.budget import BudgetExceeded, Spend, SpendLedger
 from deadpan.review import load_games
@@ -117,8 +119,29 @@ def test_a_scripted_batch_saves_games_the_read_commands_accept(
     monkeypatch.setattr("sys.argv", ["evaluate", *commands["evaluate"]])
     evaluate.main()
     printed = capsys.readouterr().out
-    assert "Meetings re-voted: 3 from 3 of the 3 games;" in printed
+    # Seated by its seed, 101 ends with the jobs done before any meeting.
+    assert "Meetings re-voted: 2 from 2 of the 3 games;" in printed
     assert "No LLM played these games" in printed
+
+
+def seat_orders(folder):
+    """Each saved game's names in seat order, and whether it was dealt shuffled."""
+    found = {}
+    for path in sorted(folder.iterdir()):
+        state = json.loads(path.read_text("utf-8"))["state"]
+        seated = [seat["name"] for seat in state["seats"]]
+        found[state["seed"]] = (seated, state["config"]["shuffle_names"])
+    return found
+
+
+def test_a_scripted_batch_seats_each_game_in_its_own_seeds_order(
+    tmp_path, monkeypatch
+):
+    out = tmp_path / "batch"
+    batch(monkeypatch, "--seeds", "101-102", "--out", str(out))
+    assert seat_orders(out) == {
+        seed: (seat_order(NAMES, seed), True) for seed in (101, 102)
+    }
 
 
 def test_a_seed_is_saved_under_its_own_name_or_a_numbered_copy(tmp_path):
@@ -203,8 +226,13 @@ def down_after(transcript, failure, replies=0):
     return answer
 
 
-def llm_batch(monkeypatch, out):
-    batch(monkeypatch, "--seeds", "101-103", "--out", str(out), "--agents")
+def llm_batch(monkeypatch, out, seeds="101-103"):
+    batch(monkeypatch, "--seeds", seeds, "--out", str(out), "--agents")
+
+
+# Seated by its seed, game 101 ends before any meeting, so it calls nothing.
+# A test that needs its first seed to call starts at 102.
+CALLING_SEEDS = "102-104"
 
 
 def test_three_seeds_with_llm_players_write_three_transcripts(
@@ -230,6 +258,16 @@ def test_three_seeds_with_llm_players_write_three_transcripts(
     assert "Finished: 101-103." in printed
     assert f"This batch, from the ledger: {ledger.project_total()}." in printed
     assert "LLM_PRICE_INPUT_PER_M and LLM_PRICE_OUTPUT_PER_M are not set" in printed
+
+
+def test_llm_games_in_a_batch_are_seated_by_their_seeds_too(tmp_path, monkeypatch):
+    out = tmp_path / "batch"
+    ledger = SpendLedger(path=tmp_path / "ledger.json")
+    azure_from_now_on(monkeypatch, BookingAzure(plays_safe, ledger))
+    llm_batch(monkeypatch, out)
+    assert seat_orders(out) == {
+        seed: (seat_order(NAMES, seed), True) for seed in (101, 102, 103)
+    }
 
 
 def test_a_second_batch_skips_all_three_and_makes_no_call(
@@ -345,10 +383,10 @@ def test_a_batch_stopped_at_its_first_seed_offers_no_command_to_read(
     ledger = SpendLedger(path=tmp_path / "ledger.json")
     azure_from_now_on(monkeypatch, BookingAzure(refused, ledger))
     with pytest.raises(SystemExit):
-        llm_batch(monkeypatch, out)
+        llm_batch(monkeypatch, out, CALLING_SEEDS)
     printed = capsys.readouterr().out
     assert "Finished: none." in printed
-    assert "Start again from seed 101" in printed
+    assert "Start again from seed 102" in printed
     assert "uv run" not in printed
 
 
@@ -397,7 +435,7 @@ def test_a_ledger_already_at_its_cap_stops_the_batch_before_a_call(
     azure = BookingAzure(plays_safe, ledger)
     azure_from_now_on(monkeypatch, azure)
     with pytest.raises(SystemExit):
-        llm_batch(monkeypatch, tmp_path / "batch")
+        llm_batch(monkeypatch, tmp_path / "batch", CALLING_SEEDS)
     printed = capsys.readouterr().out
-    assert "Seed 101 stopped with nothing saved." in printed
+    assert "Seed 102 stopped with nothing saved." in printed
     assert azure.stand_in.requests == []
