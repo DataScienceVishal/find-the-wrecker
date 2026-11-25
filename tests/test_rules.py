@@ -1,3 +1,4 @@
+import itertools
 import random
 from collections import Counter
 
@@ -98,12 +99,47 @@ def test_a_shuffle_moves_the_names_and_leaves_every_draw_where_it_was():
     assert fixed.cover == shuffled.cover
 
 
-def test_six_seeds_in_a_row_seat_every_name_once_in_every_place():
+def one_block():
+    # 102 is 17 times 6, so seeds 102 to 107 are the six rows of one block.
     config = GameConfig(shuffle_names=True)
-    # 102 is 17 times 6, so 102 to 107 share one shuffled order.
-    orders = [seated(deal(seed, config, SMALL_BOARD)) for seed in range(102, 108)]
+    return [seated(deal(seed, config, SMALL_BOARD)) for seed in range(102, 108)]
+
+
+def test_the_seeds_of_one_block_seat_every_name_once_in_every_place():
+    orders = one_block()
     for place in range(len(NAMES)):
         assert sorted(order[place] for order in orders) == sorted(NAMES)
+
+
+def test_the_seeds_of_one_block_seat_each_name_straight_after_each_other_once():
+    pairs = Counter(
+        (a, b) for order in one_block() for a, b in itertools.pairwise(order)
+    )
+    assert len(pairs) == len(NAMES) * (len(NAMES) - 1)
+    assert set(pairs.values()) == {1}
+
+
+def test_over_the_batch_seeds_each_name_sits_straight_after_each_other_9_to_11_times():
+    config = GameConfig(shuffle_names=True)
+    pairs = Counter(
+        pair
+        for seed in range(101, 161)
+        for pair in itertools.pairwise(seated(deal(seed, config, SMALL_BOARD)))
+    )
+    assert len(pairs) == len(NAMES) * (len(NAMES) - 1)
+    assert 9 <= min(pairs.values()) <= max(pairs.values()) <= 11
+
+
+def test_round_the_table_as_speaking_goes_each_name_follows_each_other_9_to_15_times():
+    # The speaking order wraps from the last place to the first. Without the
+    # shuffle for each block, the wrapped pairs repeat and some come up 20 times.
+    config = GameConfig(shuffle_names=True)
+    pairs = Counter()
+    for seed in range(101, 161):
+        order = seated(deal(seed, config, SMALL_BOARD))
+        pairs.update(zip(order, order[1:] + order[:1], strict=True))
+    assert len(pairs) == len(NAMES) * (len(NAMES) - 1)
+    assert 9 <= min(pairs.values()) <= max(pairs.values()) <= 15
 
 
 def test_over_the_batch_seeds_each_name_takes_each_place_9_to_11_times():

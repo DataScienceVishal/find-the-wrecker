@@ -205,8 +205,13 @@ def _without_a_disproof(results: list[MeetingResult]) -> tuple[int, int]:
 
 
 def _votes_for(
-    results: list[MeetingResult], label: Callable[[MeetingResult, str], object]
+    results: list[MeetingResult], key: Callable[[MeetingResult, str], str | int]
 ) -> tuple[Counter, Counter]:
+    """Recorded keeper votes for each player, and the keeper seats that could
+    have cast one, keyed by what `key` gives for the player, its name or its
+    place, and whether it was the wrecker. Everyone still in votes, so the
+    voters are the players a keeper could pick.
+    """
     votes, seats = Counter(), Counter()
     for r in results:
         for keeper, choice in r.recorded_votes.items():
@@ -214,41 +219,40 @@ def _votes_for(
                 continue
             for name in r.recorded_votes:
                 if name != keeper:
-                    key = label(r, name), name == r.wrecker
-                    seats[key] += 1
-                    votes[key] += choice == name
+                    cell = key(r, name), name == r.wrecker
+                    seats[cell] += 1
+                    votes[cell] += choice == name
     return votes, seats
 
 
 def votes_by_name(results: list[MeetingResult]) -> tuple[Counter, Counter]:
-    """Recorded keeper votes for each player, and the keeper seats that could
-    have cast one, keyed by the player's name and whether it was the wrecker.
-    Everyone still in votes, so the voters are the players a keeper could pick.
-    """
     return _votes_for(results, lambda r, name: name)
 
 
-def votes_by_seat(results: list[MeetingResult]) -> tuple[Counter, Counter]:
-    """The same counts keyed by the player's place in its game's seat order,
-    counted from 1, in place of its name."""
+def votes_by_place(results: list[MeetingResult]) -> tuple[Counter, Counter]:
+    # Place 1 is the first name in the game's seat order.
     return _votes_for(results, lambda r, name: r.seat_order.index(name) + 1)
 
 
 def _count_lines(
-    votes: Counter, seats: Counter, label: Callable[[object], str] = str
+    votes: Counter, seats: Counter, label: Callable[[str | int], str] = str
 ) -> list[str]:
-    keys = sorted({key for key, _ in seats})
-    width = max((len(label(key)) for key in keys), default=0) + 2
-    lines = []
-    for key in keys:
+    rows = []
+    for key in sorted({key for key, _ in seats}):
         shares = [
             f"{kind} {votes[key, wrecker]} of {seats[key, wrecker]}"
             if seats[key, wrecker]
             else f"never {kind}"
             for wrecker, kind in ((False, "innocent"), (True, "the wrecker"))
         ]
-        lines.append(f"  {label(key):<{width}}{shares[0]:<20}{shares[1]}")
-    return lines
+        rows.append((label(key), *shares))
+    width = max((len(row[0]) for row in rows), default=0) + 2
+    # The pilot's lines have always used 20; a longer share widens the column.
+    share_width = max([20] + [len(row[1]) + 2 for row in rows])
+    return [
+        f"  {name:<{width}}{innocent:<{share_width}}{wrecker}"
+        for name, innocent, wrecker in rows
+    ]
 
 
 def evaluate_text(results: list[MeetingResult], games: int, voters: str = "LLM") -> str:
@@ -319,15 +323,13 @@ def evaluate_text(results: list[MeetingResult], games: int, voters: str = "LLM")
         "cast one:"
     )
     lines += _count_lines(*votes_by_name(results))
-    # In games seated in one order a place and a name are the same thing, so
-    # counts by place come only from games seated in more than one order.
     lines.append("")
     if len({tuple(r.seat_order) for r in results}) > 1:
         lines.append(
             f"{heading} keepers' votes for each place in the seat order, out of "
             "the seats that could cast one:"
         )
-        lines += _count_lines(*votes_by_seat(results), lambda place: f"place {place}")
+        lines += _count_lines(*votes_by_place(results), lambda place: f"place {place}")
     else:
         lines.append(
             "Every game here seated the players in the same order, so these "
@@ -365,19 +367,32 @@ def refusals(loaded: list[tuple[Path, dict, GameState]]) -> list[str]:
     The first row is the recorded voters, so it holds one kind of player: a
     run with LLM and scripted games together would put scripted votes in the
     LLM row. A seed saved twice for the same players, as main.py saves a
-    second game of a seed beside the first, would count that seed twice.
+    second game of a seed beside the first, would count that seed twice. Games
+    seated in the listed order beside games seated by their seeds would carry
+    the pilot's tie between a name and its place into the counts by place.
     """
     problems = []
     kinds: dict[str, list[Path]] = {}
     seeds: dict[tuple[str, int], list[Path]] = {}
+    seatings: dict[str, list[Path]] = {}
     for path, record, state in loaded:
         kind = kind_of_player(record)
         kinds.setdefault(kind, []).append(path)
         seeds.setdefault((kind, state.seed), []).append(path)
+        seating = (
+            "by their seeds" if state.config.shuffle_names else "in the listed order"
+        )
+        seatings.setdefault(seating, []).append(path)
     if len(kinds) > 1:
         problems.append(
             "These transcripts mix kinds of player, and one table holds one "
             f"kind: {_the_rest(kinds, 'by')}."
+        )
+    if len(seatings) > 1:
+        problems.append(
+            "These transcripts mix games seated in the listed order with games "
+            "seated by their seeds, and one table holds one way: "
+            f"{_the_rest(seatings, 'seated')}."
         )
     for (_, seed), paths in seeds.items():
         if len(paths) > 1:

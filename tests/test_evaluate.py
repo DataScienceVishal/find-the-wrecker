@@ -13,12 +13,13 @@ from deadpan.evaluate import (
     meeting_results,
     p_text,
     random_votes,
+    refusals,
     revote,
     vote_views,
     votes_by_name,
-    votes_by_seat,
+    votes_by_place,
 )
-from deadpan.game.rules import tally
+from deadpan.game.rules import deal, tally
 from deadpan.game.state import Claim, GameConfig, Meeting, Sighting, Statement, Vote
 from deadpan.game.transcript import TurnRecorder, save_transcript
 from deadpan.game.truth import check_claims, knowable_meetings
@@ -30,12 +31,12 @@ from deadpan.review import load_transcript
 PILOT = Path(__file__).parent.parent / "transcripts" / "pilot"
 
 
-def recorded(seed):
+def recorded(seed, config=None):
     recorder = TurnRecorder()
     players = recorder.wrap(
         {name: ScriptedPlayer(name, seed, ISLAND) for name in NAMES}
     )
-    state = play_game(seed, GameConfig(), ISLAND, players)
+    state = play_game(seed, config or GameConfig(), ISLAND, players)
     return {"turns": recorder.turns}, state
 
 
@@ -286,7 +287,7 @@ def test_the_pilot_keepers_voted_for_an_innocent_bram_far_more_than_anyone():
 def test_votes_for_each_place_in_the_seat_order_are_counted_as_for_names():
     # make_state seats the names in the listed order, so Ada has place 1.
     record, state = three_left({"Ada": "Bram", "Bram": "Ada", "Cleo": "Ada"})
-    votes, seats = votes_by_seat(meeting_results(record, state)[0])
+    votes, seats = votes_by_place(meeting_results(record, state)[0])
     assert dict(seats) == {(2, True): 2, (3, False): 1, (1, False): 1}
     assert {key: n for key, n in votes.items() if n} == {(2, True): 1, (1, False): 1}
 
@@ -318,6 +319,32 @@ def test_the_counts_by_place_are_printed_only_when_the_seat_order_varies():
     assert rows["place 1"] == "innocent 1 of 1 never the wrecker"
     assert rows["place 5"] == "never innocent the wrecker 1 of 2"
     assert rows["place 6"] == "innocent 1 of 1 never the wrecker"
+
+
+def test_each_meeting_keeps_the_seat_order_its_own_game_was_dealt():
+    config = GameConfig(shuffle_names=True)
+    orders = set()
+    for seed in (102, 103, 104):
+        record, state = recorded(seed, config)
+        for result in meeting_results(record, state)[0]:
+            assert result.seat_order == [seat.name for seat in state.seats]
+            orders.add(tuple(result.seat_order))
+    assert len(orders) == 3
+
+
+def test_games_seated_in_the_listed_order_and_by_seed_are_refused_together():
+    listed = deal(7, GameConfig(), ISLAND)
+    by_seed = deal(102, GameConfig(shuffle_names=True), ISLAND)
+    loaded = [
+        (Path("seed-7-agents.json"), {"players": "agents"}, listed),
+        (Path("seed-102-agents.json"), {"players": "agents"}, by_seed),
+    ]
+    (problem,) = refusals(loaded)
+    assert problem == (
+        "These transcripts mix games seated in the listed order with games "
+        "seated by their seeds, and one table holds one way: seed-102-agents.json "
+        "seated by their seeds; the rest seated in the listed order."
+    )
 
 
 def test_a_holder_counts_once_however_many_claims_they_disprove():

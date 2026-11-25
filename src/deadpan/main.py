@@ -106,12 +106,10 @@ def kickoff():
     play_with_agents(args.seed, board, walkers, provider, Path("transcripts"))
 
 
-def flow_inputs(seed: int, config: GameConfig | None) -> dict:
-    # The Flow validates its inputs into the state, so a config passed here is
-    # the one deal_roles deals with and the transcript records.
-    if config is None:
-        return {"seed": seed}
-    return {"seed": seed, "config": config.model_dump()}
+def flow_inputs(seed: int, config: GameConfig | None = None) -> dict:
+    # The Flow validates its inputs into the state, so the config passed here
+    # is the one deal_roles deals with and the transcript records.
+    return {"seed": seed, "config": (config or GameConfig()).model_dump()}
 
 
 def play_scripted_game(
@@ -119,6 +117,7 @@ def play_scripted_game(
     board: Board,
     walkers: dict[str, Player],
     transcripts: Path | None,
+    *,
     config: GameConfig | None = None,
 ) -> GameState:
     """A game with no LLM in it, saved to `transcripts` unless that is None."""
@@ -197,6 +196,7 @@ def play_agent_game(
     provider: AzureProvider,
     transcripts: Path,
     observer: Observer = SILENT,
+    *,
     config: GameConfig | None = None,
 ) -> AgentGame:
     """A failed call or the spend cap ends the game early and comes back in the

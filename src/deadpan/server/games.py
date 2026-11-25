@@ -19,7 +19,7 @@ from deadpan.game.state import GameConfig, GameState
 from deadpan.game.turns import Observer
 from deadpan.llm.adapter import AzureProvider, CallsStopped, LedgerUnwritable
 from deadpan.llm.budget import BudgetExceeded, SpendLedger
-from deadpan.main import DeadpanFlow, explain_failure, play_agent_game
+from deadpan.main import DeadpanFlow, explain_failure, flow_inputs, play_agent_game
 from deadpan.players.recorded import play_again, replays_exactly
 from deadpan.players.scripted import ScriptedPlayer
 from deadpan.review import load_transcript
@@ -341,7 +341,7 @@ class Programme:
                 observer=observer,
                 suppress_flow_events=True,
             )
-            flow.kickoff(inputs={"seed": seed})
+            flow.kickoff(inputs=flow_inputs(seed))
             return flow.state
 
         opening = self._opening("live", "scripted", seed)

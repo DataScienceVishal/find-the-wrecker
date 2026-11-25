@@ -39,7 +39,9 @@ def test_the_flow_and_play_game_play_the_same_game():
 def test_a_shuffled_game_through_the_flow_is_the_game_play_game_plays():
     config = GameConfig(shuffle_names=True)
     for seed in (101, 102):
-        through_flow = play_scripted_game(seed, ISLAND, scripted(seed), None, config)
+        through_flow = play_scripted_game(
+            seed, ISLAND, scripted(seed), None, config=config
+        )
         assert through_flow.config.shuffle_names
         without_flow = play_game(seed, config, ISLAND, scripted(seed))
         assert through_flow.model_dump(exclude={"id"}) == without_flow.model_dump()

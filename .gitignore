@@ -7,3 +7,6 @@ lib/
 .venv
 .pytest_cache/
 rehearsal/
+# Scripted games saved under transcripts/, as kickoff --save does. The games
+# kept in git there are the ones LLM players played.
+transcripts/**/*-scripted*.json

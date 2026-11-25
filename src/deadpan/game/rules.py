@@ -22,16 +22,31 @@ from deadpan.game.state import (
 )
 
 
+def _williams_row(n: int) -> list[int]:
+    # 0, 1, n - 1, 2, n - 2 and so on. Neighbours differ by 1, -2, 3, -4 and so
+    # on, steps that for an even n all differ modulo n, so adding each of 0 to
+    # n - 1 to every entry puts each index straight after each other one once.
+    row, low, high = [0], 1, n - 1
+    while len(row) < n:
+        row.append(low)
+        low += 1
+        if len(row) < n:
+            row.append(high)
+            high -= 1
+    return row
+
+
 def seat_order(names: list[str], seed: int) -> list[str]:
-    # Seeds that share seed // 6 turn one shuffled order round by seed % 6
-    # places, so six seeds in a row seat every name once in every place. Over
-    # seeds 101 to 160 a plain shuffle for each seed put one name in one place
-    # once and Bram first 18 times. The generator is its own, so a shuffled
-    # deal draws the wrecker and the jobs for each place as an unshuffled one.
-    block, turn = divmod(seed, len(names))
+    # The seeds of one block, those with the same seed // len(names), are the
+    # rows of a Williams square (Williams 1949) over the names as shuffled for
+    # that block. Within a block every name takes every place once and, with
+    # an even number of names, sits straight after every other name once.
+    # The generator is its own, so a shuffled deal draws the wrecker and the
+    # jobs for each place as an unshuffled one does.
+    block, row = divmod(seed, len(names))
     order = list(names)
     random.Random(f"{block}-seats").shuffle(order)
-    return order[turn:] + order[:turn]
+    return [order[(i + row) % len(order)] for i in _williams_row(len(order))]
 
 
 def deal(seed: int, config: GameConfig, board: Board) -> GameState:

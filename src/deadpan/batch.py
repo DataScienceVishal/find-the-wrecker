@@ -51,8 +51,8 @@ def parse_seeds(text: str) -> list[int]:
 
 def default_out(agents: bool) -> Path:
     """Where a batch saves when --out is not given. A scripted rehearsal goes
-    outside transcripts/, because the server replays every transcript under it
-    and the tests count them."""
+    to rehearsal/, which git and the image build both ignore, so its games
+    never sit among the recorded LLM games under transcripts/."""
     return Path("transcripts") / "batch" if agents else Path("rehearsal")
 
 
@@ -125,9 +125,8 @@ def play_batch(seeds: list[int], out: Path, provider: AzureProvider | None) -> b
     """Plays each seed with no transcript in `out` yet, with scripted players
     when there is no provider. False when a failed call or the cap stopped it."""
     players = "scripted" if provider is None else "agents"
-    # Every pilot game seated the names in one order, so the pilot's votes
-    # cannot tell a name from its place in that order. A batch game draws its
-    # order from its seed.
+    # Only the batch shuffles. kickoff and the server's live games keep the
+    # listed order, so a pilot seed played again is seated as it was.
     config = GameConfig(shuffle_names=True)
     board = load_board(config.map_path)
     before = None if provider is None else provider.ledger.project_total()
@@ -144,7 +143,7 @@ def play_batch(seeds: list[int], out: Path, provider: AzureProvider | None) -> b
         print(f"{place}.")
         walkers = {name: ScriptedPlayer(name, seed, board) for name in config.names}
         if provider is None:
-            play_scripted_game(seed, board, walkers, out, config)
+            play_scripted_game(seed, board, walkers, out, config=config)
         else:
             game = play_agent_game(seed, board, walkers, provider, out, config=config)
             if game.failure is not None:
