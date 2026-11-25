@@ -125,8 +125,9 @@ def play_batch(seeds: list[int], out: Path, provider: AzureProvider | None) -> b
     """Plays each seed with no transcript in `out` yet, with scripted players
     when there is no provider. False when a failed call or the cap stopped it."""
     players = "scripted" if provider is None else "agents"
-    # Only the batch shuffles. kickoff and the server's live games keep the
-    # listed order, so a pilot seed played again is seated as it was.
+    # Only the batch shuffles. kickoff keeps the listed order, so `kickoff
+    # --seed 7` deals and seats the pilot's seed 7 as it was, and the server's
+    # live games are shown on the page, not counted.
     config = GameConfig(shuffle_names=True)
     board = load_board(config.map_path)
     before = None if provider is None else provider.ledger.project_total()

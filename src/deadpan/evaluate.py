@@ -239,19 +239,18 @@ def _count_lines(
 ) -> list[str]:
     rows = []
     for key in sorted({key for key, _ in seats}):
-        shares = [
-            f"{kind} {votes[key, wrecker]} of {seats[key, wrecker]}"
-            if seats[key, wrecker]
+        as_innocent, as_wrecker = (
+            f"{kind} {votes[key, is_wrecker]} of {seats[key, is_wrecker]}"
+            if seats[key, is_wrecker]
             else f"never {kind}"
-            for wrecker, kind in ((False, "innocent"), (True, "the wrecker"))
-        ]
-        rows.append((label(key), *shares))
-    width = max((len(row[0]) for row in rows), default=0) + 2
-    # The pilot's lines have always used 20; a longer share widens the column.
-    share_width = max([20] + [len(row[1]) + 2 for row in rows])
+            for is_wrecker, kind in ((False, "innocent"), (True, "the wrecker"))
+        )
+        rows.append((label(key), as_innocent, as_wrecker))
+    text_width = max((len(text) for text, _, _ in rows), default=0) + 2
+    innocent_width = max((len(share) for _, share, _ in rows), default=0) + 2
     return [
-        f"  {name:<{width}}{innocent:<{share_width}}{wrecker}"
-        for name, innocent, wrecker in rows
+        f"  {text:<{text_width}}{as_innocent:<{innocent_width}}{as_wrecker}"
+        for text, as_innocent, as_wrecker in rows
     ]
 
 
@@ -379,9 +378,7 @@ def refusals(loaded: list[tuple[Path, dict, GameState]]) -> list[str]:
         kind = kind_of_player(record)
         kinds.setdefault(kind, []).append(path)
         seeds.setdefault((kind, state.seed), []).append(path)
-        seating = (
-            "by their seeds" if state.config.shuffle_names else "in the listed order"
-        )
+        seating = "by seed" if state.config.shuffle_names else "in the listed order"
         seatings.setdefault(seating, []).append(path)
     if len(kinds) > 1:
         problems.append(
@@ -391,7 +388,7 @@ def refusals(loaded: list[tuple[Path, dict, GameState]]) -> list[str]:
     if len(seatings) > 1:
         problems.append(
             "These transcripts mix games seated in the listed order with games "
-            "seated by their seeds, and one table holds one way: "
+            "seated by seed, and one table holds games seated one way: "
             f"{_the_rest(seatings, 'seated')}."
         )
     for (_, seed), paths in seeds.items():

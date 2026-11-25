@@ -16,11 +16,11 @@ LLM keepers with no disproof who voted for the wrecker: 21 of 35; 2 of 9 in know
 Knowable meetings where only one table sent the wrecker ashore: only LLM 1, only detective 0, McNemar p = 1.000.
 
 LLM keepers' votes for each player, out of the seats that could cast one:
-  Ada   innocent 0 of 17    the wrecker 3 of 6
-  Bram  innocent 7 of 17    the wrecker 14 of 15
-  Cleo  innocent 1 of 29    never the wrecker
-  Dev   innocent 1 of 18    the wrecker 5 of 8
-  Esme  innocent 3 of 14    the wrecker 5 of 15
-  Finn  innocent 0 of 27    never the wrecker
+  Ada   innocent 0 of 17  the wrecker 3 of 6
+  Bram  innocent 7 of 17  the wrecker 14 of 15
+  Cleo  innocent 1 of 29  never the wrecker
+  Dev   innocent 1 of 18  the wrecker 5 of 8
+  Esme  innocent 3 of 14  the wrecker 5 of 15
+  Finn  innocent 0 of 27  never the wrecker
 
 Every game here seated the players in the same order, so these counts cannot tell a name from its place in that order.

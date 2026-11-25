@@ -342,8 +342,8 @@ def test_games_seated_in_the_listed_order_and_by_seed_are_refused_together():
     (problem,) = refusals(loaded)
     assert problem == (
         "These transcripts mix games seated in the listed order with games "
-        "seated by their seeds, and one table holds one way: seed-102-agents.json "
-        "seated by their seeds; the rest seated in the listed order."
+        "seated by seed, and one table holds games seated one way: "
+        "seed-102-agents.json seated by seed; the rest seated in the listed order."
     )
 
 

@@ -119,38 +119,54 @@ def test_the_seeds_of_one_block_seat_each_name_straight_after_each_other_once():
     assert set(pairs.values()) == {1}
 
 
-def test_over_the_batch_seeds_each_name_sits_straight_after_each_other_9_to_11_times():
+def seeds_101_to_160():
     config = GameConfig(shuffle_names=True)
+    return [deal(seed, config, SMALL_BOARD) for seed in range(101, 161)]
+
+
+def test_over_seeds_101_to_160_each_name_sits_straight_after_each_other_9_to_11_times():
     pairs = Counter(
         pair
-        for seed in range(101, 161)
-        for pair in itertools.pairwise(seated(deal(seed, config, SMALL_BOARD)))
+        for state in seeds_101_to_160()
+        for pair in itertools.pairwise(seated(state))
     )
     assert len(pairs) == len(NAMES) * (len(NAMES) - 1)
     assert 9 <= min(pairs.values()) <= max(pairs.values()) <= 11
 
 
-def test_round_the_table_as_speaking_goes_each_name_follows_each_other_9_to_15_times():
+def test_over_seeds_101_to_160_counting_the_wrap_each_name_follows_each_other_9_to_15_times():
     # The speaking order wraps from the last place to the first. Without the
     # shuffle for each block, the wrapped pairs repeat and some come up 20 times.
-    config = GameConfig(shuffle_names=True)
     pairs = Counter()
-    for seed in range(101, 161):
-        order = seated(deal(seed, config, SMALL_BOARD))
+    for state in seeds_101_to_160():
+        order = seated(state)
         pairs.update(zip(order, order[1:] + order[:1], strict=True))
     assert len(pairs) == len(NAMES) * (len(NAMES) - 1)
     assert 9 <= min(pairs.values()) <= max(pairs.values()) <= 15
 
 
-def test_over_the_batch_seeds_each_name_takes_each_place_9_to_11_times():
-    config = GameConfig(shuffle_names=True)
+def test_over_seeds_101_to_160_each_name_takes_each_place_9_to_11_times():
     times = Counter(
         (name, place)
-        for seed in range(101, 161)
-        for place, name in enumerate(seated(deal(seed, config, SMALL_BOARD)))
+        for state in seeds_101_to_160()
+        for place, name in enumerate(seated(state))
     )
     assert len(times) == len(NAMES) ** 2
     assert 9 <= min(times.values()) <= max(times.values()) <= 11
+
+
+def test_over_seeds_101_to_160_dev_is_the_wrecker_14_times_and_cleo_5():
+    # The wrecker is drawn for a place, so the shuffle does not even out how
+    # often each name is the wrecker.
+    wreckers = Counter(state.wrecker for state in seeds_101_to_160())
+    assert wreckers == {
+        "Ada": 9,
+        "Bram": 7,
+        "Cleo": 5,
+        "Dev": 14,
+        "Esme": 13,
+        "Finn": 12,
+    }
 
 
 # A tick

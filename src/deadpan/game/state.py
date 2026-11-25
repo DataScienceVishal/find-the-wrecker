@@ -95,7 +95,7 @@ class GameConfig(BaseModel):
         default_factory=lambda: ["Ada", "Bram", "Cleo", "Dev", "Esme", "Finn"]
     )
     # Off, deal() seats the names as listed, as every pilot game did. On, it
-    # takes the order from rules.seat_order(); only the batch turns it on.
+    # takes the order from rules.seat_order().
     shuffle_names: bool = False
     # Tuned on scripted players only (1ebd28f). With these settings, seeds 1
     # to 1,200 end with the wrecker sent ashore in 617, the jobs done in 528

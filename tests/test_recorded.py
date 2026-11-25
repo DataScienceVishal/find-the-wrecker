@@ -8,7 +8,7 @@ from deadpan.players.recorded import play_again, replays_exactly
 from deadpan.players.scripted import ScriptedPlayer
 from deadpan.review import load_transcript
 
-PILOT = Path(__file__).parent.parent / "transcripts" / "pilot"
+TRANSCRIPTS = Path(__file__).parent.parent / "transcripts"
 
 
 class Mute:
@@ -23,10 +23,14 @@ class Mute:
         return "no reply"
 
 
-def test_every_finished_pilot_game_replays_exactly():
-    records = [load_transcript(path)[1] for path in sorted(PILOT.glob("*.json"))]
-    assert len(records) == 11
-    assert all(replays_exactly(record, ISLAND) for record in records)
+def test_every_finished_llm_game_under_transcripts_replays_exactly():
+    # The server replays these, and drops one that no longer replays with a
+    # single log line. A replay deals again, so once the batch is saved here a
+    # change to seat_order that moves its seats fails this test instead.
+    paths = sorted(TRANSCRIPTS.rglob("*-agents*.json"))
+    assert sum(path.parent.name == "pilot" for path in paths) == 11
+    records = [load_transcript(path)[1] for path in paths]
+    assert all(replays_exactly(record, ISLAND) for record in records if record.winner)
 
 
 def test_a_game_with_shuffled_names_replays_exactly():
@@ -51,7 +55,7 @@ def test_a_statement_and_a_vote_that_fell_back_fall_back_again():
 
 
 def test_a_record_that_drifted_or_never_finished_is_not_replayed():
-    _, record = load_transcript(PILOT / "seed-1-agents.json")
+    _, record = load_transcript(TRANSCRIPTS / "pilot" / "seed-1-agents.json")
     drifted = record.model_copy(deep=True)
     # The first recorded move becomes a wait, so the trail no longer fits the sightings.
     entry = next(e for e in drifted.trail if e.action == "move")

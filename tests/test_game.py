@@ -47,6 +47,13 @@ def test_a_shuffled_game_through_the_flow_is_the_game_play_game_plays():
         assert through_flow.model_dump(exclude={"id"}) == without_flow.model_dump()
 
 
+def test_a_game_started_without_a_config_keeps_the_listed_order():
+    # kickoff and the server's live games start their games this way.
+    state = play_scripted_game(101, ISLAND, scripted(101), None)
+    assert [seat.name for seat in state.seats] == NAMES
+    assert not state.config.shuffle_names
+
+
 def test_the_flow_prints_the_record_of_the_game(capsys):
     state = run_flow(7, scripted(7))
     assert capsys.readouterr().out == render_game(state, ISLAND) + "\n"
